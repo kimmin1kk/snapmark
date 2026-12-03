@@ -16,10 +16,16 @@ cp "$BIN" "$APP/Contents/MacOS/Snapmark"
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 sed "s/__VERSION__/$VERSION/g" Resources/Info.plist > "$APP/Contents/Info.plist"
 
-# 개발자 인증서가 없어서 임시(ad-hoc) 서명한다.
-# 다시 빌드하면 서명이 바뀌어 화면 기록 권한을 다시 켜야 할 수 있다 (README 참고)
-codesign --force --sign - --identifier dev.snapmark.app "$APP"
-echo "built $APP ($VERSION)"
+# scripts/setup-signing.sh로 만든 로컬 인증서가 있으면 그걸로 서명한다 (빌드가 바뀌어도 화면 기록 권한 유지).
+# 없으면 임시(ad-hoc) 서명: 다시 빌드할 때마다 권한을 다시 켜야 할 수 있다
+SIGN_ID="Snapmark Local Signing"
+if security find-certificate -c "$SIGN_ID" >/dev/null 2>&1; then
+  codesign --force --sign "$SIGN_ID" --identifier dev.snapmark.app "$APP"
+  echo "built $APP ($VERSION, signed: $SIGN_ID)"
+else
+  codesign --force --sign - --identifier dev.snapmark.app "$APP"
+  echo "built $APP ($VERSION, ad-hoc signed; run scripts/setup-signing.sh once to keep permissions across builds)"
+fi
 
 if [[ "${1:-}" == "--install" ]]; then
   pkill -x Snapmark 2>/dev/null || true

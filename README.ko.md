@@ -33,6 +33,7 @@
 ```sh
 git clone https://github.com/kimmin1kk/snapmark.git
 cd snapmark
+scripts/setup-signing.sh        # 한 번만: 다시 빌드해도 권한이 유지되도록 로컬 서명 인증서 만들기
 scripts/bundle.sh --install     # Snapmark.app을 만들어 ~/Applications 에 넣고 실행
 ```
 
@@ -103,7 +104,7 @@ scripts/bundle.sh --install     # Snapmark.app을 만들어 ~/Applications 에 �
 ## 문제 해결
 
 - **<kbd>⌥</kbd> <kbd>A</kbd>가 안 먹어요.** 다른 앱(예: iShot)이 단축키를 쥐고 있습니다. 그 앱을 끄거나 단축키를 바꾼 뒤, Snapmark 메뉴에서 **⌥A 다시 등록**을 누르세요.
-- **다시 빌드하니 권한이 꺼졌어요.** 임시(ad-hoc) 서명이라 macOS가 빌드마다 다른 앱으로 볼 수 있습니다. 화면 기록 목록에서 Snapmark를 지웠다가 다시 켜세요.
+- **설정에서 화면 기록을 켜 뒀는데 캡처가 안 돼요.** 다시 빌드하면서 서명이 바뀌어, macOS가 권한을 예전 빌드에 묶어 두고 있는 것입니다. `scripts/setup-signing.sh`를 한 번 실행해 모든 빌드를 같은 로컬 인증서로 서명하게 하고, 다시 빌드한 뒤 `tccutil reset ScreenCapture dev.snapmark.app`을 실행하고 Snapmark를 다시 열어 허용하세요.
 - **로그인할 때 자동 실행.** Snapmark 메뉴에서 켭니다.
 
 <br>

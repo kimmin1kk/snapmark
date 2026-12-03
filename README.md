@@ -33,6 +33,7 @@ No editor window, no account, no network.
 ```sh
 git clone https://github.com/kimmin1kk/snapmark.git
 cd snapmark
+scripts/setup-signing.sh        # once: a local signing cert so permissions survive rebuilds
 scripts/bundle.sh --install     # builds Snapmark.app into ~/Applications and opens it
 ```
 
@@ -103,7 +104,7 @@ Press a tool key again to put the tool down; with no tool, dragging inside the s
 ## Troubleshooting
 
 - **<kbd>⌥</kbd> <kbd>A</kbd> does nothing.** Another app (iShot, for example) already owns the shortcut. Quit it or change its shortcut, then choose **⌥A 다시 등록** (register ⌥A again) from the Snapmark menu.
-- **Permission is off again after a rebuild.** Builds are ad-hoc signed, so macOS may treat each build as a new app. Remove Snapmark from the screen recording list and add it again.
+- **Screen recording is on in System Settings, but capture still fails.** The app was rebuilt with a different signature, and macOS keeps the permission tied to the old build. Run `scripts/setup-signing.sh` once so every build is signed with the same local certificate, rebuild, then run `tccutil reset ScreenCapture dev.snapmark.app`, reopen Snapmark and allow it again.
 - **Start at login.** Toggle **로그인 시 자동 실행** in the Snapmark menu.
 
 <br>
