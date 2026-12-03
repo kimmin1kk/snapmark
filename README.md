@@ -51,12 +51,12 @@ On first launch, allow **Screen & System Audio Recording** in System Settings �
 - **Mark it up in place.**<br>
   The toolbar sticks to your selection: rectangle, ellipse, arrow, line, mosaic, text.<br>
   One key per tool, <kbd>1</kbd>–<kbd>6</kbd> for preset colors, <kbd>⇧</kbd> snaps lines to 45° and shapes to squares.<br>
-  Need another color? <kbd>C</kbd> opens the macOS color panel: wheel, sliders, your saved colors, and an eyedropper for the frozen screen.<br>
+  Need another color? <kbd>C</kbd> opens the macOS color panel right next to the toolbar: wheel, sliders, your saved colors, and an eyedropper for the frozen screen.<br>
   The last color you used is remembered for the next capture.
 
 - **Mosaic you can dial.**<br>
-  Four strengths for mosaic, four widths for strokes, four sizes for text.<br>
-  Change them with <kbd>[</kbd> <kbd>]</kbd>, the scroll wheel, or the dot button on the toolbar.
+  Pick a tool and a slider attaches to the toolbar: mosaic strength (3–48), stroke width (1–20) or text size (10–72).<br>
+  Drag it, or nudge with <kbd>[</kbd> <kbd>]</kbd> and the scroll wheel. Each value is remembered for the next capture.
 
 - **One keystroke out.**<br>
   <kbd>↩</kbd> copies to the clipboard as PNG and TIFF, sized for Retina so it pastes at the size you saw.<br>
@@ -155,7 +155,7 @@ Sources/Snapmark/       the menu bar app
   Capture.swift           ScreenCaptureKit display and window capture
   Overlay.swift           per-display overlay panels and the capture session
   OverlayView.swift       selection, drawing, toolbar, text input
-  ColorMemory.swift       color panel conversion, last color
+  ColorMemory.swift       color panel conversion, remembered color and sizes
   Output.swift            clipboard and PNG
 ```
 

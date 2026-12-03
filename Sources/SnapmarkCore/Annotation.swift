@@ -52,16 +52,32 @@ public enum Shape: Equatable {
     case text(String, origin: CGPoint)
 }
 
-/// 도구별 크기 단계. 도구막대의 크기 버튼, [ ] 키, 스크롤로 바꾼다
-public enum SizeLevels {
-    public static let lineWidths: [CGFloat] = [2, 3, 5, 8]
-    public static let fontSizes: [CGFloat] = [14, 20, 28, 40]
-    /// 모자이크 칸 한 변 (포인트). 클수록 세게 뭉갠다
-    public static let mosaicBlocks: [CGFloat] = [5, 10, 16, 26]
-    public static let count = 4
-    public static let defaultLevel = 1
+/// 도구별 크기 범위. 툴바 아래 슬라이더, [ ] 키, 스크롤로 바꾼다
+public struct SizeRange: Equatable {
+    public let min: CGFloat
+    public let max: CGFloat
+    public let defaultValue: CGFloat
+    /// [ ] 키와 스크롤 한 칸에 바뀌는 양
+    public let step: CGFloat
 
-    public enum Kind { case stroke, text, mosaic }
+    public func clamp(_ v: CGFloat) -> CGFloat { Swift.min(Swift.max(v.rounded(), min), max) }
+
+    /// 슬라이더 위치(0...1) → 값 (정수로 맞춤)
+    public func value(atFraction t: CGFloat) -> CGFloat { clamp(min + Swift.min(Swift.max(t, 0), 1) * (max - min)) }
+
+    /// 값 → 슬라이더 위치(0...1)
+    public func fraction(of v: CGFloat) -> CGFloat { (clamp(v) - min) / (max - min) }
+}
+
+public enum Sizes {
+    public enum Kind: String { case stroke, text, mosaic }
+
+    /// 선 굵기 (포인트)
+    public static let stroke = SizeRange(min: 1, max: 20, defaultValue: 3, step: 1)
+    /// 글자 크기 (포인트)
+    public static let text = SizeRange(min: 10, max: 72, defaultValue: 20, step: 2)
+    /// 모자이크 칸 한 변 (포인트). 클수록 세게 뭉갠다
+    public static let mosaic = SizeRange(min: 3, max: 48, defaultValue: 10, step: 3)
 
     public static func kind(for tool: Tool?) -> Kind {
         switch tool {
@@ -71,7 +87,13 @@ public enum SizeLevels {
         }
     }
 
-    public static func clamp(_ level: Int) -> Int { min(max(level, 0), count - 1) }
+    public static func range(for kind: Kind) -> SizeRange {
+        switch kind {
+        case .stroke: return stroke
+        case .text: return text
+        case .mosaic: return mosaic
+        }
+    }
 }
 
 public struct Annotation: Equatable {

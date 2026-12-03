@@ -14,10 +14,12 @@ final class OverlayView: NSView, NSTextFieldDelegate {
         case area(start: CGPoint)
         case annotate(start: CGPoint)
         case move(start: CGPoint, original: CGRect)
+        /// 툴바 아래 크기 슬라이더를 끄는 중
+        case slider
     }
 
     private enum Item: Equatable {
-        case tool(Tool), color(Int), picker, size, undo, save, copy, close
+        case tool(Tool), color(Int), picker, undo, save, copy, close
     }
 
     weak var session: CaptureSession?
@@ -48,33 +50,30 @@ final class OverlayView: NSView, NSTextFieldDelegate {
     private var textFontSize: CGFloat = 20
     private var textColor: RGBA = .red
 
-    private var strokeLevel = SizeLevels.defaultLevel
-    private var textLevel = SizeLevels.defaultLevel
-    private var mosaicLevel = SizeLevels.defaultLevel
+    /// 도구 종류별 크기 (선 굵기, 글자 크기, 모자이크 칸). 마지막 값을 기억한다
+    private var sizes: [Sizes.Kind: CGFloat] = SizeMemory.load()
     private var scrollAccumulator: CGFloat = 0
 
-    private var lineWidth: CGFloat { SizeLevels.lineWidths[strokeLevel] }
-    private var fontSize: CGFloat { SizeLevels.fontSizes[textLevel] }
-    private var mosaicBlock: CGFloat { SizeLevels.mosaicBlocks[mosaicLevel] }
+    private func size(_ kind: Sizes.Kind) -> CGFloat {
+        Sizes.range(for: kind).clamp(sizes[kind] ?? Sizes.range(for: kind).defaultValue)
+    }
 
-    /// 지금 도구에 해당하는 크기 단계 (0...3)
-    private var currentLevel: Int {
-        get {
-            switch SizeLevels.kind(for: tool) {
-            case .stroke: return strokeLevel
-            case .text: return textLevel
-            case .mosaic: return mosaicLevel
-            }
-        }
+    private var lineWidth: CGFloat { size(.stroke) }
+    private var fontSize: CGFloat { size(.text) }
+    private var mosaicBlock: CGFloat { size(.mosaic) }
+
+    /// 지금 도구에 해당하는 크기
+    private var currentSize: CGFloat {
+        get { size(Sizes.kind(for: tool)) }
         set {
-            let v = SizeLevels.clamp(newValue)
-            switch SizeLevels.kind(for: tool) {
-            case .stroke: strokeLevel = v
-            case .text: textLevel = v
-            case .mosaic: mosaicLevel = v
-            }
+            let kind = Sizes.kind(for: tool)
+            sizes[kind] = Sizes.range(for: kind).clamp(newValue)
+            SizeMemory.save(sizes)
+            needsDisplay = true
         }
     }
+
+    private var currentStep: CGFloat { Sizes.range(for: Sizes.kind(for: tool)).step }
 
     init(frame: CGRect, shot: DisplayShot, windowRects: [WindowEntry]) {
         self.shot = shot
@@ -125,7 +124,7 @@ final class OverlayView: NSView, NSTextFieldDelegate {
     }
 
     private func updateCursor(at p: CGPoint) {
-        if phase == .editing, toolbarHit(p) != nil {
+        if phase == .editing, toolbarHit(p) != nil || toolbarLayout()?.strip?.contains(p) == true {
             NSCursor.arrow.set()
         } else if phase == .editing, tool == nil, selection?.contains(p) == true {
             NSCursor.openHand.set()
@@ -143,6 +142,14 @@ final class OverlayView: NSView, NSTextFieldDelegate {
 
         if phase == .editing, let item = toolbarHit(p) {
             perform(item)
+            return
+        }
+        // 크기 슬라이더 줄: 손잡이·트랙을 누르면 바로 그 값으로, 끌면 따라간다. 줄의 나머지는 클릭을 먹는다
+        if phase == .editing, let layout = toolbarLayout(), let strip = layout.strip, strip.contains(p) {
+            if let track = layout.track, track.insetBy(dx: -8, dy: -10).contains(p) {
+                drag = .slider
+                setSlider(x: p.x, track: track)
+            }
             return
         }
 
@@ -199,6 +206,8 @@ final class OverlayView: NSView, NSTextFieldDelegate {
             var end = Geometry.clamp(p, to: sel)
             if shift { end = Geometry.clamp(Geometry.constrained(from: start, to: end, tool: tool), to: sel) }
             draft = Annotation.make(tool: tool, from: start, to: end, color: color, lineWidth: lineWidth, mosaicBlock: mosaicBlock)
+        case .slider:
+            if let track = toolbarLayout()?.track { setSlider(x: point(event).x, track: track) }
         case .move(let start, let original):
             var moved = original.offsetBy(dx: p.x - start.x, dy: p.y - start.y)
             moved.origin.x = min(max(moved.minX, 0), bounds.width - moved.width)
@@ -233,7 +242,7 @@ final class OverlayView: NSView, NSTextFieldDelegate {
                 annotations.append(d)
                 redoStack.removeAll()
             }
-        case .move:
+        case .move, .slider:
             break
         }
         drag = .none
@@ -252,7 +261,7 @@ final class OverlayView: NSView, NSTextFieldDelegate {
         scrollAccumulator += event.scrollingDeltaY
         let threshold: CGFloat = event.hasPreciseScrollingDeltas ? 24 : 1
         if abs(scrollAccumulator) >= threshold {
-            currentLevel += scrollAccumulator > 0 ? 1 : -1
+            currentSize += scrollAccumulator > 0 ? currentStep : -currentStep
             scrollAccumulator = 0
             needsDisplay = true
         }
@@ -293,9 +302,9 @@ final class OverlayView: NSView, NSTextFieldDelegate {
         if let t = Tool.forShortcut(key) {
             tool = (tool == t) ? nil : t
         } else if key == "[" {
-            currentLevel -= 1
+            currentSize -= currentStep
         } else if key == "]" {
-            currentLevel += 1
+            currentSize += currentStep
         } else if key == "c" {
             openColorPanel()
         } else if let n = Int(key), (1...RGBA.palette.count).contains(n) {
@@ -330,7 +339,6 @@ final class OverlayView: NSView, NSTextFieldDelegate {
         case .tool(let t): tool = (tool == t) ? nil : t
         case .color(let i): color = RGBA.palette[i]
         case .picker: openColorPanel()
-        case .size: currentLevel = (currentLevel + 1) % SizeLevels.count
         case .undo: undo()
         case .save: finish(.save)
         case .copy: finish(.copy)
@@ -445,12 +453,30 @@ final class OverlayView: NSView, NSTextFieldDelegate {
     private let pad: CGFloat = 6
     private let separator: CGFloat = 11
 
-    /// 도구막대 안의 항목과 위치. 선택 영역 아래 오른쪽에 붙이고, 자리가 없으면 위, 그것도 없으면 안쪽
-    private func toolbarLayout() -> (frame: CGRect, items: [(Item, CGRect)])? {
+    private struct ToolbarLayout {
+        /// 버튼 줄
+        var frame: CGRect
+        var items: [(Item, CGRect)]
+        /// 도구를 골랐을 때 버튼 줄에 붙는 크기 슬라이더 줄
+        var strip: CGRect?
+        var track: CGRect?
+        /// 버튼 줄과 슬라이더 줄을 합친 덩어리 (색상 패널을 여기에 붙인다)
+        var block: CGRect
+        /// 덩어리가 선택 영역 아래에 있으면 true, 위면 false
+        var below: Bool
+    }
+
+    private let stripHeight: CGFloat = 34
+    private let stripWidth: CGFloat = 320
+    private let stripGap: CGFloat = 4
+
+    /// 도구막대 안의 항목과 위치. 선택 영역 아래 오른쪽에 붙이고, 자리가 없으면 위, 그것도 없으면 안쪽.
+    /// 도구를 고르면 크기 슬라이더 줄이 선택 영역에서 먼 쪽에 붙는다
+    private func toolbarLayout() -> ToolbarLayout? {
         guard phase == .editing, let sel = selection else { return nil }
         let groups: [[Item]] = [
             Tool.allCases.map { .tool($0) },
-            RGBA.palette.indices.map { .color($0) } + [.picker, .size],
+            RGBA.palette.indices.map { .color($0) } + [.picker],
             [.undo, .close, .save, .copy],
         ]
         var width = pad * 2
@@ -459,13 +485,18 @@ final class OverlayView: NSView, NSTextFieldDelegate {
             if i < groups.count - 1 { width += separator }
         }
         let height = button + pad * 2
+        let hasStrip = tool != nil
+        let blockHeight = height + (hasStrip ? stripGap + stripHeight : 0)
 
         var x = sel.maxX - width
         x = min(max(x, 6), bounds.width - width - 6)
         var y = sel.maxY + 8
-        if y + height > bounds.maxY - 6 { y = sel.minY - 8 - height }
-        if y < 6 { y = sel.maxY - height - 8 }
-        let frame = CGRect(x: x, y: y, width: width, height: height)
+        var below = true
+        if y + blockHeight > bounds.maxY - 6 { y = sel.minY - 8 - blockHeight; below = false }
+        if y < 6 { y = sel.maxY - blockHeight - 8; below = true }
+
+        let mainY = below ? y : y + (hasStrip ? stripHeight + stripGap : 0)
+        let frame = CGRect(x: x, y: mainY, width: width, height: height)
 
         var items: [(Item, CGRect)] = []
         var cx = frame.minX + pad
@@ -476,7 +507,23 @@ final class OverlayView: NSView, NSTextFieldDelegate {
             }
             if i < groups.count - 1 { cx += separator }
         }
-        return (frame, items)
+
+        var strip: CGRect?
+        var track: CGRect?
+        if hasStrip {
+            let sy = below ? frame.maxY + stripGap : y
+            let sx = min(max(frame.maxX - stripWidth, 6), bounds.width - stripWidth - 6)
+            let r = CGRect(x: sx, y: sy, width: stripWidth, height: stripHeight)
+            strip = r
+            track = CGRect(x: r.minX + 108, y: r.midY - 2, width: r.width - 108 - 52, height: 4)
+        }
+        let block = strip.map { frame.union($0) } ?? frame
+        return ToolbarLayout(frame: frame, items: items, strip: strip, track: track, block: block, below: below)
+    }
+
+    private func setSlider(x: CGFloat, track: CGRect) {
+        let range = Sizes.range(for: Sizes.kind(for: tool))
+        currentSize = range.value(atFraction: (x - track.minX) / track.width)
     }
 
     private func toolbarHit(_ p: CGPoint) -> Item? {
@@ -488,15 +535,8 @@ final class OverlayView: NSView, NSTextFieldDelegate {
         guard let layout = toolbarLayout() else { return }
         let mouse = window.map { convert($0.mouseLocationOutsideOfEventStream, from: nil) }
 
-        NSGraphicsContext.saveGraphicsState()
-        let shadow = NSShadow()
-        shadow.shadowColor = NSColor.black.withAlphaComponent(0.35)
-        shadow.shadowBlurRadius = 10
-        shadow.shadowOffset = NSSize(width: 0, height: -2)
-        shadow.set()
-        NSColor(white: 0.98, alpha: 1).setFill()
-        NSBezierPath(roundedRect: layout.frame, xRadius: 9, yRadius: 9).fill()
-        NSGraphicsContext.restoreGraphicsState()
+        drawPanelBackground(layout.frame)
+        if let strip = layout.strip, let track = layout.track { drawSizeStrip(strip, track: track) }
 
         for (item, rect) in layout.items {
             let hovered = mouse.map { rect.contains($0) } ?? false
@@ -532,8 +572,6 @@ final class OverlayView: NSView, NSTextFieldDelegate {
                 }
             case .picker:
                 drawPickerButton(in: rect)
-            case .size:
-                drawSizeMeter(in: rect)
             case .undo:
                 let enabled = !annotations.isEmpty
                 drawSymbol("arrow.uturn.backward", in: rect, tint: NSColor(white: enabled ? 0.2 : 0.7, alpha: 1))
@@ -557,14 +595,6 @@ final class OverlayView: NSView, NSTextFieldDelegate {
         case .tool(let t): return "\(Self.toolNames[t]!)  \(t.shortcut.uppercased())"
         case .color(let i): return "색  \(i + 1)"
         case .picker: return "색 고르기 (색상환·스포이드)  C"
-        case .size:
-            let name: String
-            switch SizeLevels.kind(for: tool) {
-            case .stroke: name = "굵기"
-            case .text: name = "글자 크기"
-            case .mosaic: name = "모자이크 세기"
-            }
-            return "\(name) \(currentLevel + 1)/\(SizeLevels.count)  [ ] · 스크롤"
         case .undo: return "실행 취소  ⌘Z"
         case .close: return "취소  Esc"
         case .save: return "파일로 저장  ⌘S"
@@ -609,8 +639,35 @@ final class OverlayView: NSView, NSTextFieldDelegate {
         panel.setAction(#selector(colorPanelChanged(_:)))
         panel.level = NSWindow.Level(rawValue: NSWindow.Level.screenSaver.rawValue + 1)
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        positionColorPanel(panel)
         panel.orderFrontRegardless()
         panel.makeKey()
+    }
+
+    /// 색상 패널을 툴바 덩어리에 붙인다: 툴바가 선택 영역 아래면 그 아래, 위면 그 위.
+    /// 자리가 없으면 툴바 오른쪽, 그래도 없으면 왼쪽. 가로는 색 고르기 버튼에 맞춘다
+    private func positionColorPanel(_ panel: NSPanel) {
+        guard let layout = toolbarLayout(), let win = window, let screen = win.screen else { return }
+        let block = win.convertToScreen(convert(layout.block, to: nil))
+        let picker = layout.items.first { $0.0 == .picker }.map { win.convertToScreen(convert($0.1, to: nil)) } ?? block
+        let size = panel.frame.size
+        let visible = screen.visibleFrame
+        let gap: CGFloat = 6
+
+        // 화면 좌표는 y가 위로 커진다: 툴바가 선택 영역 "아래"면 패널은 block.minY 아래쪽
+        let belowY = block.minY - gap - size.height
+        let aboveY = block.maxY + gap
+        var origin = CGPoint(x: picker.minX - 10, y: layout.below ? belowY : aboveY)
+        let fitsVertically = origin.y >= visible.minY && origin.y + size.height <= visible.maxY
+        if !fitsVertically {
+            // 옆에 붙이기 (위쪽 끝을 툴바에 맞춤)
+            origin.y = block.maxY - size.height
+            origin.x = block.maxX + gap
+            if origin.x + size.width > visible.maxX { origin.x = block.minX - gap - size.width }
+        }
+        origin.x = min(max(origin.x, visible.minX), visible.maxX - size.width)
+        origin.y = min(max(origin.y, visible.minY), visible.maxY - size.height)
+        panel.setFrameOrigin(origin)
     }
 
     @objc private func colorPanelChanged(_ sender: NSColorPanel) {
@@ -619,18 +676,66 @@ final class OverlayView: NSView, NSTextFieldDelegate {
         needsDisplay = true
     }
 
-    /// 크기 버튼: 커지는 점 네 개, 지금 단계까지 진하게
-    private func drawSizeMeter(in rect: CGRect) {
-        let sizes: [CGFloat] = [3, 4.5, 6, 8]
-        let spacing: CGFloat = 1.5
-        let total = sizes.reduce(0, +) + spacing * CGFloat(sizes.count - 1)
-        var x = rect.midX - total / 2
-        for (i, d) in sizes.enumerated() {
-            let dot = CGRect(x: x, y: rect.midY - d / 2, width: d, height: d)
-            NSColor(white: i <= currentLevel ? 0.2 : 0.78, alpha: 1).setFill()
-            NSBezierPath(ovalIn: dot).fill()
-            x += d + spacing
+    private func drawPanelBackground(_ rect: CGRect) {
+        NSGraphicsContext.saveGraphicsState()
+        let shadow = NSShadow()
+        shadow.shadowColor = NSColor.black.withAlphaComponent(0.35)
+        shadow.shadowBlurRadius = 10
+        shadow.shadowOffset = NSSize(width: 0, height: -2)
+        shadow.set()
+        NSColor(white: 0.98, alpha: 1).setFill()
+        NSBezierPath(roundedRect: rect, xRadius: 9, yRadius: 9).fill()
+        NSGraphicsContext.restoreGraphicsState()
+    }
+
+    /// 크기 슬라이더 줄: [이름] ──●── [값]
+    private func drawSizeStrip(_ strip: CGRect, track: CGRect) {
+        drawPanelBackground(strip)
+        let kind = Sizes.kind(for: tool)
+        let range = Sizes.range(for: kind)
+        let value = currentSize
+        let name: String
+        switch kind {
+        case .stroke: name = "굵기"
+        case .text: name = "글자 크기"
+        case .mosaic: name = "모자이크 세기"
         }
+
+        let labelAttrs: [NSAttributedString.Key: Any] = [
+            .font: NSFont.systemFont(ofSize: 12, weight: .semibold),
+            .foregroundColor: NSColor(white: 0.2, alpha: 1),
+        ]
+        let label = name as NSString
+        let labelSize = label.size(withAttributes: labelAttrs)
+        label.draw(at: CGPoint(x: strip.minX + 12, y: strip.midY - labelSize.height / 2), withAttributes: labelAttrs)
+
+        // 트랙: 채워진 부분은 지금 색 (모자이크는 강조색)
+        let fill = kind == .mosaic ? NSColor.controlAccentColor : (NSColor(cgColor: color.cgColor) ?? .controlAccentColor)
+        NSColor(white: 0.85, alpha: 1).setFill()
+        NSBezierPath(roundedRect: track, xRadius: 2, yRadius: 2).fill()
+        let knobX = track.minX + range.fraction(of: value) * track.width
+        fill.setFill()
+        NSBezierPath(roundedRect: CGRect(x: track.minX, y: track.minY, width: knobX - track.minX, height: track.height), xRadius: 2, yRadius: 2).fill()
+
+        NSGraphicsContext.saveGraphicsState()
+        let shadow = NSShadow()
+        shadow.shadowColor = NSColor.black.withAlphaComponent(0.3)
+        shadow.shadowBlurRadius = 3
+        shadow.shadowOffset = NSSize(width: 0, height: -1)
+        shadow.set()
+        NSColor.white.setFill()
+        NSBezierPath(ovalIn: CGRect(x: knobX - 8, y: track.midY - 8, width: 16, height: 16)).fill()
+        NSGraphicsContext.restoreGraphicsState()
+        NSColor.black.withAlphaComponent(0.15).setStroke()
+        NSBezierPath(ovalIn: CGRect(x: knobX - 8, y: track.midY - 8, width: 16, height: 16)).stroke()
+
+        let valueAttrs: [NSAttributedString.Key: Any] = [
+            .font: NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium),
+            .foregroundColor: NSColor(white: 0.35, alpha: 1),
+        ]
+        let text = "\(Int(value))" as NSString
+        let size = text.size(withAttributes: valueAttrs)
+        text.draw(at: CGPoint(x: strip.maxX - 14 - size.width, y: strip.midY - size.height / 2), withAttributes: valueAttrs)
     }
 
     private func drawSymbol(_ name: String, in rect: CGRect, tint: NSColor) {

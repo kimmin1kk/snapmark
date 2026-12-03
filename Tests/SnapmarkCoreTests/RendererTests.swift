@@ -174,13 +174,23 @@ let white: Pixel = (255, 255, 255)
     #expect(isReddish(pixel(out, 150, 45)))
 }
 
-@Test func sizeLevelsFollowTheTool() {
-    #expect(SizeLevels.kind(for: .mosaic) == .mosaic)
-    #expect(SizeLevels.kind(for: .text) == .text)
-    #expect(SizeLevels.kind(for: .arrow) == .stroke)
-    #expect(SizeLevels.kind(for: nil) == .stroke)
-    #expect(SizeLevels.clamp(9) == SizeLevels.count - 1)
-    #expect(SizeLevels.clamp(-1) == 0)
+@Test func sizeKindFollowsTheTool() {
+    #expect(Sizes.kind(for: .mosaic) == .mosaic)
+    #expect(Sizes.kind(for: .text) == .text)
+    #expect(Sizes.kind(for: .arrow) == .stroke)
+    #expect(Sizes.kind(for: nil) == .stroke)
+}
+
+@Test func sliderMapsBothWaysAndStaysInRange() {
+    let r = Sizes.mosaic
+    #expect(r.value(atFraction: 0) == r.min)
+    #expect(r.value(atFraction: 1) == r.max)
+    #expect(r.value(atFraction: -2) == r.min)
+    #expect(r.value(atFraction: 5) == r.max)
+    #expect(r.clamp(r.max + 10) == r.max)
+    #expect(r.clamp(7.4) == 7)
+    let v: CGFloat = 20
+    #expect(r.value(atFraction: r.fraction(of: v)) == v)
 }
 
 @Test func textIsDrawnUprightNearItsOrigin() {

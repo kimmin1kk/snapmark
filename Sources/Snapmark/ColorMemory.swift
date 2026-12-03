@@ -23,3 +23,22 @@ enum ColorMemory {
         }
     }
 }
+
+/// 도구 종류별 크기(선 굵기, 글자 크기, 모자이크 세기)를 기억한다
+enum SizeMemory {
+    private static func key(_ kind: Sizes.Kind) -> String { "size.\(kind.rawValue)" }
+
+    static func load() -> [Sizes.Kind: CGFloat] {
+        var out: [Sizes.Kind: CGFloat] = [:]
+        for kind in [Sizes.Kind.stroke, .text, .mosaic] {
+            if let v = UserDefaults.standard.object(forKey: key(kind)) as? Double {
+                out[kind] = Sizes.range(for: kind).clamp(CGFloat(v))
+            }
+        }
+        return out
+    }
+
+    static func save(_ sizes: [Sizes.Kind: CGFloat]) {
+        for (kind, v) in sizes { UserDefaults.standard.set(Double(v), forKey: key(kind)) }
+    }
+}
