@@ -50,7 +50,9 @@ On first launch, allow **Screen & System Audio Recording** in System Settings �
 
 - **Mark it up in place.**<br>
   The toolbar sticks to your selection: rectangle, ellipse, arrow, line, mosaic, text.<br>
-  One key per tool, <kbd>1</kbd>–<kbd>6</kbd> for colors, <kbd>⇧</kbd> snaps lines to 45° and shapes to squares.
+  One key per tool, <kbd>1</kbd>–<kbd>6</kbd> for preset colors, <kbd>⇧</kbd> snaps lines to 45° and shapes to squares.<br>
+  Need another color? <kbd>C</kbd> opens the macOS color panel: wheel, sliders, your saved colors, and an eyedropper for the frozen screen.<br>
+  The last color you used is remembered for the next capture.
 
 - **Mosaic you can dial.**<br>
   Four strengths for mosaic, four widths for strokes, four sizes for text.<br>
@@ -82,7 +84,8 @@ On first launch, allow **Screen & System Audio Recording** in System Settings �
 | drag inside | Move selection | <kbd>L</kbd> | Line | <kbd>⌘</kbd> <kbd>S</kbd> | Save PNG |
 | <kbd>⇧</kbd> | Square / 45° | <kbd>M</kbd> | Mosaic | <kbd>⌘</kbd> <kbd>Z</kbd> | Undo |
 | | | <kbd>T</kbd> | Text | <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>Z</kbd> | Redo |
-| | | <kbd>1</kbd>–<kbd>6</kbd> | Color | <kbd>Esc</kbd> | Cancel |
+| | | <kbd>1</kbd>–<kbd>6</kbd> | Preset color | <kbd>Esc</kbd> | Cancel |
+| | | <kbd>C</kbd> | Color panel | | |
 | | | <kbd>[</kbd> <kbd>]</kbd> | Size / strength | right-click | Cancel |
 
 </div>
@@ -152,6 +155,7 @@ Sources/Snapmark/       the menu bar app
   Capture.swift           ScreenCaptureKit display and window capture
   Overlay.swift           per-display overlay panels and the capture session
   OverlayView.swift       selection, drawing, toolbar, text input
+  ColorMemory.swift       color panel conversion, last color
   Output.swift            clipboard and PNG
 ```
 

@@ -17,7 +17,7 @@ final class OverlayView: NSView, NSTextFieldDelegate {
     }
 
     private enum Item: Equatable {
-        case tool(Tool), color(Int), size, undo, save, copy, close
+        case tool(Tool), color(Int), picker, size, undo, save, copy, close
     }
 
     weak var session: CaptureSession?
@@ -38,7 +38,8 @@ final class OverlayView: NSView, NSTextFieldDelegate {
     private var annotations: [Annotation] = []
     private var redoStack: [Annotation] = []
     private var tool: Tool?
-    private var colorIndex = 0
+    /// 지금 색. 마지막에 고른 색을 다음 캡처에도 쓴다
+    private var color: RGBA = ColorMemory.last { didSet { ColorMemory.last = color } }
     private var drag: Drag = .none
     private var draft: Annotation?
     private var textField: NSTextField?
@@ -55,7 +56,6 @@ final class OverlayView: NSView, NSTextFieldDelegate {
     private var lineWidth: CGFloat { SizeLevels.lineWidths[strokeLevel] }
     private var fontSize: CGFloat { SizeLevels.fontSizes[textLevel] }
     private var mosaicBlock: CGFloat { SizeLevels.mosaicBlocks[mosaicLevel] }
-    private var color: RGBA { RGBA.palette[colorIndex] }
 
     /// 지금 도구에 해당하는 크기 단계 (0...3)
     private var currentLevel: Int {
@@ -296,8 +296,10 @@ final class OverlayView: NSView, NSTextFieldDelegate {
             currentLevel -= 1
         } else if key == "]" {
             currentLevel += 1
+        } else if key == "c" {
+            openColorPanel()
         } else if let n = Int(key), (1...RGBA.palette.count).contains(n) {
-            colorIndex = n - 1
+            color = RGBA.palette[n - 1]
         }
         needsDisplay = true
     }
@@ -326,7 +328,8 @@ final class OverlayView: NSView, NSTextFieldDelegate {
     private func perform(_ item: Item) {
         switch item {
         case .tool(let t): tool = (tool == t) ? nil : t
-        case .color(let i): colorIndex = i
+        case .color(let i): color = RGBA.palette[i]
+        case .picker: openColorPanel()
         case .size: currentLevel = (currentLevel + 1) % SizeLevels.count
         case .undo: undo()
         case .save: finish(.save)
@@ -447,7 +450,7 @@ final class OverlayView: NSView, NSTextFieldDelegate {
         guard phase == .editing, let sel = selection else { return nil }
         let groups: [[Item]] = [
             Tool.allCases.map { .tool($0) },
-            RGBA.palette.indices.map { .color($0) } + [.size],
+            RGBA.palette.indices.map { .color($0) } + [.picker, .size],
             [.undo, .close, .save, .copy],
         ]
         var width = pad * 2
@@ -521,12 +524,14 @@ final class OverlayView: NSView, NSTextFieldDelegate {
                 NSColor.black.withAlphaComponent(0.2).setStroke()
                 path.lineWidth = 1
                 path.stroke()
-                if i == colorIndex {
+                if RGBA.palette[i] == color {
                     let ring = NSBezierPath(ovalIn: rect.insetBy(dx: 4, dy: 4))
                     ring.lineWidth = 2
                     NSColor(white: 0.25, alpha: 1).setStroke()
                     ring.stroke()
                 }
+            case .picker:
+                drawPickerButton(in: rect)
             case .size:
                 drawSizeMeter(in: rect)
             case .undo:
@@ -551,6 +556,7 @@ final class OverlayView: NSView, NSTextFieldDelegate {
         switch item {
         case .tool(let t): return "\(Self.toolNames[t]!)  \(t.shortcut.uppercased())"
         case .color(let i): return "색  \(i + 1)"
+        case .picker: return "색 고르기 (색상환·스포이드)  C"
         case .size:
             let name: String
             switch SizeLevels.kind(for: tool) {
@@ -564,6 +570,53 @@ final class OverlayView: NSView, NSTextFieldDelegate {
         case .save: return "파일로 저장  ⌘S"
         case .copy: return "클립보드에 복사  ↩"
         }
+    }
+
+    /// 색 고르기 버튼: 무지개 고리. 팔레트 밖의 색을 쓰는 중이면 가운데에 그 색을 채우고 테두리를 두른다
+    private func drawPickerButton(in rect: CGRect) {
+        let ring = rect.insetBy(dx: 7, dy: 7)
+        let center = CGPoint(x: ring.midX, y: ring.midY)
+        let radius = ring.width / 2
+        let segments = 24
+        for i in 0..<segments {
+            let start = CGFloat(i) / CGFloat(segments) * 360
+            let path = NSBezierPath()
+            path.appendArc(withCenter: center, radius: radius - 2, startAngle: start, endAngle: start + 360 / CGFloat(segments) + 1)
+            path.lineWidth = 4
+            NSColor(hue: CGFloat(i) / CGFloat(segments), saturation: 0.85, brightness: 0.95, alpha: 1).setStroke()
+            path.stroke()
+        }
+        let custom = !RGBA.palette.contains(color)
+        if custom {
+            NSColor(cgColor: color.cgColor)?.setFill()
+            NSBezierPath(ovalIn: ring.insetBy(dx: 4.5, dy: 4.5)).fill()
+            let outer = NSBezierPath(ovalIn: rect.insetBy(dx: 4, dy: 4))
+            outer.lineWidth = 2
+            NSColor(white: 0.25, alpha: 1).setStroke()
+            outer.stroke()
+        }
+    }
+
+    // MARK: - 색상 패널
+
+    /// macOS 기본 색상 패널. 오버레이보다 위에 띄운다
+    private func openColorPanel() {
+        commitText()
+        let panel = NSColorPanel.shared
+        panel.showsAlpha = false
+        panel.color = NSColor(cgColor: color.cgColor) ?? .systemRed
+        panel.setTarget(self)
+        panel.setAction(#selector(colorPanelChanged(_:)))
+        panel.level = NSWindow.Level(rawValue: NSWindow.Level.screenSaver.rawValue + 1)
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        panel.orderFrontRegardless()
+        panel.makeKey()
+    }
+
+    @objc private func colorPanelChanged(_ sender: NSColorPanel) {
+        guard let rgba = RGBA(sender.color) else { return }
+        color = rgba
+        needsDisplay = true
     }
 
     /// 크기 버튼: 커지는 점 네 개, 지금 단계까지 진하게

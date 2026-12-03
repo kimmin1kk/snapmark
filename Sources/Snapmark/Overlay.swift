@@ -98,6 +98,11 @@ final class CaptureSession {
     }
 
     private func close() {
+        // 색상 패널이 떠 있으면 같이 닫는다 (오버레이보다 위 레벨이라 혼자 남으면 화면을 가린다)
+        let colorPanel = NSColorPanel.shared
+        if colorPanel.isVisible { colorPanel.orderOut(nil) }
+        colorPanel.setTarget(nil)
+        colorPanel.setAction(nil)
         for panel in panels { panel.orderOut(nil) }
         panels.removeAll()
         views.removeAll()

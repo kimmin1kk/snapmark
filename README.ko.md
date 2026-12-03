@@ -50,7 +50,9 @@ scripts/bundle.sh --install     # Snapmark.app을 만들어 ~/Applications 에 �
 
 - **그 자리에서 표시.**<br>
   선택 영역 옆에 도구막대가 붙습니다: 사각형, 원, 화살표, 선, 모자이크, 텍스트.<br>
-  도구마다 키 하나, 색은 <kbd>1</kbd>–<kbd>6</kbd>, <kbd>⇧</kbd>를 누르면 선은 45° 단위, 도형은 정사각·정원입니다.
+  도구마다 키 하나, 기본 색은 <kbd>1</kbd>–<kbd>6</kbd>, <kbd>⇧</kbd>를 누르면 선은 45° 단위, 도형은 정사각·정원입니다.<br>
+  다른 색이 필요하면 <kbd>C</kbd>로 macOS 색상 패널을 엽니다. 색상환, 슬라이더, 저장해 둔 색, 멈춘 화면에서 색을 찍는 스포이드를 쓸 수 있습니다.<br>
+  마지막에 쓴 색은 다음 캡처에도 그대로 남습니다.
 
 - **세기를 고르는 모자이크.**<br>
   모자이크 세기, 선 굵기, 글자 크기를 각각 4단계로 바꿉니다.<br>
@@ -82,7 +84,8 @@ scripts/bundle.sh --install     # Snapmark.app을 만들어 ~/Applications 에 �
 | 안쪽 드래그 | 영역 옮기기 | <kbd>L</kbd> | 선 | <kbd>⌘</kbd> <kbd>S</kbd> | PNG 저장 |
 | <kbd>⇧</kbd> | 정사각 / 45° | <kbd>M</kbd> | 모자이크 | <kbd>⌘</kbd> <kbd>Z</kbd> | 실행 취소 |
 | | | <kbd>T</kbd> | 텍스트 | <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>Z</kbd> | 다시 실행 |
-| | | <kbd>1</kbd>–<kbd>6</kbd> | 색 | <kbd>Esc</kbd> | 취소 |
+| | | <kbd>1</kbd>–<kbd>6</kbd> | 기본 색 | <kbd>Esc</kbd> | 취소 |
+| | | <kbd>C</kbd> | 색상 패널 | | |
 | | | <kbd>[</kbd> <kbd>]</kbd> | 크기 / 세기 | 오른쪽 클릭 | 취소 |
 
 </div>
@@ -151,6 +154,7 @@ Sources/Snapmark/       메뉴 막대 앱
   Capture.swift           ScreenCaptureKit 화면·창 캡처
   Overlay.swift           화면별 오버레이와 캡처 세션
   OverlayView.swift       영역 고르기, 그리기, 도구막대, 텍스트 입력
+  ColorMemory.swift       색상 패널 색 변환, 마지막 색 기억
   Output.swift            클립보드, PNG
 ```
 
