@@ -100,7 +100,7 @@ for base in [16, 32, 128, 256, 512] {
     try render(size: base).write(to: iconset.appendingPathComponent("icon_\(base)x\(base).png"))
     try render(size: base * 2).write(to: iconset.appendingPathComponent("icon_\(base)x\(base)@2x.png"))
 }
-try render(size: 1024).write(to: root.appendingPathComponent("Resources/AppIcon.png"))
+try render(size: 1024).write(to: root.appendingPathComponent("assets/icon.png"))
 
 let task = Process()
 task.executableURL = URL(fileURLWithPath: "/usr/bin/iconutil")
