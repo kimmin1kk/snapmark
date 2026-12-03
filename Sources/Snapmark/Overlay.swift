@@ -1,0 +1,105 @@
+import AppKit
+import SnapmarkCore
+
+/// 테두리 없는 전체 화면 패널. 앱을 앞으로 끌어오지 않고도(nonactivating) 키 입력을 받는다.
+final class OverlayPanel: NSPanel {
+    override var canBecomeKey: Bool { true }
+    override var canBecomeMain: Bool { true }
+}
+
+/// 캡처 한 번. 디스플레이마다 오버레이를 하나씩 띄우고, 영역을 고른 화면 하나만 활성으로 남긴다.
+@MainActor
+final class CaptureSession {
+    enum Finish { case copy, save }
+
+    private var panels: [OverlayPanel] = []
+    private var views: [OverlayView] = []
+    private let onEnd: () -> Void
+
+    init(shots: [DisplayShot], windows: [CGRect], onEnd: @escaping () -> Void) {
+        self.onEnd = onEnd
+        for shot in shots {
+            guard let screen = NSScreen.screens.first(where: { $0.displayID == shot.displayID }) else { continue }
+            let panel = OverlayPanel(
+                contentRect: screen.frame, styleMask: [.borderless, .nonactivatingPanel],
+                backing: .buffered, defer: false
+            )
+            panel.level = .screenSaver
+            panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
+            panel.isOpaque = true
+            panel.hasShadow = false
+            panel.hidesOnDeactivate = false
+            panel.isReleasedWhenClosed = false
+            panel.acceptsMouseMovedEvents = true
+            panel.setFrame(screen.frame, display: false)
+
+            let local = windows
+                .map { Geometry.displayLocal($0, displayOrigin: shot.frame.origin) }
+                .map { $0.intersection(CGRect(origin: .zero, size: shot.frame.size)) }
+                .filter { !$0.isEmpty }
+            let view = OverlayView(frame: CGRect(origin: .zero, size: screen.frame.size), shot: shot, windowRects: local)
+            view.session = self
+            panel.contentView = view
+            panels.append(panel)
+            views.append(view)
+        }
+    }
+
+    var isEmpty: Bool { panels.isEmpty }
+
+    func show() {
+        NSApp.activate()
+        let mouse = NSEvent.mouseLocation
+        for (panel, view) in zip(panels, views) {
+            panel.orderFrontRegardless()
+            view.updateHover(at: view.convert(panel.convertPoint(fromScreen: mouse), from: nil))
+        }
+        // 마우스가 있는 화면이 키 입력을 받는다
+        let index = panels.firstIndex { $0.frame.contains(mouse) } ?? 0
+        if panels.indices.contains(index) {
+            panels[index].makeKey()
+            panels[index].makeFirstResponder(views[index])
+        }
+    }
+
+    /// 마우스가 다른 화면으로 넘어가면 그 화면만 창 강조를 보인다
+    func hoverMoved(to view: OverlayView) {
+        for other in views where other !== view { other.clearHover() }
+        if let panel = view.window, !panel.isKeyWindow {
+            panel.makeKey()
+            panel.makeFirstResponder(view)
+        }
+    }
+
+    /// 한 화면에서 영역을 고르기 시작하면 나머지 화면은 어둡게 잠근다
+    func claim(_ view: OverlayView) {
+        for other in views where other !== view { other.isActive = false }
+        view.isActive = true
+    }
+
+    func cancel() { close() }
+
+    func complete(_ image: CGImage, scale: CGFloat, how: Finish) {
+        close()
+        switch how {
+        case .copy:
+            Output.copy(image, scale: scale)
+        case .save:
+            do {
+                try Output.save(image, scale: scale)
+            } catch {
+                Output.copy(image, scale: scale)
+                let alert = NSAlert(error: error)
+                alert.informativeText = "저장하지 못해서 클립보드에 대신 복사했습니다.\n\(error.localizedDescription)"
+                alert.runModal()
+            }
+        }
+    }
+
+    private func close() {
+        for panel in panels { panel.orderOut(nil) }
+        panels.removeAll()
+        views.removeAll()
+        onEnd()
+    }
+}
