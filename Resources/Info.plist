@@ -8,6 +8,8 @@
     <string>Snapmark</string>
     <key>CFBundleDisplayName</key>
     <string>Snapmark</string>
+    <key>CFBundleIconFile</key>
+    <string>AppIcon</string>
     <key>CFBundleExecutable</key>
     <string>Snapmark</string>
     <key>CFBundlePackageType</key>

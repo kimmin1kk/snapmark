@@ -52,30 +52,57 @@ public enum Shape: Equatable {
     case text(String, origin: CGPoint)
 }
 
+/// 도구별 크기 단계. 도구막대의 크기 버튼, [ ] 키, 스크롤로 바꾼다
+public enum SizeLevels {
+    public static let lineWidths: [CGFloat] = [2, 3, 5, 8]
+    public static let fontSizes: [CGFloat] = [14, 20, 28, 40]
+    /// 모자이크 칸 한 변 (포인트). 클수록 세게 뭉갠다
+    public static let mosaicBlocks: [CGFloat] = [5, 10, 16, 26]
+    public static let count = 4
+    public static let defaultLevel = 1
+
+    public enum Kind { case stroke, text, mosaic }
+
+    public static func kind(for tool: Tool?) -> Kind {
+        switch tool {
+        case .text: return .text
+        case .mosaic: return .mosaic
+        default: return .stroke
+        }
+    }
+
+    public static func clamp(_ level: Int) -> Int { min(max(level, 0), count - 1) }
+}
+
 public struct Annotation: Equatable {
     public var shape: Shape
     public var color: RGBA
     public var lineWidth: CGFloat
     public var fontSize: CGFloat
+    public var mosaicBlock: CGFloat
 
-    public init(shape: Shape, color: RGBA = .red, lineWidth: CGFloat = 3, fontSize: CGFloat = 20) {
+    public init(shape: Shape, color: RGBA = .red, lineWidth: CGFloat = 3, fontSize: CGFloat = 20, mosaicBlock: CGFloat = 10) {
         self.shape = shape
         self.color = color
         self.lineWidth = lineWidth
         self.fontSize = fontSize
+        self.mosaicBlock = mosaicBlock
     }
 
     /// 드래그 중인 도구로 만든 주석. 텍스트는 드래그로 만들지 않으므로 nil
-    public static func make(tool: Tool, from start: CGPoint, to end: CGPoint, color: RGBA) -> Annotation? {
+    public static func make(tool: Tool, from start: CGPoint, to end: CGPoint, color: RGBA,
+                            lineWidth: CGFloat = 3, mosaicBlock: CGFloat = 10) -> Annotation? {
         let rect = Geometry.rect(from: start, to: end)
+        let shape: Shape
         switch tool {
-        case .rectangle: return Annotation(shape: .rectangle(rect), color: color)
-        case .ellipse: return Annotation(shape: .ellipse(rect), color: color)
-        case .arrow: return Annotation(shape: .arrow(from: start, to: end), color: color)
-        case .line: return Annotation(shape: .line(from: start, to: end), color: color)
-        case .mosaic: return Annotation(shape: .mosaic(rect), color: color)
+        case .rectangle: shape = .rectangle(rect)
+        case .ellipse: shape = .ellipse(rect)
+        case .arrow: shape = .arrow(from: start, to: end)
+        case .line: shape = .line(from: start, to: end)
+        case .mosaic: shape = .mosaic(rect)
         case .text: return nil
         }
+        return Annotation(shape: shape, color: color, lineWidth: lineWidth, mosaicBlock: mosaicBlock)
     }
 
     /// 실수로 찍은 점 같은 너무 작은 주석은 버린다

@@ -31,23 +31,47 @@ enum Capturer {
     }
 }
 
+extension Capturer {
+    /// 창 하나만 찍는다. 다른 창에 가려져 있어도 창 내용 그대로 나온다 (그림자 제외)
+    static func captureWindow(id: CGWindowID) async throws -> CGImage? {
+        let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+        guard let window = content.windows.first(where: { $0.windowID == id }) else { return nil }
+        let filter = SCContentFilter(desktopIndependentWindow: window)
+        let config = SCStreamConfiguration()
+        let scale = CGFloat(filter.pointPixelScale)
+        config.width = Int((filter.contentRect.width * scale).rounded())
+        config.height = Int((filter.contentRect.height * scale).rounded())
+        config.showsCursor = false
+        config.ignoreShadowsSingleWindow = true
+        return try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config)
+    }
+}
+
+/// 화면에 보이는 창 하나
+struct WindowEntry {
+    let id: CGWindowID
+    /// 창 테두리 (좌표계는 쓰는 곳에 따라 전역 또는 디스플레이 로컬)
+    let frame: CGRect
+}
+
 enum WindowList {
-    /// 화면에 보이는 일반 창의 테두리, 앞쪽 창부터 (전역 CG 좌표)
+    /// 화면에 보이는 일반 창, 앞쪽 창부터 (전역 CG 좌표)
     /// 오버레이를 띄우기 전에 불러야 한다
-    static func frontToBack() -> [CGRect] {
+    static func frontToBack() -> [WindowEntry] {
         let options: CGWindowListOption = [.optionOnScreenOnly, .excludeDesktopElements]
         guard let list = CGWindowListCopyWindowInfo(options, kCGNullWindowID) as? [[String: Any]] else { return [] }
         let myPID = ProcessInfo.processInfo.processIdentifier
         return list.compactMap { info in
             guard
                 (info[kCGWindowLayer as String] as? Int) == 0,
+                let number = info[kCGWindowNumber as String] as? NSNumber,
                 (info[kCGWindowOwnerPID as String] as? Int32) != myPID,
                 ((info[kCGWindowAlpha as String] as? Double) ?? 1) > 0.01,
                 let boundsDict = info[kCGWindowBounds as String] as? NSDictionary,
                 let bounds = CGRect(dictionaryRepresentation: boundsDict as CFDictionary),
                 bounds.width >= 40, bounds.height >= 40
             else { return nil }
-            return bounds
+            return WindowEntry(id: number.uint32Value, frame: bounds)
         }
     }
 }

@@ -152,6 +152,37 @@ let white: Pixel = (255, 255, 255)
     #expect(a.r == b.r && a.g == b.g && a.b == b.b)
 }
 
+@Test func strongerMosaicMakesBiggerBlocks() {
+    // 가로 그라데이션. 약하면 8px 떨어진 픽셀이 다르고, 세면 같은 칸이다
+    let base = makeImage(width: 64, height: 64) { x, _ in (UInt8(x * 4), 0, 0) }
+    let all = CGRect(x: 0, y: 0, width: 64, height: 64)
+    let weak = Renderer.export(base: base, scale: 1, selection: all, annotations: [Annotation(shape: .mosaic(all), mosaicBlock: 4)])!
+    let strong = Renderer.export(base: base, scale: 1, selection: all, annotations: [Annotation(shape: .mosaic(all), mosaicBlock: 16)])!
+    #expect(pixel(weak, 1, 5).r != pixel(weak, 9, 5).r)
+    #expect(pixel(strong, 1, 5).r == pixel(strong, 9, 5).r)
+}
+
+@Test func windowCompositeHidesWhatCoveredIt() {
+    // 배경(가리던 창) 빨강, 따로 찍은 창은 파랑. 합성하면 창 자리는 파랑, 밖은 그대로 빨강
+    let base = makeImage(width: 200, height: 200) { _, _ in (230, 40, 40) }
+    let window = makeImage(width: 100, height: 60) { _, _ in (20, 40, 240) }
+    let out = Renderer.composite(base: base, window: window, windowFrame: CGRect(x: 10, y: 20, width: 50, height: 30), scale: 2)!
+    #expect(out.width == 200 && out.height == 200)
+    #expect(isBlue(pixel(out, 25, 45)))       // 창 왼쪽 위 근처 (픽셀 20,40부터)
+    #expect(isBlue(pixel(out, 115, 95)))      // 창 오른쪽 아래 근처
+    #expect(isReddish(pixel(out, 25, 150)))   // 창 아래쪽은 원래대로 (뒤집힘 확인)
+    #expect(isReddish(pixel(out, 150, 45)))
+}
+
+@Test func sizeLevelsFollowTheTool() {
+    #expect(SizeLevels.kind(for: .mosaic) == .mosaic)
+    #expect(SizeLevels.kind(for: .text) == .text)
+    #expect(SizeLevels.kind(for: .arrow) == .stroke)
+    #expect(SizeLevels.kind(for: nil) == .stroke)
+    #expect(SizeLevels.clamp(9) == SizeLevels.count - 1)
+    #expect(SizeLevels.clamp(-1) == 0)
+}
+
 @Test func textIsDrawnUprightNearItsOrigin() {
     let base = makeImage(width: 200, height: 100) { _, _ in white }
     let text = Annotation(shape: .text("Snap", origin: CGPoint(x: 10, y: 10)), color: .black, fontSize: 20)

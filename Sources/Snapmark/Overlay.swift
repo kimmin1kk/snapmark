@@ -16,7 +16,7 @@ final class CaptureSession {
     private var views: [OverlayView] = []
     private let onEnd: () -> Void
 
-    init(shots: [DisplayShot], windows: [CGRect], onEnd: @escaping () -> Void) {
+    init(shots: [DisplayShot], windows: [WindowEntry], onEnd: @escaping () -> Void) {
         self.onEnd = onEnd
         for shot in shots {
             guard let screen = NSScreen.screens.first(where: { $0.displayID == shot.displayID }) else { continue }
@@ -33,10 +33,11 @@ final class CaptureSession {
             panel.acceptsMouseMovedEvents = true
             panel.setFrame(screen.frame, display: false)
 
+            // 디스플레이 로컬로 옮기고, 이 화면에 걸친 창만 남긴다 (테두리는 자르지 않음)
+            let screenRect = CGRect(origin: .zero, size: shot.frame.size)
             let local = windows
-                .map { Geometry.displayLocal($0, displayOrigin: shot.frame.origin) }
-                .map { $0.intersection(CGRect(origin: .zero, size: shot.frame.size)) }
-                .filter { !$0.isEmpty }
+                .map { WindowEntry(id: $0.id, frame: Geometry.displayLocal($0.frame, displayOrigin: shot.frame.origin)) }
+                .filter { $0.frame.intersects(screenRect) }
             let view = OverlayView(frame: CGRect(origin: .zero, size: screen.frame.size), shot: shot, windowRects: local)
             view.session = self
             panel.contentView = view

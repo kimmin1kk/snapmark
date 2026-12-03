@@ -58,7 +58,7 @@ public enum Renderer {
             drawArrow(from: p, to: q, width: a.lineWidth, ctx: ctx)
         case .mosaic(let r):
             guard let base else { return }
-            let block = max(6, Int((10 * baseScale).rounded()))
+            let block = max(2, Int((a.mosaicBlock * baseScale).rounded()))
             guard let small = pixelated(base, pixelRect: Geometry.pixelRect(r, scale: baseScale), block: block) else { return }
             ctx.interpolationQuality = .none
             drawUpright(small, in: r, ctx: ctx)
@@ -120,6 +120,28 @@ public enum Renderer {
             y += step
         }
         ctx.restoreGState()
+    }
+
+    // MARK: - 창 합성
+
+    /// 디스플레이 캡처 위에 따로 찍은 창 이미지를 덮는다. 창 위를 가리던 다른 창이 사라진다.
+    /// 창 영역은 먼저 투명하게 비워서, 창의 둥근 모서리 밖은 투명으로 남는다.
+    /// - windowFrame: 창 테두리, 디스플레이 로컬 포인트 (화면 밖으로 나간 부분은 잘린다)
+    public static func composite(base: CGImage, window: CGImage, windowFrame: CGRect, scale: CGFloat) -> CGImage? {
+        let w = base.width, h = base.height
+        guard let ctx = CGContext(
+            data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpace(name: CGColorSpace.sRGB)!,
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ) else { return nil }
+        ctx.draw(base, in: CGRect(x: 0, y: 0, width: w, height: h))
+        ctx.translateBy(x: 0, y: CGFloat(h))
+        ctx.scaleBy(x: 1, y: -1)
+        let px = Geometry.pixelRect(windowFrame, scale: scale)
+        ctx.clear(px)
+        ctx.interpolationQuality = .high
+        drawUpright(window, in: px, ctx: ctx)
+        return ctx.makeImage()
     }
 
     // MARK: - 최종 이미지

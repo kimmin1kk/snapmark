@@ -17,16 +17,23 @@ final class OverlayView: NSView, NSTextFieldDelegate {
     }
 
     private enum Item: Equatable {
-        case tool(Tool), color(Int), undo, save, copy, close
+        case tool(Tool), color(Int), size, undo, save, copy, close
     }
 
     weak var session: CaptureSession?
     let shot: DisplayShot
-    private let windowRects: [CGRect]
+    /// 디스플레이 로컬 좌표, 앞쪽 창부터
+    private let windows: [WindowEntry]
+    /// 화면을 그리고 잘라 내는 바탕 이미지. 창을 클릭하면 그 창만 따로 찍은 이미지를 덮어쓴다
+    private var base: CGImage
 
     var isActive = true { didSet { needsDisplay = true } }
     private var phase: Phase = .choosing
+    private var hoverWindow: WindowEntry?
     private var hoverRect: CGRect?
+    /// 창 클릭 뒤 창 이미지를 받아 오는 중이면 true (그동안은 복사·저장을 미룬다)
+    private var windowLoading = false
+    private var pendingFinish: CaptureSession.Finish?
     private var selection: CGRect?
     private var annotations: [Annotation] = []
     private var redoStack: [Annotation] = []
@@ -36,14 +43,43 @@ final class OverlayView: NSView, NSTextFieldDelegate {
     private var draft: Annotation?
     private var textField: NSTextField?
     private var textOrigin: CGPoint = .zero
+    // 입력을 시작할 때의 글자 크기와 색 (입력 중에 바꿔도 칸과 결과가 어긋나지 않게)
+    private var textFontSize: CGFloat = 20
+    private var textColor: RGBA = .red
 
-    private let lineWidth: CGFloat = 3
-    private let fontSize: CGFloat = 20
+    private var strokeLevel = SizeLevels.defaultLevel
+    private var textLevel = SizeLevels.defaultLevel
+    private var mosaicLevel = SizeLevels.defaultLevel
+    private var scrollAccumulator: CGFloat = 0
+
+    private var lineWidth: CGFloat { SizeLevels.lineWidths[strokeLevel] }
+    private var fontSize: CGFloat { SizeLevels.fontSizes[textLevel] }
+    private var mosaicBlock: CGFloat { SizeLevels.mosaicBlocks[mosaicLevel] }
     private var color: RGBA { RGBA.palette[colorIndex] }
 
-    init(frame: CGRect, shot: DisplayShot, windowRects: [CGRect]) {
+    /// 지금 도구에 해당하는 크기 단계 (0...3)
+    private var currentLevel: Int {
+        get {
+            switch SizeLevels.kind(for: tool) {
+            case .stroke: return strokeLevel
+            case .text: return textLevel
+            case .mosaic: return mosaicLevel
+            }
+        }
+        set {
+            let v = SizeLevels.clamp(newValue)
+            switch SizeLevels.kind(for: tool) {
+            case .stroke: strokeLevel = v
+            case .text: textLevel = v
+            case .mosaic: mosaicLevel = v
+            }
+        }
+    }
+
+    init(frame: CGRect, shot: DisplayShot, windowRects: [WindowEntry]) {
         self.shot = shot
-        self.windowRects = windowRects
+        self.windows = windowRects
+        self.base = shot.image
         super.init(frame: frame)
     }
 
@@ -68,13 +104,15 @@ final class OverlayView: NSView, NSTextFieldDelegate {
 
     func updateHover(at p: CGPoint) {
         guard phase == .choosing, isActive else { return }
-        hoverRect = Geometry.frontmostRect(containing: p, in: windowRects) ?? bounds
+        hoverWindow = windows.first { $0.frame.contains(p) }
+        hoverRect = hoverWindow.map { $0.frame.intersection(bounds) } ?? bounds
         needsDisplay = true
     }
 
     func clearHover() {
         guard hoverRect != nil else { return }
         hoverRect = nil
+        hoverWindow = nil
         needsDisplay = true
     }
 
@@ -160,8 +198,7 @@ final class OverlayView: NSView, NSTextFieldDelegate {
             guard let tool, let sel = selection else { return }
             var end = Geometry.clamp(p, to: sel)
             if shift { end = Geometry.clamp(Geometry.constrained(from: start, to: end, tool: tool), to: sel) }
-            draft = Annotation.make(tool: tool, from: start, to: end, color: color)
-            draft?.lineWidth = lineWidth
+            draft = Annotation.make(tool: tool, from: start, to: end, color: color, lineWidth: lineWidth, mosaicBlock: mosaicBlock)
         case .move(let start, let original):
             var moved = original.offsetBy(dx: p.x - start.x, dy: p.y - start.y)
             moved.origin.x = min(max(moved.minX, 0), bounds.width - moved.width)
@@ -179,7 +216,9 @@ final class OverlayView: NSView, NSTextFieldDelegate {
         case .pending:
             // 클릭 = 커서 아래 창 (창이 없으면 화면 전체)
             selection = hoverRect ?? bounds
+            if let window = hoverWindow { isolate(window) }
             hoverRect = nil
+            hoverWindow = nil
             phase = .editing
         case .area:
             if let sel = selection, sel.width >= 4, sel.height >= 4 {
@@ -207,6 +246,36 @@ final class OverlayView: NSView, NSTextFieldDelegate {
         session?.cancel()
     }
 
+    /// 스크롤로 지금 도구의 굵기·글자 크기·모자이크 세기를 바꾼다
+    override func scrollWheel(with event: NSEvent) {
+        guard phase == .editing else { return }
+        scrollAccumulator += event.scrollingDeltaY
+        let threshold: CGFloat = event.hasPreciseScrollingDeltas ? 24 : 1
+        if abs(scrollAccumulator) >= threshold {
+            currentLevel += scrollAccumulator > 0 ? 1 : -1
+            scrollAccumulator = 0
+            needsDisplay = true
+        }
+    }
+
+    /// 클릭한 창만 따로 찍어 바탕에 덮는다. 위를 가리던 다른 창이 사라진다
+    private func isolate(_ window: WindowEntry) {
+        windowLoading = true
+        Task { @MainActor [weak self] in
+            let image = try? await Capturer.captureWindow(id: window.id)
+            guard let self else { return }
+            if let image, let merged = Renderer.composite(base: self.base, window: image, windowFrame: window.frame, scale: self.shot.scale) {
+                self.base = merged
+            }
+            self.windowLoading = false
+            self.needsDisplay = true
+            if let how = self.pendingFinish {
+                self.pendingFinish = nil
+                self.finish(how)
+            }
+        }
+    }
+
     // MARK: - 키보드
 
     override func keyDown(with event: NSEvent) {
@@ -223,6 +292,10 @@ final class OverlayView: NSView, NSTextFieldDelegate {
         guard phase == .editing, let key = event.charactersIgnoringModifiers?.lowercased() else { return }
         if let t = Tool.forShortcut(key) {
             tool = (tool == t) ? nil : t
+        } else if key == "[" {
+            currentLevel -= 1
+        } else if key == "]" {
+            currentLevel += 1
         } else if let n = Int(key), (1...RGBA.palette.count).contains(n) {
             colorIndex = n - 1
         }
@@ -254,6 +327,7 @@ final class OverlayView: NSView, NSTextFieldDelegate {
         switch item {
         case .tool(let t): tool = (tool == t) ? nil : t
         case .color(let i): colorIndex = i
+        case .size: currentLevel = (currentLevel + 1) % SizeLevels.count
         case .undo: undo()
         case .save: finish(.save)
         case .copy: finish(.copy)
@@ -276,8 +350,13 @@ final class OverlayView: NSView, NSTextFieldDelegate {
 
     private func finish(_ how: CaptureSession.Finish) {
         commitText()
+        if windowLoading {
+            // 창 이미지가 아직 안 왔으면 오면 바로 끝낸다
+            pendingFinish = how
+            return
+        }
         guard let sel = selection,
-              let image = Renderer.export(base: shot.image, scale: shot.scale, selection: sel, annotations: annotations)
+              let image = Renderer.export(base: base, scale: shot.scale, selection: sel, annotations: annotations)
         else {
             session?.cancel()
             return
@@ -303,6 +382,8 @@ final class OverlayView: NSView, NSTextFieldDelegate {
         window?.makeFirstResponder(field)
         textField = field
         textOrigin = p
+        textFontSize = fontSize
+        textColor = color
     }
 
     private func commitText() {
@@ -311,7 +392,7 @@ final class OverlayView: NSView, NSTextFieldDelegate {
         let text = field.stringValue
         field.delegate = nil
         field.removeFromSuperview()
-        let a = Annotation(shape: .text(text, origin: textOrigin), color: color, lineWidth: lineWidth, fontSize: fontSize)
+        let a = Annotation(shape: .text(text, origin: textOrigin), color: textColor, lineWidth: lineWidth, fontSize: textFontSize)
         if a.isMeaningful {
             annotations.append(a)
             redoStack.removeAll()
@@ -366,7 +447,7 @@ final class OverlayView: NSView, NSTextFieldDelegate {
         guard phase == .editing, let sel = selection else { return nil }
         let groups: [[Item]] = [
             Tool.allCases.map { .tool($0) },
-            RGBA.palette.indices.map { .color($0) },
+            RGBA.palette.indices.map { .color($0) } + [.size],
             [.undo, .close, .save, .copy],
         ]
         var width = pad * 2
@@ -446,6 +527,8 @@ final class OverlayView: NSView, NSTextFieldDelegate {
                     NSColor(white: 0.25, alpha: 1).setStroke()
                     ring.stroke()
                 }
+            case .size:
+                drawSizeMeter(in: rect)
             case .undo:
                 let enabled = !annotations.isEmpty
                 drawSymbol("arrow.uturn.backward", in: rect, tint: NSColor(white: enabled ? 0.2 : 0.7, alpha: 1))
@@ -468,10 +551,32 @@ final class OverlayView: NSView, NSTextFieldDelegate {
         switch item {
         case .tool(let t): return "\(Self.toolNames[t]!)  \(t.shortcut.uppercased())"
         case .color(let i): return "색  \(i + 1)"
+        case .size:
+            let name: String
+            switch SizeLevels.kind(for: tool) {
+            case .stroke: name = "굵기"
+            case .text: name = "글자 크기"
+            case .mosaic: name = "모자이크 세기"
+            }
+            return "\(name) \(currentLevel + 1)/\(SizeLevels.count)  [ ] · 스크롤"
         case .undo: return "실행 취소  ⌘Z"
         case .close: return "취소  Esc"
         case .save: return "파일로 저장  ⌘S"
         case .copy: return "클립보드에 복사  ↩"
+        }
+    }
+
+    /// 크기 버튼: 커지는 점 네 개, 지금 단계까지 진하게
+    private func drawSizeMeter(in rect: CGRect) {
+        let sizes: [CGFloat] = [3, 4.5, 6, 8]
+        let spacing: CGFloat = 1.5
+        let total = sizes.reduce(0, +) + spacing * CGFloat(sizes.count - 1)
+        var x = rect.midX - total / 2
+        for (i, d) in sizes.enumerated() {
+            let dot = CGRect(x: x, y: rect.midY - d / 2, width: d, height: d)
+            NSColor(white: i <= currentLevel ? 0.2 : 0.78, alpha: 1).setFill()
+            NSBezierPath(ovalIn: dot).fill()
+            x += d + spacing
         }
     }
 
@@ -502,7 +607,7 @@ final class OverlayView: NSView, NSTextFieldDelegate {
 
     override func draw(_ dirtyRect: NSRect) {
         guard let ctx = NSGraphicsContext.current?.cgContext else { return }
-        Renderer.drawUpright(shot.image, in: bounds, ctx: ctx)
+        Renderer.drawUpright(base, in: bounds, ctx: ctx)
 
         let dim = NSColor.black.withAlphaComponent(0.4)
         guard isActive else {
@@ -524,8 +629,8 @@ final class OverlayView: NSView, NSTextFieldDelegate {
         if phase != .choosing {
             ctx.saveGState()
             ctx.clip(to: focus)
-            for a in annotations { Renderer.draw(a, ctx: ctx, base: shot.image, baseScale: shot.scale) }
-            if let draft { Renderer.draw(draft, ctx: ctx, base: shot.image, baseScale: shot.scale) }
+            for a in annotations { Renderer.draw(a, ctx: ctx, base: base, baseScale: shot.scale) }
+            if let draft { Renderer.draw(draft, ctx: ctx, base: base, baseScale: shot.scale) }
             ctx.restoreGState()
         }
 
