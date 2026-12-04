@@ -247,6 +247,7 @@ swift test                     # core tests: geometry, cropping, tools, timeline
 swift build                    # debug build
 .build/debug/Snapmark --render-check <recording folder>   # run the editor's compositing and export (MP4 + GIF) without the UI
 .build/debug/Snapmark --open <recording folder>           # launch straight into the editor for that folder
+Snapmark --storyboard scripts/demo-storyboard.json         # record, drive, caption and export the README demo from a storyboard
 swift scripts/make-icon.swift  # regenerate the app icon
 swift scripts/make-brand.swift # regenerate the README wordmark
 ```
@@ -284,6 +285,7 @@ Sources/Snapmark/       the menu bar app
   Video/EditorWindow.swift     editor window and keys
   Video/BlurRegionEditor.swift  drag and resize mosaic regions on the preview
   Video/TextOverlayEditor.swift drag text on the preview, center snapping
+  Video/StoryboardRunner.swift  dev tool: plays a JSON storyboard (mouse, keys, captions) while recording, then exports
   Video/RecordingIndicator.swift  recording frame, countdown, pause, stop and discard bar
 ```
 

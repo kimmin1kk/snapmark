@@ -246,6 +246,7 @@ swift test                     # Core 테스트: 좌표, 자르기, 도구, 타�
 swift build                    # 디버그 빌드
 .build/debug/Snapmark --render-check <녹화 폴더>   # 편집기의 합성·내보내기(MP4 + GIF)를 화면 없이 확인
 .build/debug/Snapmark --open <녹화 폴더>           # 실행하자마자 그 녹화를 편집기로 열기
+Snapmark --storyboard scripts/demo-storyboard.json   # 콘티대로 녹화·조작·자막·내보내기 (README 데모 영상용)
 swift scripts/make-icon.swift  # 앱 아이콘 다시 만들기
 swift scripts/make-brand.swift # README 워드마크 다시 만들기
 ```
@@ -283,6 +284,7 @@ Sources/Snapmark/       메뉴 막대 앱
   Video/EditorWindow.swift     편집기 창과 단축키
   Video/BlurRegionEditor.swift  미리보기 위에서 모자이크 영역 옮기기·크기 바꾸기
   Video/TextOverlayEditor.swift 미리보기 위에서 텍스트 끌어 옮기기, 가운데 붙이기
+  Video/StoryboardRunner.swift  개발용: JSON 콘티(마우스·키·자막)대로 녹화하고 내보내기
   Video/RecordingIndicator.swift  녹화 영역 테두리, 카운트다운, 일시정지·멈추기·버리기 막대
 ```
 

@@ -17,6 +17,10 @@ if let i = args.firstIndex(of: "--render-check"), i + 1 < args.count {
 MainActor.assumeIsolated {
     let app = NSApplication.shared
     let delegate = AppDelegate()
+    // 개발용: Snapmark --storyboard <콘티.json>  (콘티대로 찍고 편집해 내보낸 뒤 끝낸다)
+    if let i = args.firstIndex(of: "--storyboard"), i + 1 < args.count {
+        delegate.storyboardToRun = URL(fileURLWithPath: args[i + 1])
+    }
     // 개발용: Snapmark --open <녹화 폴더>  (실행하자마자 그 녹화를 편집기로 연다)
     if let i = args.firstIndex(of: "--open"), i + 1 < args.count {
         delegate.folderToOpen = URL(fileURLWithPath: args[i + 1], isDirectory: true)

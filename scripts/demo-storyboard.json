@@ -1,0 +1,35 @@
+{
+  "stage": true,
+  "coords": "stage",
+  "aspect": "landscape16x9",
+  "look": "styled",
+  "outro": "Made with Snapmark",
+  "steps": [
+    { "caption": "⌥A 한 번으로 캡처", "actions": [
+      { "move": [700, 420], "seconds": 0.6 },
+      { "keys": "opt+a" }, { "wait": 0.8 },
+      { "drag": [[16, 18], [1384, 318]], "seconds": 0.9 }, { "wait": 0.5 } ] },
+    { "caption": "화살표로 짚고", "zoom": 1.5, "actions": [
+      { "keys": "a" },
+      { "drag": [[340, 55], [150, 122]], "seconds": 0.6 }, { "wait": 0.4 } ] },
+    { "caption": "민감한 값은 모자이크", "zoom": 1.6, "actions": [
+      { "keys": "m" },
+      { "drag": [[100, 268], [402, 298]], "seconds": 0.7 }, { "wait": 0.4 } ] },
+    { "caption": "텍스트도 그 자리에서", "zoom": 1.5, "actions": [
+      { "keys": "t" },
+      { "click": [240, 32] }, { "wait": 0.3 },
+      { "type": "이번 주 최고 기록!" }, { "keys": "return" }, { "wait": 0.5 } ] },
+    { "caption": "↩ 한 번이면 클립보드로", "actions": [
+      { "keys": "return" }, { "wait": 0.8 } ] },
+    { "caption": "⌥⇧R로 녹화하면", "actions": [
+      { "keys": "opt+shift+r" }, { "wait": 0.9 },
+      { "drag": [[16, 330], [1384, 816]], "seconds": 0.9 }, { "wait": 3.6 } ] },
+    { "caption": "클릭한 곳을 자동으로 확대", "zoom": 1.7, "actions": [
+      { "click": [360, 395], "seconds": 0.7 }, { "wait": 0.7 },
+      { "click": [790, 428], "seconds": 0.7 }, { "wait": 0.8 },
+      { "move": [1000, 520], "seconds": 0.6 }, { "wait": 0.4 } ] },
+    { "caption": "멈추면 바로 편집기", "actions": [
+      { "keys": "opt+shift+r" }, { "wait": 2.8 },
+      { "keys": "space" }, { "wait": 3.0 } ] }
+  ]
+}

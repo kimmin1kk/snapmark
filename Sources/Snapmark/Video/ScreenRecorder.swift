@@ -65,7 +65,8 @@ final class ScreenRecorder: NSObject, SCRecordingOutputDelegate {
         self.tracker = CursorTracker(target: target)
     }
 
-    func start(microphone: Bool) async throws {
+    /// includeSelf: Snapmark 자신의 창도 녹화한다 (콘티 실행기가 Snapmark 화면을 찍을 때)
+    func start(microphone: Bool, includeSelf: Bool = false) async throws {
         let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
         let config = SCStreamConfiguration()
         let filter: SCContentFilter
@@ -80,7 +81,7 @@ final class ScreenRecorder: NSObject, SCRecordingOutputDelegate {
                 throw RecorderError.displayNotFound
             }
             // Snapmark 자신의 창(녹화 테두리·막대, 편집기)은 녹화에서 뺀다
-            let me = content.applications.filter { $0.bundleIdentifier == Bundle.main.bundleIdentifier }
+            let me = includeSelf ? [] : content.applications.filter { $0.bundleIdentifier == Bundle.main.bundleIdentifier }
             filter = SCContentFilter(display: display, excludingApplications: me, exceptingWindows: [])
             let scale = CGFloat(filter.pointPixelScale)
             config.sourceRect = target.rect

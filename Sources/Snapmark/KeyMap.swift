@@ -18,4 +18,15 @@ enum KeyMap {
     ]
 
     static func key(_ event: NSEvent) -> String? { table[Int(event.keyCode)] }
+
+    /// 이름 → 키 코드 (콘티 실행기가 키를 누를 때). 글자·숫자 외에 return, esc, space, delete, tab, 화살표
+    static func code(for name: String) -> Int? {
+        let special: [String: Int] = [
+            "return": kVK_Return, "enter": kVK_Return, "esc": kVK_Escape, "escape": kVK_Escape, "space": kVK_Space,
+            "delete": kVK_Delete, "tab": kVK_Tab, "left": kVK_LeftArrow, "right": kVK_RightArrow,
+            "up": kVK_UpArrow, "down": kVK_DownArrow,
+        ]
+        if let c = special[name] { return c }
+        return table.first { $0.value == name }?.key
+    }
 }

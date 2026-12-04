@@ -19,6 +19,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var editors: [AnyObject] = []
     /// 실행하자마자 편집기로 열 녹화 폴더 (개발용 --open)
     var folderToOpen: URL?
+    /// 실행하자마자 돌릴 콘티 (개발용 --storyboard)
+    var storyboardToRun: URL?
 
     private static let micKey = "recordMicrophone"
     private var recordMicrophone: Bool {
@@ -49,6 +51,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             CGRequestScreenCaptureAccess()
         }
         if let folder = folderToOpen { openEditor(folder: folder) }
+        if let board = storyboardToRun, #available(macOS 26.0, *) {
+            Task { @MainActor in
+                do {
+                    let runner = try StoryboardRunner(url: board)
+                    exit(await runner.run())
+                } catch {
+                    print("콘티를 읽지 못함: \(error)")
+                    exit(1)
+                }
+            }
+        }
     }
 
     /// 앱을 끌 때 열린 편집기의 편집 상태를 저장한다 (창 닫기를 거치지 않으므로)
