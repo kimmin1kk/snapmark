@@ -25,6 +25,15 @@ enum ExportResolution: String, CaseIterable, Identifiable {
         case .p720: return "720p"
         }
     }
+
+    /// 캔버스 짧은 변 길이 (원본이면 nil). 9:16이면 가로가 1080·720이 된다
+    var shortSide: CGFloat? {
+        switch self {
+        case .original: return nil
+        case .p1080: return 1080
+        case .p720: return 720
+        }
+    }
 }
 
 /// 편집한 영상을 MP4나 GIF로 내보낸다
@@ -37,7 +46,9 @@ enum Exporter {
             try await exportGIF(built, resolution: resolution, to: url, progress: progress)
             return
         }
-        guard let session = AVAssetExportSession(asset: built.composition, presetName: preset(format, resolution)) else {
+        // 해상도는 합성할 때 캔버스 크기로 이미 정했으니 화질 프리셋만 고른다
+        let preset = format == .hevc ? AVAssetExportPresetHEVCHighestQuality : AVAssetExportPresetHighestQuality
+        guard let session = AVAssetExportSession(asset: built.composition, presetName: preset) else {
             throw CocoaError(.fileWriteUnknown)
         }
         session.videoComposition = built.videoComposition
@@ -53,17 +64,7 @@ enum Exporter {
         progress(1)
     }
 
-    private static func preset(_ format: ExportFormat, _ res: ExportResolution) -> String {
-        switch (format, res) {
-        case (.hevc, .original): return AVAssetExportPresetHEVCHighestQuality
-        case (.hevc, .p1080): return AVAssetExportPresetHEVC1920x1080
-        case (_, .p1080): return AVAssetExportPreset1920x1080
-        case (_, .p720): return AVAssetExportPreset1280x720 // HEVC 720p 프리셋은 없어서 H.264
-        default: return AVAssetExportPresetHighestQuality
-        }
-    }
-
-    /// 초당 15장, 가로 최대 960px(720p는 720, 1080p는 1080)로 GIF를 만든다
+    /// 초당 15장, 긴 변 최대 960px(720p는 720, 1080p는 1080)로 GIF를 만든다
     private static func exportGIF(_ built: BuiltComposition, resolution: ExportResolution,
                                   to url: URL, progress: @escaping @Sendable (Double) -> Void) async throws {
         let fps = 15.0
@@ -73,7 +74,7 @@ enum Exporter {
         let generator = AVAssetImageGenerator(asset: built.composition)
         generator.videoComposition = built.videoComposition
         let width: CGFloat = resolution == .p1080 ? 1080 : (resolution == .p720 ? 720 : 960)
-        generator.maximumSize = CGSize(width: width, height: 0)
+        generator.maximumSize = CGSize(width: width, height: width)
         let tolerance = CMTime(seconds: 0.5 / fps, preferredTimescale: 600)
         generator.requestedTimeToleranceBefore = tolerance
         generator.requestedTimeToleranceAfter = tolerance

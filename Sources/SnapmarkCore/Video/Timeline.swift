@@ -1,11 +1,31 @@
 import Foundation
 
-/// 자르기·나누기·속도 같은 타임라인 편집과 원본 ↔ 출력 시간 변환
+/// 영상 트랙의 한 시점: 어느 클립의 원본 몇 초인지
+public struct ClipLocation: Equatable {
+    public var index: Int
+    public var clip: Clip
+    public var sourceTime: Double
+    /// 이 클립이 출력에서 시작하는 시간
+    public var outputStart: Double
+}
+
+/// 자르기·나누기·속도·순서 바꾸기 같은 타임라인 편집과 시간 변환
 extension VideoProject {
     /// 클립이 이보다 짧아지지 않게 한다 (초)
     public static let minimumClip = 0.1
+    /// 이미지를 넣을 때 기본 길이 (초)
+    public static let defaultImageDuration = 3.0
 
-    public var outputDuration: Double { clips.reduce(0) { $0 + $1.outputDuration } }
+    /// 결과 영상 길이: 영상 트랙, 텍스트, 오디오 중 가장 늦게 끝나는 것
+    public var outputDuration: Double {
+        let video = clips.reduce(0) { $0 + $1.outputDuration }
+        let text = texts.map(\.end).max() ?? 0
+        let audio = audioClips.map(\.outputEnd).max() ?? 0
+        return max(video, text, audio)
+    }
+
+    /// 영상 트랙만의 길이
+    public var videoDuration: Double { clips.reduce(0) { $0 + $1.outputDuration } }
 
     /// 각 클립의 출력 시작 시간
     public var outputStarts: [Double] {
@@ -13,62 +33,74 @@ extension VideoProject {
         return clips.map { c in defer { acc += c.outputDuration }; return acc }
     }
 
-    /// 출력 시간 t가 들어 있는 클립 번호 (끝 시간은 마지막 클립)
-    public func clipIndex(atOutput t: Double) -> Int? {
-        guard !clips.isEmpty else { return nil }
+    /// 출력 시간 t에 보이는 영상 클립과 그 원본 시간. 영상 트랙이 끝난 뒤면 nil
+    public func locate(atOutput t: Double) -> ClipLocation? {
         var acc = 0.0
         for (i, c) in clips.enumerated() {
-            if t < acc + c.outputDuration { return i }
+            let isLast = i == clips.count - 1
+            if t < acc + c.outputDuration || (isLast && t <= acc + c.outputDuration + 1e-6) {
+                let local = min(max(t - acc, 0), c.outputDuration)
+                return ClipLocation(index: i, clip: c, sourceTime: c.start + local * c.speed, outputStart: acc)
+            }
             acc += c.outputDuration
         }
-        return clips.count - 1
+        return nil
     }
 
-    /// 출력 시간 → 원본 시간
-    public func sourceTime(atOutput t: Double) -> Double {
-        guard let i = clipIndex(atOutput: max(0, t)) else { return 0 }
-        let c = clips[i]
-        let local = min(max(t - outputStarts[i], 0), c.outputDuration)
-        return c.start + local * c.speed
-    }
+    public func clipIndex(atOutput t: Double) -> Int? { locate(atOutput: max(0, t))?.index }
 
-    /// 원본 시간 → 출력 시간. 잘려 나간 부분이면 nil
-    public func outputTime(atSource s: Double) -> Double? {
+    /// 출력 시간 → 원본 시간 (영상 트랙 기준)
+    public func sourceTime(atOutput t: Double) -> Double { locate(atOutput: max(0, t))?.sourceTime ?? 0 }
+
+    /// 어떤 미디어의 원본 시간 → 출력 시간. 그 부분이 잘려 나갔으면 nil (여러 번 쓰였으면 처음)
+    public func outputTime(atSource s: Double, asset: UUID = VideoProject.recordingAssetID) -> Double? {
         let starts = outputStarts
-        for (i, c) in clips.enumerated() where s >= c.start && s <= c.end {
+        for (i, c) in clips.enumerated() where c.assetID == asset && s >= c.start && s <= c.end {
             return starts[i] + (s - c.start) / c.speed
         }
         return nil
     }
 
-    /// 원본 시간 → 출력 시간. 잘려 나간 부분이면 바로 다음(없으면 이전) 남은 지점으로 붙인다
-    public func outputTimeClamped(atSource s: Double) -> Double {
-        if let t = outputTime(atSource: s) { return t }
+    /// 원본 시간 → 출력 시간. 잘려 나간 부분이면 바로 다음(없으면 끝) 남은 지점으로 붙인다
+    public func outputTimeClamped(atSource s: Double, asset: UUID = VideoProject.recordingAssetID) -> Double {
+        if let t = outputTime(atSource: s, asset: asset) { return t }
         let starts = outputStarts
-        for (i, c) in clips.enumerated() where c.start > s { return starts[i] }
-        return outputDuration
+        for (i, c) in clips.enumerated() where c.assetID == asset && c.start > s { return starts[i] }
+        return videoDuration
     }
 
-    // MARK: - 편집
+    // MARK: - 영상 트랙 편집
 
     /// 출력 시간 t에서 클립을 둘로 나눈다. 끝에 너무 가까우면 아무것도 안 하고 false
     @discardableResult
     public mutating func split(atOutput t: Double) -> Bool {
-        guard let i = clipIndex(atOutput: t) else { return false }
-        let s = sourceTime(atOutput: t)
-        let c = clips[i]
+        guard let loc = locate(atOutput: t) else { return false }
+        let c = loc.clip, s = loc.sourceTime
         guard s - c.start >= Self.minimumClip, c.end - s >= Self.minimumClip else { return false }
-        clips[i].end = s
-        clips.insert(Clip(start: s, end: c.end, speed: c.speed), at: i + 1)
+        clips[loc.index].end = s
+        clips[loc.index].fadeOut = 0
+        var second = c
+        second.id = UUID()
+        second.start = s
+        second.fadeIn = 0
+        clips.insert(second, at: loc.index + 1)
         return true
     }
 
-    /// 클립을 지운다. 마지막 남은 클립은 지우지 않는다
+    /// 클립을 지운다
     @discardableResult
     public mutating func deleteClip(_ id: UUID) -> Bool {
-        guard clips.count > 1, let i = clips.firstIndex(where: { $0.id == id }) else { return false }
+        guard let i = clips.firstIndex(where: { $0.id == id }) else { return false }
         clips.remove(at: i)
         return true
+    }
+
+    /// 클립을 to 자리로 옮긴다 (to는 옮기기 전 배열 기준 삽입 위치)
+    public mutating func moveClip(_ id: UUID, to index: Int) {
+        guard let from = clips.firstIndex(where: { $0.id == id }) else { return }
+        let clip = clips.remove(at: from)
+        let target = min(max(from < index ? index - 1 : index, 0), clips.count)
+        clips.insert(clip, at: target)
     }
 
     public mutating func setSpeed(_ speed: Double, for id: UUID) {
@@ -76,17 +108,93 @@ extension VideoProject {
         clips[i].speed = min(max(speed, 0.25), 8)
     }
 
-    /// 클립 앞쪽을 원본 시간 s로 옮긴다 (앞 클립 끝과 자기 끝 사이로 제한)
-    public mutating func trimStart(of id: UUID, to s: Double) {
-        guard let i = clips.firstIndex(where: { $0.id == id }) else { return }
-        let lower = i > 0 ? clips[i - 1].end : 0
-        clips[i].start = min(max(s, lower), clips[i].end - Self.minimumClip)
+    /// 미디어가 허락하는 원본 범위 (이미지는 길이 제한 없음)
+    private func sourceLimit(for clip: Clip) -> Double {
+        guard let a = asset(clip.assetID), a.kind != .image else { return .infinity }
+        return a.duration
     }
 
-    /// 클립 뒤쪽을 원본 시간 s로 옮긴다 (자기 시작과 다음 클립 시작 사이로 제한)
+    /// 클립 앞쪽을 원본 시간 s로 옮긴다 (0과 자기 끝 사이)
+    public mutating func trimStart(of id: UUID, to s: Double) {
+        guard let i = clips.firstIndex(where: { $0.id == id }) else { return }
+        if asset(clips[i].assetID)?.kind == .image {
+            // 이미지는 앞쪽을 줄이면 길이가 줄어든다
+            let length = max(clips[i].end - (s - clips[i].start), Self.minimumClip)
+            clips[i].start = 0
+            clips[i].end = length
+            return
+        }
+        clips[i].start = min(max(s, 0), clips[i].end - Self.minimumClip)
+    }
+
+    /// 클립 뒤쪽을 원본 시간 s로 옮긴다 (자기 시작과 미디어 끝 사이)
     public mutating func trimEnd(of id: UUID, to s: Double) {
         guard let i = clips.firstIndex(where: { $0.id == id }) else { return }
-        let upper = i < clips.count - 1 ? clips[i + 1].start : sourceDuration
-        clips[i].end = max(min(s, upper), clips[i].start + Self.minimumClip)
+        clips[i].end = max(min(s, sourceLimit(for: clips[i])), clips[i].start + Self.minimumClip)
+    }
+
+    /// 미디어를 영상 트랙의 index 자리에 넣는다 (nil이면 맨 끝). 넣은 클립 ID
+    @discardableResult
+    public mutating func insertClip(asset id: UUID, at index: Int? = nil) -> UUID? {
+        guard let a = asset(id), a.kind != .audio else { return nil }
+        let end = a.kind == .image ? Self.defaultImageDuration : a.duration
+        let clip = Clip(assetID: id, start: 0, end: max(end, Self.minimumClip))
+        clips.insert(clip, at: min(max(index ?? clips.count, 0), clips.count))
+        return clip.id
+    }
+
+    /// 출력 시간 t가 클립 경계 중 어디에 가장 가까운지 (넣을 자리)
+    public func insertionIndex(atOutput t: Double) -> Int {
+        let starts = outputStarts
+        for (i, c) in clips.enumerated() where t < starts[i] + c.outputDuration / 2 { return i }
+        return clips.count
+    }
+
+    // MARK: - 오디오·텍스트
+
+    /// 오디오(또는 영상의 소리)를 출력 시간 at에 넣는다
+    @discardableResult
+    public mutating func insertAudio(asset id: UUID, at t: Double) -> UUID? {
+        guard let a = asset(id), a.kind != .image, a.duration > 0 else { return nil }
+        let clip = AudioClip(assetID: id, start: 0, end: a.duration, at: max(0, t))
+        audioClips.append(clip)
+        return clip.id
+    }
+
+    public mutating func moveAudio(_ id: UUID, to t: Double) {
+        guard let i = audioClips.firstIndex(where: { $0.id == id }) else { return }
+        audioClips[i].at = max(0, t)
+    }
+
+    public mutating func trimAudioStart(_ id: UUID, to s: Double) {
+        guard let i = audioClips.firstIndex(where: { $0.id == id }) else { return }
+        let c = audioClips[i]
+        let newStart = min(max(s, 0), c.end - Self.minimumClip)
+        audioClips[i].at = max(0, c.at + (newStart - c.start))
+        audioClips[i].start = newStart
+    }
+
+    public mutating func trimAudioEnd(_ id: UUID, to s: Double) {
+        guard let i = audioClips.firstIndex(where: { $0.id == id }) else { return }
+        let limit = asset(audioClips[i].assetID)?.duration ?? .infinity
+        audioClips[i].end = max(min(s, limit), audioClips[i].start + Self.minimumClip)
+    }
+
+    /// 출력 시간 t에 보이는 텍스트들 (나중에 넣은 것이 위)
+    public func texts(atOutput t: Double) -> [TextOverlay] {
+        texts.filter { t >= $0.at && t < $0.end }
+    }
+
+    /// 미디어를 지우고, 그 미디어를 쓰던 클립·오디오·확대도 함께 지운다
+    public mutating func removeAsset(_ id: UUID) {
+        assets.removeAll { $0.id == id }
+        clips.removeAll { $0.assetID == id }
+        audioClips.removeAll { $0.assetID == id }
+        zooms.removeAll { $0.assetID == id }
+    }
+
+    /// 이 미디어를 쓰는 곳이 몇 군데인지
+    public func usageCount(of id: UUID) -> Int {
+        clips.filter { $0.assetID == id }.count + audioClips.filter { $0.assetID == id }.count
     }
 }

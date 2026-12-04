@@ -24,7 +24,7 @@
 
 **Snapmark**는 **macOS 전용** 메뉴 막대 스크린샷·화면 녹화 앱입니다.<br>
 화면을 멈추고, 창이나 영역을 고르고, 그 자리에서 표시한 뒤 키 하나로 복사합니다.<br>
-녹화하면 Cap처럼 클릭 자동 확대, 배경 꾸미기, 컷 편집까지 됩니다. 계정도 네트워크도 없습니다.
+녹화하면 멀티트랙 편집기에서 자동 확대, 배경, 텍스트, 음악까지 넣어 마무리합니다. 계정도 네트워크도 없습니다.
 
 </div>
 
@@ -73,7 +73,8 @@ scripts/bundle.sh --install     # Snapmark.app을 만들어 ~/Applications 에 �
 
 - **녹화하고 다듬기.** <sub>macOS 26 이상</sub><br>
   <kbd>⌥</kbd> <kbd>⇧</kbd> <kbd>R</kbd>로 스크린샷과 같은 방식으로 창·영역·화면 전체를 고르면, 시스템 소리와 마이크까지 함께 녹화합니다.<br>
-  다시 누르거나 메뉴 막대의 빨간 타이머로 멈추면 편집기가 바로 열립니다.
+  3초 카운트다운 뒤 녹화 영역 둘레에 빨간 점선 테두리가 생기고, 타이머·**멈추기**·**버리기** 막대가 뜹니다 (영상에는 찍히지 않습니다).<br>
+  막대, 메뉴 막대 타이머, <kbd>⌥</kbd> <kbd>⇧</kbd> <kbd>R</kbd> 중 무엇으로 멈춰도 편집기가 바로 열립니다.
 
 - **클릭하면 자동 확대.**<br>
   클릭을 모두 기록해 두었다가, 클릭한 곳을 확대하고 화면이 커서를 부드럽게 따라갑니다.<br>
@@ -82,11 +83,20 @@ scripts/bundle.sh --install     # Snapmark.app을 만들어 ~/Applications 에 �
 - **완성본처럼 보이는 배경.**<br>
   그라데이션 8가지나 원하는 단색에 여백, 둥근 모서리, 부드러운 그림자를 얹습니다.
 
-- **자르고 속도 조절.**<br>
-  <kbd>S</kbd>로 재생 위치에서 나누고 <kbd>⌫</kbd>로 지우고, 클립 양끝을 끌어 다듬고, 클립마다 0.5×–4× 속도를 줍니다 (목소리 높이는 그대로).
+- **미디어 라이브러리와 멀티트랙 타임라인.**<br>
+  <kbd>⌘</kbd> <kbd>I</kbd>나 Finder에서 끌어 놓기로 영상·이미지·음악을 넣고, 영상·오디오 트랙에 끌어다 놓거나 두 번 눌러 맨 끝에 붙입니다.<br>
+  영상·확대·텍스트·오디오 트랙에 썸네일 필름스트립이 보이고, 타임라인을 확대·축소할 수 있으며 재생하면 재생 위치를 따라갑니다.<br>
+  클립을 끌어 순서를 바꾸고, 양끝을 끌어 다듬고, <kbd>S</kbd>로 나누고 <kbd>⌫</kbd>로 지웁니다. 텍스트·오디오는 재생 위치와 클립 경계에 붙습니다.
+
+- **속도, 페이드, 소리.**<br>
+  클립마다 0.25×–8× 속도(목소리 높이는 그대로), 페이드 인·아웃, 클립 볼륨, 그리고 볼륨·페이드를 따로 주는 배경음악.
+
+- **텍스트와 자막.** <kbd>T</kbd>를 누르고 서체·크기·색·위치(9칸 또는 자유)를 고릅니다. 자막처럼 잘 읽히게 뒤에 상자를 깔 수도 있습니다.
+
+- **원하는 화면 비율.** 원본, 16:9, 쇼츠·릴스용 9:16, 1:1, 4:3. 녹화는 배경 위에 맞춰 들어갑니다.
 
 - **필요한 형식으로 내보내기.**<br>
-  MP4(H.264 / HEVC) 원본·1080p·720p, 또는 반복 재생 GIF. 볼륨과 음소거도 반영됩니다.
+  MP4(H.264 / HEVC) 원본·1080p·720p(짧은 변 기준), 또는 반복 재생 GIF. 볼륨과 음소거도 반영됩니다.
 
 - **맥 밖으로 나가는 게 없음.** <a id="개인정보"></a><br>
   네트워크 코드, 분석 도구, 계정이 없습니다.<br>
@@ -121,8 +131,11 @@ scripts/bundle.sh --install     # Snapmark.app을 만들어 ~/Applications 에 �
 | <kbd>⌥</kbd> <kbd>⇧</kbd> <kbd>R</kbd> | 녹화할 곳 고르기 / 멈추기 | <kbd>Space</kbd> | 재생 / 일시 정지 |
 | 클릭 | 커서 아래 창 | <kbd>S</kbd> | 재생 위치에서 나누기 |
 | 드래그 | 영역 | <kbd>Z</kbd> | 재생 위치에 확대 넣기 |
-| 빈 곳 클릭 | 화면 전체 | <kbd>⌫</kbd> | 고른 클립·확대 지우기 |
-| <kbd>Esc</kbd> | 취소 | <kbd>←</kbd> <kbd>→</kbd> | 한 프레임 (<kbd>⇧</kbd>는 1초) |
+| 빈 곳 클릭 | 화면 전체 | <kbd>Esc</kbd> | 취소 | <kbd>T</kbd> | 재생 위치에 텍스트 넣기 |
+| | | <kbd>⌫</kbd> | 고른 클립·텍스트·오디오·확대 지우기 |
+| | | <kbd>←</kbd> <kbd>→</kbd> | 한 프레임 (<kbd>⇧</kbd>는 1초) |
+| | | <kbd>⌘</kbd> <kbd>I</kbd> | 미디어 가져오기 |
+| | | <kbd>⌘</kbd> <kbd>+</kbd> / <kbd>⌘</kbd> <kbd>−</kbd> | 타임라인 확대·축소 |
 | | | <kbd>⌘</kbd> <kbd>Z</kbd> / <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>Z</kbd> | 실행 취소 / 다시 실행 |
 | | | <kbd>⌘</kbd> <kbd>E</kbd> | 내보내기 |
 
@@ -168,9 +181,13 @@ scripts/bundle.sh --install     # Snapmark.app을 만들어 ~/Applications 에 �
 - [x] 클릭 자동 확대와 커서 따라가기, 직접 넣는 확대
 - [x] 배경, 여백, 둥근 모서리, 그림자
 - [x] MP4(H.264 / HEVC), GIF 내보내기
-- [ ] 화면 비율 (16:9, 9:16, 1:1)
+- [x] 미디어 라이브러리, 멀티트랙 타임라인(영상·확대·텍스트·오디오), 순서 바꾸기, 붙이기
+- [x] 화면 비율 (16:9, 9:16, 1:1, 4:3)
+- [x] 텍스트·자막, 페이드, 클립 볼륨, 배경음악
+- [x] 녹화 영역 테두리, 카운트다운, 멈추기·버리기 막대
+- [ ] 클립 사이 전환 효과
 - [ ] 더 부드러운 커서 (커서 다시 그리기, 크기, 클릭 표시)
-- [ ] 자막, 영상 위 텍스트·화살표
+- [ ] 음성으로 자동 자막
 - [ ] 마이크와 시스템 소리 볼륨 따로
 - [ ] 웹캠 화면
 
@@ -190,6 +207,7 @@ scripts/bundle.sh --install     # Snapmark.app을 만들어 ~/Applications 에 �
 swift test                     # Core 테스트: 좌표, 자르기, 도구, 타임라인, 확대, 프레임 합성
 swift build                    # 디버그 빌드
 .build/debug/Snapmark --render-check <녹화 폴더>   # 편집기의 합성·내보내기(MP4 + GIF)를 화면 없이 확인
+.build/debug/Snapmark --open <녹화 폴더>           # 실행하자마자 그 녹화를 편집기로 열기
 swift scripts/make-icon.swift  # 앱 아이콘 다시 만들기
 swift scripts/make-brand.swift # README 워드마크 다시 만들기
 ```
@@ -199,10 +217,10 @@ Sources/SnapmarkCore/   화면 없이 테스트하는 부분
   Geometry.swift          좌표, 창 찾기, Shift 보정
   Annotation.swift        도구, 색, 크기 단계, 주석 모델
   Renderer.swift          그리기, 모자이크, 창 합성, 내보내기
-  Video/VideoProject.swift  편집 모델: 클립, 확대, 꾸미기, 커서 기록
-  Video/Timeline.swift      나누기, 지우기, 다듬기, 속도, 원본 ↔ 출력 시간
+  Video/VideoProject.swift  편집 모델: 미디어, 클립, 오디오, 텍스트, 확대, 꾸미기, 화면 비율 (v0.3 프로젝트도 열림)
+  Video/Timeline.swift      나누기, 지우기, 다듬기, 순서, 속도, 오디오·텍스트 배치, 시간 변환
   Video/Zoom.swift          클릭 자동 확대, 부드러운 전환, 커서 따라가기
-  Video/FrameCompositor.swift  프레임 한 장: 확대, 배경, 여백, 모서리, 그림자
+  Video/FrameCompositor.swift  프레임 한 장: 클립·이미지, 확대, 페이드, 배경, 모서리, 그림자, 텍스트
 Sources/Snapmark/       메뉴 막대 앱
   AppDelegate.swift       메뉴, ⌥A, ⌥⇧R, 권한, 녹화 상태
   HotKey.swift            전역 단축키
@@ -216,11 +234,15 @@ Sources/Snapmark/       메뉴 막대 앱
   Output.swift            클립보드, PNG
   Video/ScreenRecorder.swift   ScreenCaptureKit으로 파일 녹화
   Video/CursorTracker.swift    녹화 중 커서·클릭 기록
-  Video/CompositionBuilder.swift  컷·속도 → AVComposition, 프레임 → FrameCompositor
+  Video/CompositionBuilder.swift  미디어 → AVComposition, 직접 만든 합성기(아무 캔버스 크기), 오디오 믹스
   Video/Exporter.swift         MP4, GIF
   Video/EditorModel.swift      편집기 상태, 실행 취소, 자동 저장, 미리보기
-  Video/EditorView.swift       플레이어, 타임라인, 설정 패널 (SwiftUI)
+  Video/EditorView.swift       편집기 배치, 플레이어, 재생 막대 (SwiftUI)
+  Video/LibraryView.swift      미디어 라이브러리, 가져오기, 타임라인으로 끌기
+  Video/TimelineView.swift     멀티트랙 타임라인, 다듬기, 순서 바꾸기, 붙이기
+  Video/InspectorView.swift    클립·텍스트·오디오·확대·프로젝트 설정, 내보내기
   Video/EditorWindow.swift     편집기 창과 단축키
+  Video/RecordingIndicator.swift  녹화 영역 테두리, 카운트다운, 멈추기·버리기 막대
 ```
 
 <br>

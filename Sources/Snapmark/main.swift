@@ -17,6 +17,10 @@ if let i = args.firstIndex(of: "--render-check"), i + 1 < args.count {
 MainActor.assumeIsolated {
     let app = NSApplication.shared
     let delegate = AppDelegate()
+    // 개발용: Snapmark --open <녹화 폴더>  (실행하자마자 그 녹화를 편집기로 연다)
+    if let i = args.firstIndex(of: "--open"), i + 1 < args.count {
+        delegate.folderToOpen = URL(fileURLWithPath: args[i + 1], isDirectory: true)
+    }
     app.delegate = delegate
     // Dock 아이콘 없이 메뉴 막대에만 뜬다
     app.setActivationPolicy(.accessory)

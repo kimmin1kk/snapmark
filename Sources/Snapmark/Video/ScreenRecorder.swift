@@ -77,6 +77,13 @@ final class ScreenRecorder: NSObject, SCRecordingOutputDelegate {
         Task { try? await stream.stopCapture() }
     }
 
+    /// 녹화를 버린다: 멈추고 폴더를 지운 뒤 CancellationError로 끝낸다
+    private var discarding = false
+    func discard() {
+        discarding = true
+        stop()
+    }
+
     /// H.264는 가로세로가 짝수여야 한다
     private static func even(_ v: CGFloat) -> Int { max(2, Int(v.rounded()) & ~1) }
 
@@ -99,8 +106,13 @@ final class ScreenRecorder: NSObject, SCRecordingOutputDelegate {
 
     nonisolated func recordingOutputDidFinishRecording(_ recordingOutput: SCRecordingOutput) {
         Task { @MainActor in
-            await self.saveSidecars()
-            self.onFinished?(.success(self.folder))
+            if self.discarding {
+                try? FileManager.default.removeItem(at: self.folder)
+                self.onFinished?(.failure(CancellationError()))
+            } else {
+                await self.saveSidecars()
+                self.onFinished?(.success(self.folder))
+            }
             self.onFinished = nil
         }
     }
@@ -109,9 +121,13 @@ final class ScreenRecorder: NSObject, SCRecordingOutputDelegate {
     private func saveSidecars() async {
         RecordingStore.save(tracker.track, to: RecordingStore.cursorURL(in: folder))
         let asset = AVURLAsset(url: RecordingStore.recordingURL(in: folder))
-        let duration = (try? await asset.load(.duration).seconds) ?? 0
-        var project = VideoProject(sourceDuration: max(duration, 0.1))
-        project.zooms = Zoom.autoSegments(from: tracker.track.clicks, duration: project.sourceDuration)
+        let duration = max((try? await asset.load(.duration).seconds) ?? 0, 0.1)
+        var size = CGSize(width: 1920, height: 1080)
+        if let track = try? await asset.loadTracks(withMediaType: .video).first,
+           let natural = try? await track.load(.naturalSize) { size = natural }
+        let hasAudio = !((try? await asset.loadTracks(withMediaType: .audio)) ?? []).isEmpty
+        var project = VideoProject.recording(duration: duration, width: size.width, height: size.height, hasAudio: hasAudio)
+        project.zooms = Zoom.autoSegments(from: tracker.track.clicks, duration: duration)
         RecordingStore.save(project, to: RecordingStore.projectURL(in: folder))
     }
 }

@@ -2,19 +2,25 @@ import AVFoundation
 import AppKit
 import Observation
 import SnapmarkCore
+import UniformTypeIdentifiers
 
-/// 편집기 상태: 편집 내용, 재생, 선택, 실행 취소, 저장, 내보내기
+/// 타임라인에서 고른 것
+enum EditorSelection: Equatable {
+    case clip(UUID), audio(UUID), text(UUID), zoom(UUID)
+}
+
+/// 편집기 상태: 미디어 라이브러리, 편집 내용, 재생, 선택, 실행 취소, 저장, 내보내기
 @available(macOS 26.0, *)
 @MainActor
 @Observable
 final class EditorModel {
     let folder: URL
     let player = AVPlayer()
-    let cursor: CursorTrack
 
     var project: VideoProject {
         didSet {
             guard project != oldValue else { return }
+            if project.assets != oldValue.assets { reloadMedia() }
             settings.update(project: project)
             scheduleRebuild()
             scheduleSave()
@@ -24,8 +30,14 @@ final class EditorModel {
     /// 출력 시간 기준 재생 위치 (초)
     var playhead: Double = 0
     var isPlaying = false
-    var selectedClip: UUID?
-    var selectedZoom: UUID?
+    var selection: EditorSelection?
+    /// 타임라인 확대 정도: 1초당 픽셀
+    var pixelsPerSecond: Double = 60
+
+    /// 미디어 썸네일: 라이브러리용 한 장, 타임라인용 여러 장
+    var posters: [UUID: CGImage] = [:]
+    var filmstrips: [UUID: [CGImage]] = [:]
+    var cursors: [UUID: CursorTrack] = [:]
 
     var exportFormat: ExportFormat = .h264
     var exportResolution: ExportResolution = .original
@@ -33,9 +45,7 @@ final class EditorModel {
     var exportedURL: URL?
     var errorMessage: String?
 
-    @ObservationIgnored private let asset: AVURLAsset
     @ObservationIgnored private let settings: RenderSettings
-    @ObservationIgnored private var built: BuiltComposition?
     @ObservationIgnored private var rebuildTask: Task<Void, Never>?
     @ObservationIgnored private var saveTask: Task<Void, Never>?
     @ObservationIgnored private var timeObserver: Any?
@@ -43,15 +53,13 @@ final class EditorModel {
     @ObservationIgnored private var redoStack: [VideoProject] = []
 
     var title: String { folder.lastPathComponent }
+    var recordingCursor: CursorTrack? { cursors[VideoProject.recordingAssetID] }
 
     init(folder: URL) {
         self.folder = folder
-        self.asset = AVURLAsset(url: RecordingStore.recordingURL(in: folder))
-        let cursor = RecordingStore.load(CursorTrack.self, from: RecordingStore.cursorURL(in: folder)) ?? CursorTrack()
-        let project = RecordingStore.load(VideoProject.self, from: RecordingStore.projectURL(in: folder)) ?? VideoProject(sourceDuration: 0.1)
-        self.cursor = cursor
+        let project = RecordingStore.load(VideoProject.self, from: RecordingStore.projectURL(in: folder)) ?? VideoProject()
         self.project = project
-        self.settings = RenderSettings(project: project, cursor: cursor)
+        self.settings = RenderSettings(project: project)
 
         timeObserver = player.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 30), queue: .main) { [weak self] time in
             MainActor.assumeIsolated {
@@ -63,16 +71,20 @@ final class EditorModel {
         Task { await self.prepare() }
     }
 
-    /// 녹화 길이를 확인하고 첫 미리보기를 만든다
+    /// 예전 형식이면 녹화 크기를 채우고, 미디어와 썸네일을 읽고, 첫 미리보기를 만든다
     private func prepare() async {
-        if let duration = try? await asset.load(.duration).seconds, duration > 0,
-           abs(duration - project.sourceDuration) > 0.05 {
-            // 저장된 길이가 실제 파일과 다르면 (녹화 직후 등) 맞춘다
-            var p = project
-            p.sourceDuration = duration
-            if p.clips.count == 1 { p.clips[0].end = duration }
-            project = p
+        var p = project
+        for i in p.assets.indices where p.assets[i].kind == .video && (p.assets[i].width == 0 || p.assets[i].duration == 0) {
+            if let info = try? await Self.inspect(p.assets[i].url(relativeTo: folder)) {
+                p.assets[i].duration = info.duration
+                p.assets[i].width = info.size.width
+                p.assets[i].height = info.size.height
+                p.assets[i].hasAudio = info.hasAudio
+            }
         }
+        if p != project { project = p }
+        reloadMedia()
+        for a in project.assets { await makeThumbnails(for: a) }
         await rebuild()
     }
 
@@ -81,6 +93,132 @@ final class EditorModel {
         if let timeObserver { player.removeTimeObserver(timeObserver) }
         timeObserver = nil
         saveNow()
+    }
+
+    private func reloadMedia() {
+        cursors = MediaLoader.cursors(for: project, folder: folder)
+        settings.update(images: MediaLoader.images(for: project, folder: folder), cursors: cursors)
+    }
+
+    // MARK: - 미디어 라이브러리
+
+    struct MediaInfo { var duration: Double; var size: CGSize; var hasAudio: Bool; var hasVideo: Bool }
+
+    static func inspect(_ url: URL) async throws -> MediaInfo {
+        let asset = AVURLAsset(url: url)
+        let duration = try await asset.load(.duration).seconds
+        var size = CGSize.zero
+        let videoTracks = try await asset.loadTracks(withMediaType: .video)
+        if let track = videoTracks.first {
+            let natural = try await track.load(.naturalSize)
+            let transform = try await track.load(.preferredTransform)
+            let r = CGRect(origin: .zero, size: natural).applying(transform)
+            size = CGSize(width: abs(r.width), height: abs(r.height))
+        }
+        let audio = try await asset.loadTracks(withMediaType: .audio)
+        return MediaInfo(duration: duration.isFinite ? duration : 0, size: size, hasAudio: !audio.isEmpty, hasVideo: !videoTracks.isEmpty)
+    }
+
+    /// 파일들을 라이브러리에 넣는다 (영상·이미지·오디오). 넣은 미디어 ID
+    @discardableResult
+    func importFiles(_ urls: [URL]) async -> [UUID] {
+        var added: [MediaAsset] = []
+        for url in urls {
+            let type = UTType(filenameExtension: url.pathExtension) ?? .data
+            let name = url.deletingPathExtension().lastPathComponent
+            if type.conforms(to: .image), let image = NSImage(contentsOf: url),
+               let rep = image.representations.first {
+                let w = rep.pixelsWide > 0 ? Double(rep.pixelsWide) : image.size.width
+                let h = rep.pixelsHigh > 0 ? Double(rep.pixelsHigh) : image.size.height
+                added.append(MediaAsset(kind: .image, path: url.path, name: name, width: w, height: h))
+            } else if type.conforms(to: .audiovisualContent), let info = try? await Self.inspect(url), info.duration > 0 {
+                let kind: MediaAsset.Kind = info.hasVideo ? .video : .audio
+                added.append(MediaAsset(kind: kind, path: url.path, name: name, duration: info.duration,
+                                        width: info.size.width, height: info.size.height, hasAudio: info.hasAudio))
+            }
+        }
+        if added.count < urls.count {
+            errorMessage = "넣지 못한 파일이 있습니다. 영상, 이미지, 오디오 파일만 넣을 수 있어요."
+        }
+        guard !added.isEmpty else { return [] }
+        edit { $0.assets.append(contentsOf: added) }
+        for a in added { await makeThumbnails(for: a) }
+        return added.map(\.id)
+    }
+
+    func chooseFilesToImport() {
+        let panel = NSOpenPanel()
+        panel.allowsMultipleSelection = true
+        panel.canChooseDirectories = false
+        panel.allowedContentTypes = [.audiovisualContent, .image]
+        panel.message = "넣을 영상, 이미지, 오디오를 고르세요"
+        guard panel.runModal() == .OK else { return }
+        let urls = panel.urls
+        Task { await importFiles(urls) }
+    }
+
+    /// 미디어를 타임라인에 넣는다. 영상·이미지는 영상 트랙(t 근처 경계, 없으면 끝), 오디오는 오디오 트랙(t, 없으면 재생 위치)
+    func addToTimeline(_ id: UUID, atOutput t: Double? = nil) {
+        guard let a = project.asset(id) else { return }
+        if a.kind == .audio {
+            var newID: UUID?
+            edit { newID = $0.insertAudio(asset: id, at: t ?? playhead) }
+            if let newID { selection = .audio(newID) }
+        } else {
+            var newID: UUID?
+            edit { p in newID = p.insertClip(asset: id, at: t.map { p.insertionIndex(atOutput: $0) }) }
+            if let newID { selection = .clip(newID) }
+        }
+    }
+
+    /// 영상의 소리만 오디오 트랙에 넣는다
+    func addSoundToTimeline(_ id: UUID, atOutput t: Double? = nil) {
+        var newID: UUID?
+        edit { newID = $0.insertAudio(asset: id, at: t ?? playhead) }
+        if let newID { selection = .audio(newID) }
+    }
+
+    func removeAsset(_ id: UUID) {
+        edit { $0.removeAsset(id) }
+        selection = nil
+    }
+
+    func revealAsset(_ id: UUID) {
+        guard let a = project.asset(id) else { return }
+        NSWorkspace.shared.activateFileViewerSelecting([a.url(relativeTo: folder)])
+    }
+
+    private func makeThumbnails(for a: MediaAsset) async {
+        let url = a.url(relativeTo: folder)
+        switch a.kind {
+        case .image:
+            if let src = CGImageSourceCreateWithURL(url as CFURL, nil),
+               let img = CGImageSourceCreateThumbnailAtIndex(src, 0, [
+                   kCGImageSourceCreateThumbnailFromImageAlways: true,
+                   kCGImageSourceThumbnailMaxPixelSize: 240,
+                   kCGImageSourceCreateThumbnailWithTransform: true,
+               ] as CFDictionary) {
+                posters[a.id] = img
+                filmstrips[a.id] = [img]
+            }
+        case .video:
+            let generator = AVAssetImageGenerator(asset: AVURLAsset(url: url))
+            generator.maximumSize = CGSize(width: 240, height: 240)
+            generator.appliesPreferredTrackTransform = true
+            let tolerance = CMTime(seconds: 0.5, preferredTimescale: 600)
+            generator.requestedTimeToleranceBefore = tolerance
+            generator.requestedTimeToleranceAfter = tolerance
+            let count = max(1, min(40, Int(a.duration / 1.5)))
+            let times = (0..<count).map { CMTime(seconds: a.duration * (Double($0) + 0.5) / Double(count), preferredTimescale: 600) }
+            var frames: [CGImage] = []
+            for await result in generator.images(for: times) {
+                if let img = try? result.image { frames.append(img) }
+            }
+            if let first = frames.first { posters[a.id] = first }
+            filmstrips[a.id] = frames
+        case .audio:
+            break
+        }
     }
 
     // MARK: - 편집 (실행 취소 가능)
@@ -125,34 +263,45 @@ final class EditorModel {
     }
 
     func deleteSelection() {
-        if let id = selectedZoom {
-            edit { $0.zooms.removeAll { $0.id == id } }
-            selectedZoom = nil
-        } else if let id = selectedClip {
-            edit { $0.deleteClip(id) }
-            selectedClip = nil
+        guard let selection else { return }
+        switch selection {
+        case .clip(let id): edit { $0.deleteClip(id) }
+        case .audio(let id): edit { $0.audioClips.removeAll { $0.id == id } }
+        case .text(let id): edit { $0.texts.removeAll { $0.id == id } }
+        case .zoom(let id): edit { $0.zooms.removeAll { $0.id == id } }
         }
+        self.selection = nil
     }
 
-    /// 재생 위치에 2초짜리 확대를 넣는다 (커서 따라가기)
+    /// 재생 위치에 텍스트를 넣고 고른다
+    func addTextAtPlayhead() {
+        let text = TextOverlay(text: "텍스트", at: min(playhead, max(project.outputDuration - 0.5, 0)), fontName: FontMemory.last)
+        edit { $0.texts.append(text) }
+        selection = .text(text.id)
+    }
+
+    /// 재생 위치의 영상 클립에 2초짜리 확대를 넣는다 (녹화면 커서 따라가기)
     func addZoomAtPlayhead() {
-        let s = project.sourceTime(atOutput: playhead)
-        let zoom = ZoomSegment(start: s, end: min(s + 2, project.sourceDuration), scale: 2, followsCursor: !cursor.samples.isEmpty)
+        guard let loc = project.locate(atOutput: playhead), let a = project.asset(loc.clip.assetID), a.kind != .audio else { return }
+        let limit = a.kind == .image ? loc.clip.end : a.duration
+        let s = loc.sourceTime
+        let zoom = ZoomSegment(assetID: a.id, start: s, end: min(s + 2, limit), scale: 2,
+                               followsCursor: cursors[a.id]?.samples.isEmpty == false)
         edit { p in
-            p.zooms.removeAll { $0.start < zoom.end && $0.end > zoom.start }
+            p.zooms.removeAll { $0.assetID == a.id && $0.start < zoom.end && $0.end > zoom.start }
             p.zooms.append(zoom)
             p.zooms.sort { $0.start < $1.start }
         }
-        selectedZoom = zoom.id
-        selectedClip = nil
+        selection = .zoom(zoom.id)
     }
 
-    /// 클릭 기록으로 자동 확대를 다시 만든다 (직접 넣은 확대는 그대로)
+    /// 녹화 클릭 기록으로 자동 확대를 다시 만든다 (직접 넣은 확대는 그대로)
     func regenerateAutoZooms() {
-        let autos = Zoom.autoSegments(from: cursor.clicks, duration: project.sourceDuration)
+        guard let cursor = recordingCursor, let rec = project.asset(VideoProject.recordingAssetID) else { return }
+        let autos = Zoom.autoSegments(from: cursor.clicks, duration: rec.duration)
         edit { p in
             let manual = p.zooms.filter { !$0.isAuto }
-            let kept = autos.filter { a in !manual.contains { $0.start < a.end && $0.end > a.start } }
+            let kept = autos.filter { a in !manual.contains { $0.assetID == a.assetID && $0.start < a.end && $0.end > a.start } }
             p.zooms = (manual + kept).sorted { $0.start < $1.start }
         }
     }
@@ -181,6 +330,10 @@ final class EditorModel {
 
     func step(_ seconds: Double) { seek(to: playhead + seconds) }
 
+    func zoomTimeline(by factor: Double) {
+        pixelsPerSecond = min(max(pixelsPerSecond * factor, 4), 600)
+    }
+
     // MARK: - 미리보기 다시 만들기
 
     private func scheduleRebuild() {
@@ -194,9 +347,8 @@ final class EditorModel {
 
     private func rebuild() async {
         do {
-            let b = try await CompositionBuilder.build(asset: asset, project: project, settings: settings)
+            let b = try await CompositionBuilder.build(project: project, folder: folder, settings: settings)
             guard !Task.isCancelled else { return }
-            built = b
             let wasPlaying = player.rate != 0
             let t = min(playhead, project.outputDuration)
             let item = AVPlayerItem(asset: b.composition)
@@ -233,7 +385,7 @@ final class EditorModel {
     }
 
     func export() {
-        guard exportProgress == nil else { return }
+        guard exportProgress == nil, !project.clips.isEmpty || !project.texts.isEmpty else { return }
         exportProgress = 0
         exportedURL = nil
         errorMessage = nil
@@ -242,8 +394,9 @@ final class EditorModel {
         let format = exportFormat, resolution = exportResolution
         Task {
             do {
-                // 내보내기는 지금 편집 상태로 새로 만든다 (미리보기와 같은 합성 함수)
-                let b = try await CompositionBuilder.build(asset: asset, project: project, settings: settings)
+                // 내보내기는 지금 편집 상태와 고른 해상도로 새로 합성한다 (미리보기와 같은 합성기)
+                let b = try await CompositionBuilder.build(project: project, folder: folder, settings: settings,
+                                                           shortSide: resolution.shortSide)
                 try await Exporter.export(b, format: format, resolution: resolution, to: url) { p in
                     Task { @MainActor in self.exportProgress = p }
                 }

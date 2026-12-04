@@ -20,7 +20,8 @@ public enum Zoom {
     public static let holdAfter = 1.5
 
     /// 클릭 기록으로 자동 확대 구간을 만든다. 가까운 클릭은 묶고, 겹치는 구간은 합친다
-    public static func autoSegments(from clicks: [CursorSample], duration: Double, scale: Double = 2) -> [ZoomSegment] {
+    public static func autoSegments(from clicks: [CursorSample], duration: Double, scale: Double = 2,
+                                    asset: UUID = VideoProject.recordingAssetID) -> [ZoomSegment] {
         let sorted = clicks.sorted { $0.t < $1.t }.filter { $0.t >= 0 && $0.t <= duration }
         var clusters: [[CursorSample]] = []
         for c in sorted {
@@ -39,7 +40,7 @@ public enum Zoom {
             if let prev = out.last, start <= prev.end {
                 out[out.count - 1].end = max(prev.end, end)
             } else {
-                out.append(ZoomSegment(start: start, end: end, scale: scale, followsCursor: true,
+                out.append(ZoomSegment(assetID: asset, start: start, end: end, scale: scale, followsCursor: true,
                                        center: CGPoint(x: first.x, y: first.y), isAuto: true))
             }
         }

@@ -13,13 +13,13 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
     init(folder: URL) {
         model = EditorModel(folder: folder)
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 1240, height: 800),
+            contentRect: NSRect(x: 0, y: 0, width: 1400, height: 880),
             styleMask: [.titled, .closable, .miniaturizable, .resizable],
             backing: .buffered, defer: false
         )
         window.title = model.title
         window.contentViewController = NSHostingController(rootView: EditorView(model: model))
-        window.setContentSize(NSSize(width: 1240, height: 800))
+        window.setContentSize(NSSize(width: 1400, height: 880))
         window.center()
         window.isReleasedWhenClosed = false
         super.init(window: window)
@@ -64,11 +64,15 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
         case kVK_End: model.seek(to: model.project.outputDuration); return true
         default: break
         }
+        if cmd, event.keyCode == UInt16(kVK_ANSI_Equal) { model.zoomTimeline(by: 1.5); return true }
+        if cmd, event.keyCode == UInt16(kVK_ANSI_Minus) { model.zoomTimeline(by: 1 / 1.5); return true }
         switch (KeyMap.key(event), cmd) {
         case ("z", true): shift ? model.redo() : model.undo(); return true
         case ("e", true): model.export(); return true
+        case ("i", true): model.chooseFilesToImport(); return true
         case ("s", false): model.splitAtPlayhead(); return true
         case ("z", false): model.addZoomAtPlayhead(); return true
+        case ("t", false): model.addTextAtPlayhead(); return true
         default: return false
         }
     }

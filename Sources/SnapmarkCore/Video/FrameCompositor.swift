@@ -1,56 +1,92 @@
 import CoreGraphics
 import CoreImage
 import CoreImage.CIFilterBuiltins
+import CoreText
+import Foundation
 
-/// 영상 한 프레임에 확대와 꾸미기(배경, 여백, 둥근 모서리, 그림자)를 입힌다.
-/// 미리보기와 내보내기가 같은 함수를 써서, 본 그대로 저장된다.
-/// Core Image 좌표는 y가 위로 커진다 (커서·확대 중심은 y가 아래로 커지므로 여기서 뒤집는다)
-public enum FrameCompositor {
-    public static func render(source: CIImage, renderSize: CGSize, sourceTime: Double,
-                              project: VideoProject, cursor: CursorTrack?) -> CIImage {
-        let src = source.transformed(by: CGAffineTransform(translationX: -source.extent.minX, y: -source.extent.minY))
-        let size = src.extent.size
-        let canvas = CGRect(origin: .zero, size: renderSize)
+/// 프레임 한 장을 그릴 때 필요한 재료
+public struct FrameInputs {
+    /// 영상 트랙의 지금 프레임 (이미지 클립이거나 영상이 끝났으면 nil)
+    public var mainFrame: CIImage?
+    /// 이미지 미디어
+    public var images: [UUID: CIImage]
+    /// 녹화별 커서 기록 (자동 확대·커서 따라가기)
+    public var cursors: [UUID: CursorTrack]
 
-        // 1. 확대: 중심 둘레를 잘라 원래 크기로 키운다
-        let zoom = Zoom.state(atSource: sourceTime, zooms: project.zooms, cursor: cursor)
-        let zoomed = applyZoom(src, size: size, zoom: zoom)
-
-        let look = project.look
-        if look.isPlain {
-            return fit(zoomed, size: size, into: canvas).cropped(to: canvas)
-        }
-
-        // 2. 영상 자리: 여백을 빼고 비율 맞춰 가운데
-        let minSide = min(canvas.width, canvas.height)
-        let inset = canvas.insetBy(dx: look.padding * minSide, dy: look.padding * minSide)
-        let videoRect = aspectFit(size, in: inset)
-        let video = zoomed
-            .transformed(by: CGAffineTransform(scaleX: videoRect.width / size.width, y: videoRect.height / size.height))
-            .transformed(by: CGAffineTransform(translationX: videoRect.minX, y: videoRect.minY))
-
-        // 3. 둥근 모서리
-        let radius = look.cornerRadius * minSide
-        var shaped = video.cropped(to: videoRect)
-        if radius > 0.5 {
-            let mask = roundedRect(videoRect, radius: radius, color: CIColor.white)
-            shaped = video.applyingFilter("CIBlendWithMask", parameters: [
-                kCIInputBackgroundImageKey: CIImage(color: CIColor.clear).cropped(to: canvas),
-                kCIInputMaskImageKey: mask,
-            ])
-        }
-
-        // 4. 배경과 그림자
-        var result = background(look.background, canvas: canvas)
-        if look.shadow > 0.01 {
-            let offset = 0.012 * minSide
-            let shadow = roundedRect(videoRect.offsetBy(dx: 0, dy: -offset), radius: radius,
-                                     color: CIColor(red: 0, green: 0, blue: 0, alpha: 0.55 * look.shadow))
-                .applyingGaussianBlur(sigma: 0.025 * minSide * look.shadow)
-            result = shadow.composited(over: result)
-        }
-        return shaped.composited(over: result).cropped(to: canvas)
+    public init(mainFrame: CIImage? = nil, images: [UUID: CIImage] = [:], cursors: [UUID: CursorTrack] = [:]) {
+        self.mainFrame = mainFrame; self.images = images; self.cursors = cursors
     }
+}
+
+/// 결과 영상의 프레임 한 장을 그린다: 영상·이미지 클립, 확대, 페이드, 배경·여백·모서리·그림자, 텍스트.
+/// 미리보기와 내보내기가 같은 함수를 써서, 본 그대로 저장된다.
+/// Core Image 좌표는 y가 위로 커진다 (위치·확대 중심은 y가 아래로 커지므로 여기서 뒤집는다)
+public enum FrameCompositor {
+    public static let textFade = 0.2
+
+    public static func render(outputTime t: Double, canvas size: CGSize, project: VideoProject, inputs: FrameInputs) -> CIImage {
+        let canvas = CGRect(origin: .zero, size: size)
+        var result = background(project.look.background, canvas: canvas)
+
+        if let loc = project.locate(atOutput: t), let asset = project.asset(loc.clip.assetID),
+           let raw = asset.kind == .image ? inputs.images[asset.id] : inputs.mainFrame {
+            let content = raw.transformed(by: CGAffineTransform(translationX: -raw.extent.minX, y: -raw.extent.minY))
+            let contentSize = content.extent.size
+
+            // 1. 확대 (그 미디어의 확대 구간만)
+            let zooms = project.zooms.filter { $0.assetID == asset.id }
+            let zoom = Zoom.state(atSource: loc.sourceTime, zooms: zooms, cursor: inputs.cursors[asset.id])
+            let zoomed = applyZoom(content, size: contentSize, zoom: zoom)
+
+            // 2. 자리: 여백을 빼고 비율 맞춰 가운데
+            let look = project.look
+            let minSide = min(canvas.width, canvas.height)
+            let inset = look.isPlain ? canvas : canvas.insetBy(dx: look.padding * minSide, dy: look.padding * minSide)
+            let rect = aspectFit(contentSize, in: inset)
+            let placed = zoomed
+                .transformed(by: CGAffineTransform(scaleX: rect.width / contentSize.width, y: rect.height / contentSize.height))
+                .transformed(by: CGAffineTransform(translationX: rect.minX, y: rect.minY))
+
+            // 3. 둥근 모서리
+            let radius = look.isPlain ? 0 : look.cornerRadius * minSide
+            var shaped = placed.cropped(to: rect)
+            if radius > 0.5 {
+                shaped = placed.applyingFilter("CIBlendWithMask", parameters: [
+                    kCIInputBackgroundImageKey: CIImage(color: CIColor.clear).cropped(to: canvas),
+                    kCIInputMaskImageKey: roundedRect(rect, radius: radius, color: CIColor.white),
+                ])
+            }
+
+            // 4. 클립 페이드
+            let local = t - loc.outputStart
+            let duration = loc.clip.outputDuration
+            var alpha = 1.0
+            if loc.clip.fadeIn > 0.01 { alpha = min(alpha, local / loc.clip.fadeIn) }
+            if loc.clip.fadeOut > 0.01 { alpha = min(alpha, (duration - local) / loc.clip.fadeOut) }
+            alpha = min(max(alpha, 0), 1)
+
+            // 5. 그림자
+            if !look.isPlain, look.shadow > 0.01 {
+                let offset = 0.012 * minSide
+                let shadow = roundedRect(rect.offsetBy(dx: 0, dy: -offset), radius: radius,
+                                         color: CIColor(red: 0, green: 0, blue: 0, alpha: 0.55 * look.shadow))
+                    .applyingGaussianBlur(sigma: 0.025 * minSide * look.shadow)
+                result = fade(shadow, alpha).composited(over: result)
+            }
+            result = fade(shaped, alpha).composited(over: result)
+        }
+
+        // 6. 텍스트 (나중에 넣은 것이 위)
+        for overlay in project.texts(atOutput: t) {
+            guard let image = textImage(overlay, canvas: size) else { continue }
+            let local = t - overlay.at
+            let a = min(1, local / textFade, (overlay.duration - local) / textFade)
+            result = fade(image, max(0, a)).composited(over: result)
+        }
+        return result.cropped(to: canvas)
+    }
+
+    // MARK: - 조각
 
     /// 확대한 이미지 (크기는 원본과 같다)
     static func applyZoom(_ img: CIImage, size: CGSize, zoom: ZoomState) -> CIImage {
@@ -74,13 +110,9 @@ public enum FrameCompositor {
         return CGRect(x: rect.midX - w / 2, y: rect.midY - h / 2, width: w, height: h)
     }
 
-    private static func fit(_ img: CIImage, size: CGSize, into canvas: CGRect) -> CIImage {
-        guard size != canvas.size else { return img }
-        let r = aspectFit(size, in: canvas)
-        return img
-            .transformed(by: CGAffineTransform(scaleX: r.width / size.width, y: r.height / size.height))
-            .transformed(by: CGAffineTransform(translationX: r.minX, y: r.minY))
-            .composited(over: CIImage(color: CIColor.black).cropped(to: canvas))
+    private static func fade(_ img: CIImage, _ alpha: Double) -> CIImage {
+        guard alpha < 0.999 else { return img }
+        return img.applyingFilter("CIColorMatrix", parameters: ["inputAVector": CIVector(x: 0, y: 0, z: 0, w: alpha)])
     }
 
     private static func roundedRect(_ rect: CGRect, radius: CGFloat, color: CIColor) -> CIImage {
@@ -106,5 +138,38 @@ public enum FrameCompositor {
             f.color1 = CIColor(red: b.r, green: b.g, blue: b.b)
             return (f.outputImage ?? CIImage(color: CIColor.black)).cropped(to: canvas)
         }
+    }
+
+    /// 텍스트 한 개를 캔버스 위 제자리에 그린 이미지 (가운데 정렬, 여러 줄 가능)
+    public static func textImage(_ o: TextOverlay, canvas: CGSize) -> CIImage? {
+        let text = o.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return nil }
+        let fontSize = max(6, o.size * canvas.height)
+        let font = Renderer.font(size: fontSize, name: o.fontName)
+        var alignment = CTTextAlignment.center
+        let paragraph = withUnsafeBytes(of: &alignment) { raw -> CTParagraphStyle in
+            var setting = CTParagraphStyleSetting(spec: .alignment, valueSize: MemoryLayout<CTTextAlignment>.size, value: raw.baseAddress!)
+            return CTParagraphStyleCreate(&setting, 1)
+        }
+        let attributed = NSAttributedString(string: text, attributes: [
+            NSAttributedString.Key(kCTFontAttributeName as String): font,
+            NSAttributedString.Key(kCTForegroundColorAttributeName as String): o.color.cgColor,
+            NSAttributedString.Key(kCTParagraphStyleAttributeName as String): paragraph,
+        ])
+        let generator = CIFilter.attributedTextImageGenerator()
+        generator.text = attributed
+        generator.scaleFactor = 1
+        guard var image = generator.outputImage, image.extent.width > 0 else { return nil }
+        image = image.transformed(by: CGAffineTransform(translationX: -image.extent.minX, y: -image.extent.minY))
+
+        if o.boxed {
+            let pad = fontSize * 0.35
+            let box = CGRect(x: -pad, y: -pad * 0.7, width: image.extent.width + pad * 2, height: image.extent.height + pad * 1.4)
+            image = image.composited(over: roundedRect(box, radius: fontSize * 0.3, color: CIColor(red: 0, green: 0, blue: 0, alpha: 0.55)))
+            image = image.transformed(by: CGAffineTransform(translationX: -image.extent.minX, y: -image.extent.minY))
+        }
+        let cx = o.position.x * canvas.width
+        let cy = (1 - o.position.y) * canvas.height
+        return image.transformed(by: CGAffineTransform(translationX: cx - image.extent.width / 2, y: cy - image.extent.height / 2))
     }
 }

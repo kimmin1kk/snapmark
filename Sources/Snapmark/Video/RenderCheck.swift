@@ -7,16 +7,15 @@ import SnapmarkCore
 @available(macOS 26.0, *)
 enum RenderCheck {
     static func run(folder: URL) async -> Int32 {
-        let asset = AVURLAsset(url: RecordingStore.recordingURL(in: folder))
-        let cursor = RecordingStore.load(CursorTrack.self, from: RecordingStore.cursorURL(in: folder))
         guard let project = RecordingStore.load(VideoProject.self, from: RecordingStore.projectURL(in: folder)) else {
             print("project.json을 읽지 못했습니다")
             return 1
         }
         do {
-            let settings = RenderSettings(project: project, cursor: cursor)
-            let built = try await CompositionBuilder.build(asset: asset, project: project, settings: settings)
-            print("composition: \(String(format: "%.2f", built.composition.duration.seconds))s (expected \(String(format: "%.2f", project.outputDuration))s)")
+            let settings = RenderSettings(project: project, images: MediaLoader.images(for: project, folder: folder),
+                                          cursors: MediaLoader.cursors(for: project, folder: folder))
+            let built = try await CompositionBuilder.build(project: project, folder: folder, settings: settings)
+            print("composition: \(String(format: "%.2f", built.composition.duration.seconds))s (expected \(String(format: "%.2f", project.outputDuration))s), canvas \(Int(built.renderSize.width))x\(Int(built.renderSize.height))")
             for format in [ExportFormat.h264, .gif] {
                 let url = folder.appendingPathComponent("check.\(format.fileExtension)")
                 try await Exporter.export(built, format: format, resolution: .original, to: url) { _ in }

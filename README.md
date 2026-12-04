@@ -24,7 +24,7 @@
 
 **Snapmark** is a menu bar screenshot and screen recording tool for **macOS only**.<br>
 Freeze the screen, take a window or an area, draw on it right where it is, and copy it in one keystroke.<br>
-Or record it, and get Cap-style auto zoom, backgrounds and a quick cut editor. No account, no network.
+Or record it and finish the video in a multitrack editor with auto zoom, backgrounds, text and music. No account, no network.
 
 </div>
 
@@ -73,7 +73,8 @@ On first launch, allow **Screen & System Audio Recording** in System Settings �
 
 - **Record, then polish.** <sub>macOS 26+</sub><br>
   <kbd>⌥</kbd> <kbd>⇧</kbd> <kbd>R</kbd> picks a window, an area or the whole screen the same way, and records it with system audio and your microphone.<br>
-  Press it again (or use the red timer in the menu bar) to stop; the editor opens right away.
+  A 3-second countdown, a dashed red frame around what is being recorded, and a floating bar with the timer, **Stop** and **Discard** (none of it ends up in the video).<br>
+  Stop with the bar, the menu bar timer or <kbd>⌥</kbd> <kbd>⇧</kbd> <kbd>R</kbd>; the editor opens right away.
 
 - **Auto zoom on clicks.**<br>
   Every click is recorded, so the editor zooms in where you clicked and the camera follows your cursor smoothly.<br>
@@ -82,11 +83,20 @@ On first launch, allow **Screen & System Audio Recording** in System Settings �
 - **Backgrounds that make it look finished.**<br>
   Eight gradients or any solid color, with padding, rounded corners and a soft shadow around the recording.
 
-- **Cut and pace it.**<br>
-  Split at the playhead with <kbd>S</kbd>, delete a piece with <kbd>⌫</kbd>, drag clip edges to trim, and set each clip's speed from 0.5× to 4× (the voice keeps its pitch).
+- **A media library and a multitrack timeline.**<br>
+  Bring in videos, images and music with <kbd>⌘</kbd> <kbd>I</kbd> or by dropping files from Finder, then drag them onto the video or audio track, or double-click to append.<br>
+  Video, zoom, text and audio tracks with filmstrip thumbnails; zoom the timeline in and out, and it follows the playhead while playing.<br>
+  Drag clips to reorder, drag edges to trim, split with <kbd>S</kbd>, delete with <kbd>⌫</kbd>. Text and audio snap to the playhead and clip edges.
+
+- **Pace, fade and mix.**<br>
+  Per-clip speed from 0.25× to 8× (the voice keeps its pitch), fade in and out, per-clip volume, and background music with its own volume and fades.
+
+- **Text and captions.** Press <kbd>T</kbd>: pick the font, size, color and position (nine presets or free), with an optional box behind it for readable captions.
+
+- **Any shape.** Original, 16:9, 9:16 for Shorts and Reels, 1:1 or 4:3; the recording is fitted onto the background.
 
 - **Export the way you need it.**<br>
-  MP4 in H.264 or HEVC at original, 1080p or 720p, or a looping GIF. Volume and mute apply to the export.
+  MP4 in H.264 or HEVC at original, 1080p or 720p (short side), or a looping GIF. Volume and mute apply to the export.
 
 - **Nothing leaves your Mac.** <a id="privacy"></a><br>
   No network code, no analytics, no account.<br>
@@ -121,8 +131,11 @@ Press a tool key again to put the tool down; with no tool, dragging inside the s
 | <kbd>⌥</kbd> <kbd>⇧</kbd> <kbd>R</kbd> | Choose what to record / stop | <kbd>Space</kbd> | Play / pause |
 | click | Window under cursor | <kbd>S</kbd> | Split at playhead |
 | drag | Area | <kbd>Z</kbd> | Add zoom at playhead |
-| click empty space | Whole screen | <kbd>⌫</kbd> | Delete selected clip or zoom |
-| <kbd>Esc</kbd> | Cancel | <kbd>←</kbd> <kbd>→</kbd> | One frame (hold <kbd>⇧</kbd> for one second) |
+| click empty space | Whole screen | <kbd>Esc</kbd> | Cancel | <kbd>T</kbd> | Add text at playhead |
+| | | <kbd>⌫</kbd> | Delete selected clip, text, audio or zoom |
+| | | <kbd>←</kbd> <kbd>→</kbd> | One frame (hold <kbd>⇧</kbd> for one second) |
+| | | <kbd>⌘</kbd> <kbd>I</kbd> | Import media |
+| | | <kbd>⌘</kbd> <kbd>+</kbd> / <kbd>⌘</kbd> <kbd>−</kbd> | Zoom the timeline |
 | | | <kbd>⌘</kbd> <kbd>Z</kbd> / <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>Z</kbd> | Undo / redo |
 | | | <kbd>⌘</kbd> <kbd>E</kbd> | Export |
 
@@ -168,9 +181,13 @@ Shortcuts are read by key position, so they work with any input source (for exam
 - [x] Auto zoom on clicks with cursor follow, manual zooms
 - [x] Backgrounds, padding, rounded corners, shadow
 - [x] MP4 (H.264 / HEVC) and GIF export
-- [ ] Output aspect ratios (16:9, 9:16, 1:1)
+- [x] Media library, multitrack timeline (video, zoom, text, audio), reorder and snapping
+- [x] Output aspect ratios (16:9, 9:16, 1:1, 4:3)
+- [x] Text and captions, fades, per-clip volume, background music
+- [x] Recording frame, countdown, stop and discard bar
+- [ ] Transitions between clips
 - [ ] Smoother cursor (re-drawn cursor, size, click highlight)
-- [ ] Captions, text and arrow overlays on video
+- [ ] Auto captions from speech
 - [ ] Separate mic and system audio volume
 - [ ] Webcam overlay
 
@@ -191,6 +208,7 @@ The video features take ideas from [Cap](https://github.com/CapSoftware/Cap). Ca
 swift test                     # core tests: geometry, cropping, tools, timeline, zoom, frame compositing
 swift build                    # debug build
 .build/debug/Snapmark --render-check <recording folder>   # run the editor's compositing and export (MP4 + GIF) without the UI
+.build/debug/Snapmark --open <recording folder>           # launch straight into the editor for that folder
 swift scripts/make-icon.swift  # regenerate the app icon
 swift scripts/make-brand.swift # regenerate the README wordmark
 ```
@@ -200,10 +218,10 @@ Sources/SnapmarkCore/   pure logic, tested without a screen
   Geometry.swift          coordinates, window hit-testing, Shift constraints
   Annotation.swift        tools, colors, size levels, annotation model
   Renderer.swift          drawing, mosaic, window compositing, export
-  Video/VideoProject.swift  edit model: clips, zooms, look, cursor track
-  Video/Timeline.swift      split, delete, trim, speed, source ↔ output time
+  Video/VideoProject.swift  edit model: media, clips, audio, text, zooms, look, aspect ratio (opens v0.3 projects)
+  Video/Timeline.swift      split, delete, trim, reorder, speed, audio and text placement, time mapping
   Video/Zoom.swift          auto zoom from clicks, easing, cursor follow
-  Video/FrameCompositor.swift  one frame: zoom, background, padding, corners, shadow
+  Video/FrameCompositor.swift  one frame: clip or image, zoom, fades, background, corners, shadow, text
 Sources/Snapmark/       the menu bar app
   AppDelegate.swift       menu, ⌥A, ⌥⇧R, permissions, recording state
   HotKey.swift            global shortcuts
@@ -217,11 +235,15 @@ Sources/Snapmark/       the menu bar app
   Output.swift            clipboard and PNG
   Video/ScreenRecorder.swift   ScreenCaptureKit recording to a file
   Video/CursorTracker.swift    cursor and clicks while recording
-  Video/CompositionBuilder.swift  cuts and speed → AVComposition, frames → FrameCompositor
+  Video/CompositionBuilder.swift  media → AVComposition, custom compositor (any canvas size), audio mix
   Video/Exporter.swift         MP4 and GIF
   Video/EditorModel.swift      editor state, undo, autosave, preview rebuilds
-  Video/EditorView.swift       player, timeline, inspector (SwiftUI)
+  Video/EditorView.swift       editor layout, player, transport (SwiftUI)
+  Video/LibraryView.swift      media library, import, drag to timeline
+  Video/TimelineView.swift     multitrack timeline, trimming, reordering, snapping
+  Video/InspectorView.swift    clip, text, audio, zoom and project settings, export
   Video/EditorWindow.swift     editor window and keys
+  Video/RecordingIndicator.swift  recording frame, countdown, stop and discard bar
 ```
 
 <br>

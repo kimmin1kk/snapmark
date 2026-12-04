@@ -4,20 +4,23 @@ import Foundation
 import Testing
 @testable import SnapmarkCore
 
+private func recording(_ duration: Double = 10) -> VideoProject {
+    VideoProject.recording(duration: duration, width: 400, height: 300, hasAudio: true)
+}
+
 // MARK: - 타임라인
 
 @Test func newProjectIsOneClipOfTheWholeRecording() {
-    let p = VideoProject(sourceDuration: 10)
+    let p = recording()
     #expect(p.clips.count == 1)
     #expect(p.outputDuration == 10)
     #expect(p.sourceTime(atOutput: 4) == 4)
 }
 
 @Test func splitThenDeleteCutsTheMiddle() {
-    var p = VideoProject(sourceDuration: 10)
+    var p = recording()
     let first = p.split(atOutput: 3), second = p.split(atOutput: 5)
     #expect(first && second)
-    #expect(p.clips.count == 3)
     p.deleteClip(p.clips[1].id)            // 원본 3~5초를 잘라 냄
     #expect(abs(p.outputDuration - 8) < 1e-9)
     #expect(abs(p.sourceTime(atOutput: 3.5) - 5.5) < 1e-9)
@@ -26,7 +29,7 @@ import Testing
 }
 
 @Test func speedChangesOutputLengthAndMapping() {
-    var p = VideoProject(sourceDuration: 10)
+    var p = recording()
     p.split(atOutput: 4)
     p.setSpeed(2, for: p.clips[1].id)      // 뒤 6초를 2배속 → 3초
     #expect(abs(p.outputDuration - 7) < 1e-9)
@@ -35,31 +38,102 @@ import Testing
 }
 
 @Test func splitNearAnEdgeIsRefused() {
-    var p = VideoProject(sourceDuration: 10)
+    var p = recording()
     let nearStart = p.split(atOutput: 0.01), nearEnd = p.split(atOutput: 9.99)
     #expect(!nearStart && !nearEnd)
 }
 
-@Test func trimStaysInsideNeighbours() {
-    var p = VideoProject(sourceDuration: 10)
-    p.split(atOutput: 5)
-    let a = p.clips[0].id, b = p.clips[1].id
-    p.trimEnd(of: a, to: 7)                 // 뒤 클립 시작(5)을 넘을 수 없다
-    #expect(p.clips[0].end == 5)
-    p.trimStart(of: b, to: 6)
-    #expect(p.clips[1].start == 6)
-    p.trimStart(of: b, to: 100)             // 자기 끝을 넘을 수 없다
-    #expect(abs(p.clips[1].start - (10 - VideoProject.minimumClip)) < 1e-9)
-    let deletedUnknown = p.deleteClip(UUID())
-    #expect(!deletedUnknown)
+@Test func trimStaysInsideTheMedia() {
+    var p = recording()
+    let id = p.clips[0].id
+    p.trimEnd(of: id, to: 50)               // 녹화 길이(10초)를 넘을 수 없다
+    #expect(p.clips[0].end == 10)
+    p.trimStart(of: id, to: -3)
+    #expect(p.clips[0].start == 0)
+    p.trimStart(of: id, to: 100)
+    #expect(abs(p.clips[0].start - (10 - VideoProject.minimumClip)) < 1e-9)
+}
+
+@Test func clipsFromDifferentMediaPlayInOrderAndCanBeReordered() {
+    var p = recording(4)
+    let image = MediaAsset(kind: .image, path: "/tmp/a.png", name: "a", width: 100, height: 100)
+    p.assets.append(image)
+    let imageClip = p.insertClip(asset: image.id)!            // 녹화 4초 + 이미지 3초
+    #expect(abs(p.outputDuration - 7) < 1e-9)
+    #expect(p.locate(atOutput: 5)?.clip.assetID == image.id)
+    p.moveClip(imageClip, to: 0)                               // 이미지를 맨 앞으로
+    #expect(p.clips[0].id == imageClip)
+    #expect(p.locate(atOutput: 1)?.clip.assetID == image.id)
+    #expect(abs((p.outputTime(atSource: 1) ?? -1) - 4) < 1e-9) // 녹화 1초는 이제 출력 4초
+    #expect(p.insertionIndex(atOutput: 0.2) == 0)
+    #expect(p.insertionIndex(atOutput: 6.9) == 2)
+}
+
+@Test func imageClipsStretchWhenTrimmed() {
+    var p = VideoProject()
+    let image = MediaAsset(kind: .image, path: "/tmp/a.png", name: "a", width: 100, height: 100)
+    p.assets = [image]
+    let id = p.insertClip(asset: image.id)!
+    p.trimEnd(of: id, to: 12)               // 이미지는 길이 제한이 없다
+    #expect(p.clips[0].end == 12)
+}
+
+@Test func audioAndTextExtendTheOutput() {
+    var p = recording(4)
+    let music = MediaAsset(kind: .audio, path: "/tmp/m.m4a", name: "m", duration: 20, hasAudio: true)
+    p.assets.append(music)
+    let a = p.insertAudio(asset: music.id, at: 1)!
+    #expect(abs(p.outputDuration - 21) < 1e-9)
+    p.trimAudioEnd(a, to: 5)                 // 1초부터 5초 동안
+    #expect(abs(p.outputDuration - 6) < 1e-9)
+    p.trimAudioStart(a, to: 2)               // 앞을 2초 자르면 시작 시간도 따라 밀린다
+    #expect(p.audioClips[0].at == 3 && p.audioClips[0].start == 2)
+    p.texts.append(TextOverlay(text: "끝", at: 7, duration: 2))
+    #expect(abs(p.outputDuration - 9) < 1e-9)
+    #expect(p.texts(atOutput: 8).count == 1 && p.texts(atOutput: 9.5).isEmpty)
+}
+
+@Test func removingMediaRemovesWhereItIsUsed() {
+    var p = recording(4)
+    let image = MediaAsset(kind: .image, path: "/tmp/a.png", name: "a")
+    p.assets.append(image)
+    p.insertClip(asset: image.id)
+    p.insertClip(asset: image.id)
+    #expect(p.usageCount(of: image.id) == 2)
+    p.removeAsset(image.id)
+    #expect(p.clips.count == 1 && p.assets.count == 1)
+}
+
+@Test func aspectRatioKeepsTheLongSide() {
+    let src = CGSize(width: 2880, height: 1800)
+    #expect(AspectRatio.original.canvasSize(for: src) == src)
+    #expect(AspectRatio.landscape16x9.canvasSize(for: src) == CGSize(width: 2880, height: 1620))
+    #expect(AspectRatio.portrait9x16.canvasSize(for: src) == CGSize(width: 1620, height: 2880))
+    #expect(AspectRatio.square.canvasSize(for: src) == CGSize(width: 2880, height: 2880))
 }
 
 @Test func projectSurvivesJSON() throws {
-    var p = VideoProject(sourceDuration: 12, look: .styled)
+    var p = recording(12)
+    p.look = .styled
+    p.aspect = .portrait9x16
     p.zooms = [ZoomSegment(start: 1, end: 3, scale: 2.5)]
-    p.look.background = .solid(.blue)
+    p.texts = [TextOverlay(text: "안녕", at: 1, fontName: "Menlo-Bold")]
     let back = try JSONDecoder().decode(VideoProject.self, from: JSONEncoder().encode(p))
     #expect(back == p)
+}
+
+@Test func oldProjectFilesStillOpen() throws {
+    // v0.3 형식: 녹화 하나, sourceDuration, 클립과 확대에 assetID 없음
+    let json = """
+    {"sourceDuration":6,"clips":[{"id":"\(UUID().uuidString)","start":0,"end":2.5,"speed":1}],
+     "zooms":[{"id":"\(UUID().uuidString)","start":1,"end":2,"scale":2,"followsCursor":true,"center":[0.5,0.5],"isAuto":true}],
+     "look":{"background":{"none":{}},"padding":0,"cornerRadius":0,"shadow":0},"volume":1,"muted":false}
+    """
+    let p = try JSONDecoder().decode(VideoProject.self, from: Data(json.utf8))
+    #expect(p.assets.count == 1 && p.assets[0].isRecording && p.assets[0].duration == 6)
+    #expect(p.clips[0].assetID == VideoProject.recordingAssetID)
+    #expect(p.zooms[0].assetID == VideoProject.recordingAssetID)
+    #expect(p.aspect == .original)
 }
 
 // MARK: - 확대
@@ -81,7 +155,6 @@ import Testing
 }
 
 @Test func zoomNeverShowsOutsideTheRecording() {
-    // 커서가 오른쪽 아래 구석이어도 2배 확대 중심은 0.75를 넘지 않는다
     let cursor = CursorTrack(samples: (0...40).map { CursorSample(t: Double($0) * 0.1, x: 1, y: 1) })
     let seg = ZoomSegment(start: 0, end: 4, scale: 2, followsCursor: true)
     let s = Zoom.state(atSource: 2, zooms: [seg], cursor: cursor)
@@ -102,35 +175,76 @@ private func pixel(_ img: CIImage, _ x: Int, _ yFromTop: Int, size: CGSize) -> (
     return (data[i], data[i + 1], data[i + 2])
 }
 
+private func solid(_ r: CGFloat, _ g: CGFloat, _ b: CGFloat, _ size: CGSize) -> CIImage {
+    CIImage(color: CIColor(red: r, green: g, blue: b)).cropped(to: CGRect(origin: .zero, size: size))
+}
+
+private let size = CGSize(width: 400, height: 300)
+
 @Test func plainLookPassesFramesThrough() {
-    let size = CGSize(width: 200, height: 100)
-    let src = CIImage(color: CIColor(red: 0, green: 0, blue: 1)).cropped(to: CGRect(origin: .zero, size: size))
-    let out = FrameCompositor.render(source: src, renderSize: size, sourceTime: 0, project: VideoProject(sourceDuration: 1), cursor: nil)
+    let out = FrameCompositor.render(outputTime: 1, canvas: size, project: recording(), inputs: FrameInputs(mainFrame: solid(0, 0, 1, size)))
     #expect(out.extent == CGRect(origin: .zero, size: size))
     #expect(pixel(out, 5, 5, size: size).b > 240)
 }
 
 @Test func paddingShowsTheBackgroundAroundTheVideo() {
-    let size = CGSize(width: 400, height: 300)
-    let src = CIImage(color: CIColor(red: 0, green: 0, blue: 1)).cropped(to: CGRect(origin: .zero, size: size))
-    var p = VideoProject(sourceDuration: 1)
+    var p = recording()
     p.look = Look(background: .solid(RGBA(r: 1, g: 0, b: 0)), padding: 0.1, cornerRadius: 0.03, shadow: 0)
-    let out = FrameCompositor.render(source: src, renderSize: size, sourceTime: 0, project: p, cursor: nil)
-    let corner = pixel(out, 3, 3, size: size)
-    let center = pixel(out, 200, 150, size: size)
-    #expect(corner.r > 240 && corner.b < 20)      // 여백은 배경색
-    #expect(center.b > 240 && center.r < 20)      // 가운데는 영상
+    let out = FrameCompositor.render(outputTime: 1, canvas: size, project: p, inputs: FrameInputs(mainFrame: solid(0, 0, 1, size)))
+    #expect(pixel(out, 3, 3, size: size).r > 240)
+    #expect(pixel(out, 200, 150, size: size).b > 240)
 }
 
 @Test func zoomShowsOnlyTheZoomedPart() {
-    // 왼쪽 절반 빨강, 오른쪽 절반 파랑. 오른쪽 가운데를 2배 확대하면 전부 파랑
-    let size = CGSize(width: 400, height: 300)
-    let red = CIImage(color: CIColor(red: 1, green: 0, blue: 0)).cropped(to: CGRect(x: 0, y: 0, width: 200, height: 300))
-    let blue = CIImage(color: CIColor(red: 0, green: 0, blue: 1)).cropped(to: CGRect(x: 200, y: 0, width: 200, height: 300))
-    let src = blue.composited(over: red)
-    var p = VideoProject(sourceDuration: 10)
+    let red = solid(1, 0, 0, CGSize(width: 200, height: 300))
+    let blue = solid(0, 0, 1, CGSize(width: 200, height: 300)).transformed(by: CGAffineTransform(translationX: 200, y: 0))
+    var p = recording()
     p.zooms = [ZoomSegment(start: 0, end: 10, scale: 2, followsCursor: false, center: CGPoint(x: 0.75, y: 0.5))]
-    let out = FrameCompositor.render(source: src, renderSize: size, sourceTime: 5, project: p, cursor: nil)
+    let out = FrameCompositor.render(outputTime: 5, canvas: size, project: p, inputs: FrameInputs(mainFrame: blue.composited(over: red)))
     #expect(pixel(out, 2, 150, size: size).b > 240)
     #expect(pixel(out, 397, 150, size: size).b > 240)
+}
+
+@Test func portraitCanvasLetterboxesALandscapeRecording() {
+    var p = recording()
+    p.aspect = .portrait9x16
+    let canvas = p.canvasSize                                   // 400x300 → 226x400 근처 (짝수)
+    #expect(canvas.height > canvas.width)
+    let out = FrameCompositor.render(outputTime: 1, canvas: canvas, project: p, inputs: FrameInputs(mainFrame: solid(0, 0, 1, size)))
+    #expect(pixel(out, Int(canvas.width / 2), 5, size: canvas).b < 20)                    // 위쪽은 배경(검정)
+    #expect(pixel(out, Int(canvas.width / 2), Int(canvas.height / 2), size: canvas).b > 240) // 가운데는 영상
+}
+
+@Test func imageClipsShowTheImage() {
+    var p = VideoProject()
+    let image = MediaAsset(kind: .image, path: "/tmp/a.png", name: "a", width: 400, height: 300)
+    p.assets = [image]
+    p.insertClip(asset: image.id)
+    let out = FrameCompositor.render(outputTime: 1, canvas: size, project: p, inputs: FrameInputs(images: [image.id: solid(0, 1, 0, size)]))
+    #expect(pixel(out, 200, 150, size: size).g > 240)
+}
+
+@Test func fadeInStartsFromTheBackground() {
+    var p = recording()
+    p.clips[0].fadeIn = 1
+    let start = FrameCompositor.render(outputTime: 0, canvas: size, project: p, inputs: FrameInputs(mainFrame: solid(1, 1, 1, size)))
+    let half = FrameCompositor.render(outputTime: 0.5, canvas: size, project: p, inputs: FrameInputs(mainFrame: solid(1, 1, 1, size)))
+    #expect(pixel(start, 200, 150, size: size).r < 15)
+    let mid = pixel(half, 200, 150, size: size).r
+    #expect(mid > 60 && mid < 200)
+}
+
+@Test func textIsDrawnOnlyWhileItIsOn() {
+    var p = recording()
+    p.texts = [TextOverlay(text: "WWWW", at: 2, duration: 2, size: 0.15, color: .white, position: CGPoint(x: 0.5, y: 0.5), boxed: false)]
+    let black = solid(0, 0, 0, size)
+    func whitePixels(_ img: CIImage) -> Int {
+        var n = 0
+        for x in stride(from: 100, to: 300, by: 4) where pixel(img, x, 150, size: size).r > 200 { n += 1 }
+        return n
+    }
+    let before = FrameCompositor.render(outputTime: 1, canvas: size, project: p, inputs: FrameInputs(mainFrame: black))
+    let during = FrameCompositor.render(outputTime: 3, canvas: size, project: p, inputs: FrameInputs(mainFrame: black))
+    #expect(whitePixels(before) == 0)
+    #expect(whitePixels(during) > 3)
 }

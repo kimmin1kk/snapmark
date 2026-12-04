@@ -14,7 +14,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     // 녹화와 편집기 (macOS 26 이상에서만 만들어진다)
     private var recorder: AnyObject?
     private var recordTimer: Timer?
+    private var indicator: AnyObject?
     private var editors: [AnyObject] = []
+    /// 실행하자마자 편집기로 열 녹화 폴더 (개발용 --open)
+    var folderToOpen: URL?
 
     private static let micKey = "recordMicrophone"
     private var recordMicrophone: Bool {
@@ -41,6 +44,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if !CGPreflightScreenCaptureAccess() {
             CGRequestScreenCaptureAccess()
         }
+        if let folder = folderToOpen { openEditor(folder: folder) }
     }
 
     private var isRecording: Bool { recorder != nil }
@@ -313,6 +317,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         Task { @MainActor [weak self] in
             guard let self else { return }
             let mic = await self.microphoneAllowed()
+            // 녹화 영역 테두리와 3초 카운트다운
+            let indicator = RecordingIndicator(target: target)
+            self.indicator = indicator
+            guard await indicator.countdown() else { indicator.close(); self.indicator = nil; return }
             do {
                 let folder = try RecordingStore.newFolder()
                 let r = ScreenRecorder(target: target, folder: folder)
@@ -321,18 +329,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     self.recorder = nil
                     self.recordTimer?.invalidate()
                     self.recordTimer = nil
+                    (self.indicator as? RecordingIndicator)?.close()
+                    self.indicator = nil
                     self.setIdleIcon()
                     switch result {
                     case .success(let folder): self.openEditor(folder: folder)
+                    case .failure(let error) where error is CancellationError: break // 버린 녹화
                     case .failure(let error): NSAlert(error: error).runModal()
                     }
                 }
+                indicator.onStop = { [weak r] in r?.stop() }
+                indicator.onCancel = { [weak r] in r?.discard() }
                 recorder = r
-                showRecordingIcon(since: Date())
+                let start = Date()
+                showRecordingIcon(since: start)
+                indicator.showRecording(since: start)
                 try await r.start(microphone: mic)
             } catch {
                 recorder = nil
                 recordTimer?.invalidate()
+                indicator.close()
+                self.indicator = nil
                 setIdleIcon()
                 NSAlert(error: error).runModal()
             }

@@ -2,8 +2,8 @@ import CoreGraphics
 import Foundation
 
 // 시간은 모두 초(Double).
-// - 원본 시간(source): 녹화 파일 안의 시간
-// - 출력 시간(output): 자르고 속도를 바꾼 뒤 결과 영상의 시간
+// - 원본 시간(source): 각 미디어 파일 안의 시간
+// - 출력 시간(output): 자르고 붙이고 속도를 바꾼 뒤 결과 영상의 시간
 
 /// 녹화 중 기록한 커서 위치 한 점. x, y는 녹화 영역 안의 비율(0...1), y는 위에서부터
 public struct CursorSample: Codable, Equatable {
@@ -34,7 +34,6 @@ public struct CursorTrack: Codable, Equatable {
             i += 1
         }
         if n > 0 { return CGPoint(x: sx / n, y: sy / n) }
-        // 창 안에 기록이 없으면 가장 가까운 기록
         let j = min(max(lo, 0), samples.count - 1)
         let k = max(j - 1, 0)
         let best = abs(samples[j].t - t) < abs(samples[k].t - t) ? samples[j] : samples[k]
@@ -51,41 +50,156 @@ public struct CursorTrack: Codable, Equatable {
     }
 }
 
-/// 타임라인의 클립 한 조각: 원본의 [start, end)를 speed배로 재생
+// MARK: - 미디어
+
+/// 라이브러리에 들어 있는 파일 하나 (녹화, 가져온 영상·이미지·오디오)
+public struct MediaAsset: Codable, Equatable, Identifiable {
+    public enum Kind: String, Codable { case video, image, audio }
+
+    public var id: UUID
+    public var kind: Kind
+    /// 프로젝트 폴더 기준 상대 경로이거나 절대 경로
+    public var path: String
+    public var name: String
+    /// 영상·오디오 길이 (이미지는 0)
+    public var duration: Double
+    /// 영상·이미지 크기 (픽셀)
+    public var width: Double
+    public var height: Double
+    public var hasAudio: Bool
+    /// Snapmark로 녹화한 파일 (커서 기록이 있어 자동 확대를 쓸 수 있다)
+    public var isRecording: Bool
+
+    public init(id: UUID = UUID(), kind: Kind, path: String, name: String, duration: Double = 0,
+                width: Double = 0, height: Double = 0, hasAudio: Bool = false, isRecording: Bool = false) {
+        self.id = id; self.kind = kind; self.path = path; self.name = name; self.duration = duration
+        self.width = width; self.height = height; self.hasAudio = hasAudio; self.isRecording = isRecording
+    }
+
+    public var size: CGSize { CGSize(width: width, height: height) }
+
+    public func url(relativeTo folder: URL) -> URL {
+        path.hasPrefix("/") ? URL(fileURLWithPath: path) : folder.appendingPathComponent(path)
+    }
+}
+
+// MARK: - 타임라인 요소
+
+/// 영상 트랙의 클립 한 조각: 미디어의 [start, end)를 speed배로 재생 (이미지는 start=0, end=보여 줄 길이)
 public struct Clip: Codable, Equatable, Identifiable {
     public var id: UUID
+    public var assetID: UUID
     public var start: Double
     public var end: Double
     public var speed: Double
+    public var volume: Double
+    /// 클립 앞뒤에서 배경으로 스며들고 나오는 시간 (초)
+    public var fadeIn: Double
+    public var fadeOut: Double
 
-    public init(id: UUID = UUID(), start: Double, end: Double, speed: Double = 1) {
-        self.id = id; self.start = start; self.end = end; self.speed = speed
+    public init(id: UUID = UUID(), assetID: UUID = VideoProject.recordingAssetID, start: Double, end: Double,
+                speed: Double = 1, volume: Double = 1, fadeIn: Double = 0, fadeOut: Double = 0) {
+        self.id = id; self.assetID = assetID; self.start = start; self.end = end
+        self.speed = speed; self.volume = volume; self.fadeIn = fadeIn; self.fadeOut = fadeOut
     }
 
     public var sourceDuration: Double { end - start }
     public var outputDuration: Double { sourceDuration / speed }
+
+    // 예전(v0.3) project.json에는 assetID, volume, 페이드가 없다
+    private enum CodingKeys: String, CodingKey { case id, assetID, start, end, speed, volume, fadeIn, fadeOut }
+    public init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        assetID = try c.decodeIfPresent(UUID.self, forKey: .assetID) ?? VideoProject.recordingAssetID
+        start = try c.decode(Double.self, forKey: .start)
+        end = try c.decode(Double.self, forKey: .end)
+        speed = try c.decodeIfPresent(Double.self, forKey: .speed) ?? 1
+        volume = try c.decodeIfPresent(Double.self, forKey: .volume) ?? 1
+        fadeIn = try c.decodeIfPresent(Double.self, forKey: .fadeIn) ?? 0
+        fadeOut = try c.decodeIfPresent(Double.self, forKey: .fadeOut) ?? 0
+    }
 }
 
-/// 확대 구간. 시간은 원본 기준이라 클립을 잘라도 확대 위치가 어긋나지 않는다
+/// 오디오 트랙의 클립: 오디오(또는 영상의 소리)의 [start, end)를 출력 시간 at부터 재생
+public struct AudioClip: Codable, Equatable, Identifiable {
+    public var id: UUID
+    public var assetID: UUID
+    public var start: Double
+    public var end: Double
+    public var at: Double
+    public var volume: Double
+    public var fadeIn: Double
+    public var fadeOut: Double
+
+    public init(id: UUID = UUID(), assetID: UUID, start: Double, end: Double, at: Double,
+                volume: Double = 0.6, fadeIn: Double = 0.5, fadeOut: Double = 1) {
+        self.id = id; self.assetID = assetID; self.start = start; self.end = end; self.at = at
+        self.volume = volume; self.fadeIn = fadeIn; self.fadeOut = fadeOut
+    }
+
+    public var duration: Double { end - start }
+    public var outputEnd: Double { at + duration }
+}
+
+/// 텍스트(제목·자막). 크기는 화면 높이 대비 비율, 위치는 화면 안 비율(가운데 기준, y는 위에서부터)
+public struct TextOverlay: Codable, Equatable, Identifiable {
+    public var id: UUID
+    public var text: String
+    public var at: Double
+    public var duration: Double
+    public var fontName: String?
+    public var size: Double
+    public var color: RGBA
+    public var position: CGPoint
+    /// 글자 뒤에 반투명 상자를 깐다 (자막처럼 잘 읽히게)
+    public var boxed: Bool
+
+    public init(id: UUID = UUID(), text: String, at: Double, duration: Double = 3, fontName: String? = nil,
+                size: Double = 0.06, color: RGBA = .white, position: CGPoint = CGPoint(x: 0.5, y: 0.85), boxed: Bool = true) {
+        self.id = id; self.text = text; self.at = at; self.duration = duration; self.fontName = fontName
+        self.size = size; self.color = color; self.position = position; self.boxed = boxed
+    }
+
+    public var end: Double { at + duration }
+}
+
+/// 확대 구간. 시간은 그 미디어의 원본 기준이라 클립을 잘라도 확대 위치가 어긋나지 않는다
 public struct ZoomSegment: Codable, Equatable, Identifiable {
     public var id: UUID
+    public var assetID: UUID
     public var start: Double
     public var end: Double
     /// 1이면 확대 없음
     public var scale: Double
     /// 켜면 커서를 따라가고, 끄면 center에 고정
     public var followsCursor: Bool
-    /// 고정 중심 (녹화 영역 안 비율, y는 위에서부터)
+    /// 고정 중심 (화면 안 비율, y는 위에서부터)
     public var center: CGPoint
     /// 클릭으로 자동 생성된 구간이면 true (자동 확대를 다시 만들 때 이것만 바뀐다)
     public var isAuto: Bool
 
-    public init(id: UUID = UUID(), start: Double, end: Double, scale: Double = 2,
+    public init(id: UUID = UUID(), assetID: UUID = VideoProject.recordingAssetID, start: Double, end: Double, scale: Double = 2,
                 followsCursor: Bool = true, center: CGPoint = CGPoint(x: 0.5, y: 0.5), isAuto: Bool = false) {
-        self.id = id; self.start = start; self.end = end; self.scale = scale
+        self.id = id; self.assetID = assetID; self.start = start; self.end = end; self.scale = scale
         self.followsCursor = followsCursor; self.center = center; self.isAuto = isAuto
     }
+
+    private enum CodingKeys: String, CodingKey { case id, assetID, start, end, scale, followsCursor, center, isAuto }
+    public init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        assetID = try c.decodeIfPresent(UUID.self, forKey: .assetID) ?? VideoProject.recordingAssetID
+        start = try c.decode(Double.self, forKey: .start)
+        end = try c.decode(Double.self, forKey: .end)
+        scale = try c.decode(Double.self, forKey: .scale)
+        followsCursor = try c.decode(Bool.self, forKey: .followsCursor)
+        center = try c.decode(CGPoint.self, forKey: .center)
+        isAuto = try c.decode(Bool.self, forKey: .isAuto)
+    }
 }
+
+// MARK: - 꾸미기
 
 public enum BackgroundStyle: Codable, Equatable {
     case none
@@ -128,23 +242,114 @@ public enum Backgrounds {
     ]
 }
 
+/// 결과 영상의 화면 비율
+public enum AspectRatio: String, Codable, CaseIterable, Identifiable {
+    case original, landscape16x9, portrait9x16, square, classic4x3
+    public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .original: return "원본"
+        case .landscape16x9: return "16:9 가로"
+        case .portrait9x16: return "9:16 세로 (쇼츠·릴스)"
+        case .square: return "1:1 정사각"
+        case .classic4x3: return "4:3"
+        }
+    }
+
+    /// 가로 ÷ 세로. 원본이면 nil
+    public var ratio: Double? {
+        switch self {
+        case .original: return nil
+        case .landscape16x9: return 16.0 / 9
+        case .portrait9x16: return 9.0 / 16
+        case .square: return 1
+        case .classic4x3: return 4.0 / 3
+        }
+    }
+
+    /// 기준 미디어 크기로 캔버스 크기를 정한다: 긴 변을 유지하고 비율을 맞춘다 (짝수로 맞춤)
+    public func canvasSize(for source: CGSize) -> CGSize {
+        let w = max(source.width, 2), h = max(source.height, 2)
+        guard let r = ratio else { return CGSize(width: even(w), height: even(h)) }
+        let long = max(w, h)
+        return r >= 1 ? CGSize(width: even(long), height: even(long / r)) : CGSize(width: even(long * r), height: even(long))
+    }
+
+    private func even(_ v: CGFloat) -> CGFloat { CGFloat(max(2, Int(v.rounded()) & ~1)) }
+}
+
+// MARK: - 프로젝트
+
 /// 편집 상태 전체. 녹화 폴더의 project.json으로 저장된다
 public struct VideoProject: Codable, Equatable {
-    public var sourceDuration: Double
-    /// 출력 순서대로. 원본 시간도 겹치지 않고 오름차순을 유지한다
+    /// 녹화 파일(recording.mov)의 고정 ID. 예전 project.json을 열 때도 이 ID로 이어 준다
+    public static let recordingAssetID = UUID(uuidString: "00000000-0000-0000-0000-000000000001")!
+
+    public var assets: [MediaAsset]
+    /// 영상 트랙, 출력 순서대로
     public var clips: [Clip]
+    public var audioClips: [AudioClip]
+    public var texts: [TextOverlay]
     public var zooms: [ZoomSegment]
     public var look: Look
+    public var aspect: AspectRatio
     public var volume: Double
     public var muted: Bool
 
-    public init(sourceDuration: Double, clips: [Clip]? = nil, zooms: [ZoomSegment] = [], look: Look = Look(),
-                volume: Double = 1, muted: Bool = false) {
-        self.sourceDuration = sourceDuration
-        self.clips = clips ?? [Clip(start: 0, end: sourceDuration)]
-        self.zooms = zooms
-        self.look = look
-        self.volume = volume
-        self.muted = muted
+    public init(assets: [MediaAsset] = [], clips: [Clip] = [], audioClips: [AudioClip] = [], texts: [TextOverlay] = [],
+                zooms: [ZoomSegment] = [], look: Look = Look(), aspect: AspectRatio = .original, volume: Double = 1, muted: Bool = false) {
+        self.assets = assets; self.clips = clips; self.audioClips = audioClips; self.texts = texts
+        self.zooms = zooms; self.look = look; self.aspect = aspect; self.volume = volume; self.muted = muted
+    }
+
+    /// 녹화 하나로 시작하는 새 프로젝트
+    public static func recording(duration: Double, width: Double, height: Double, hasAudio: Bool) -> VideoProject {
+        let asset = MediaAsset(id: recordingAssetID, kind: .video, path: "recording.mov", name: "녹화",
+                               duration: duration, width: width, height: height, hasAudio: hasAudio, isRecording: true)
+        return VideoProject(assets: [asset], clips: [Clip(assetID: asset.id, start: 0, end: duration)])
+    }
+
+    public func asset(_ id: UUID) -> MediaAsset? { assets.first { $0.id == id } }
+
+    /// 캔버스 크기를 정할 기준 미디어: 녹화가 있으면 녹화, 없으면 첫 영상·이미지
+    public var primaryAsset: MediaAsset? {
+        assets.first { $0.isRecording } ?? clips.lazy.compactMap { asset($0.assetID) }.first { $0.kind != .audio }
+    }
+
+    public var canvasSize: CGSize {
+        aspect.canvasSize(for: primaryAsset?.size ?? CGSize(width: 1920, height: 1080))
+    }
+
+    private enum CodingKeys: String, CodingKey { case assets, clips, audioClips, texts, zooms, look, aspect, volume, muted, sourceDuration }
+    public init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        assets = try c.decodeIfPresent([MediaAsset].self, forKey: .assets) ?? []
+        clips = try c.decodeIfPresent([Clip].self, forKey: .clips) ?? []
+        audioClips = try c.decodeIfPresent([AudioClip].self, forKey: .audioClips) ?? []
+        texts = try c.decodeIfPresent([TextOverlay].self, forKey: .texts) ?? []
+        zooms = try c.decodeIfPresent([ZoomSegment].self, forKey: .zooms) ?? []
+        look = try c.decodeIfPresent(Look.self, forKey: .look) ?? Look()
+        aspect = try c.decodeIfPresent(AspectRatio.self, forKey: .aspect) ?? .original
+        volume = try c.decodeIfPresent(Double.self, forKey: .volume) ?? 1
+        muted = try c.decodeIfPresent(Bool.self, forKey: .muted) ?? false
+        // 예전(v0.3) 형식: 녹화 하나 + sourceDuration. 녹화 자산을 만들어 이어 준다 (크기는 앱이 파일을 읽어 채운다)
+        if assets.isEmpty, let duration = try c.decodeIfPresent(Double.self, forKey: .sourceDuration) {
+            assets = [MediaAsset(id: Self.recordingAssetID, kind: .video, path: "recording.mov", name: "녹화",
+                                 duration: duration, hasAudio: true, isRecording: true)]
+        }
+    }
+
+    public func encode(to e: Encoder) throws {
+        var c = e.container(keyedBy: CodingKeys.self)
+        try c.encode(assets, forKey: .assets)
+        try c.encode(clips, forKey: .clips)
+        try c.encode(audioClips, forKey: .audioClips)
+        try c.encode(texts, forKey: .texts)
+        try c.encode(zooms, forKey: .zooms)
+        try c.encode(look, forKey: .look)
+        try c.encode(aspect, forKey: .aspect)
+        try c.encode(volume, forKey: .volume)
+        try c.encode(muted, forKey: .muted)
     }
 }
