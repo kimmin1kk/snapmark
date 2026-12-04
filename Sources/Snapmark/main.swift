@@ -1,5 +1,19 @@
 import AppKit
 
+// 개발용: Snapmark --render-check <녹화 폴더>  (README의 개발 항목 참고)
+let args = CommandLine.arguments
+if let i = args.firstIndex(of: "--render-check"), i + 1 < args.count {
+    guard #available(macOS 26.0, *) else {
+        print("--render-check needs macOS 26")
+        exit(1)
+    }
+    let folder = URL(fileURLWithPath: args[i + 1], isDirectory: true)
+    Task {
+        exit(await RenderCheck.run(folder: folder))
+    }
+    dispatchMain()
+}
+
 MainActor.assumeIsolated {
     let app = NSApplication.shared
     let delegate = AppDelegate()

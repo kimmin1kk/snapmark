@@ -22,9 +22,9 @@
 
 [English](README.md) | [한국어](README.ko.md)
 
-**Snapmark** is a menu bar screenshot tool for **macOS only**.<br>
+**Snapmark** is a menu bar screenshot and screen recording tool for **macOS only**.<br>
 Freeze the screen, take a window or an area, draw on it right where it is, and copy it in one keystroke.<br>
-No editor window, no account, no network.
+Or record it, and get Cap-style auto zoom, backgrounds and a quick cut editor. No account, no network.
 
 </div>
 
@@ -66,9 +66,26 @@ On first launch, allow **Screen & System Audio Recording** in System Settings �
   The overlay and the exported image are drawn by the same renderer.<br>
   Cropping, flipping, mosaic and window compositing are covered by tests.
 
+- **Record, then polish.** <sub>macOS 26+</sub><br>
+  <kbd>⌥</kbd> <kbd>⇧</kbd> <kbd>R</kbd> picks a window, an area or the whole screen the same way, and records it with system audio and your microphone.<br>
+  Press it again (or use the red timer in the menu bar) to stop; the editor opens right away.
+
+- **Auto zoom on clicks.**<br>
+  Every click is recorded, so the editor zooms in where you clicked and the camera follows your cursor smoothly.<br>
+  Add your own zooms with <kbd>Z</kbd>, change the scale and length, or pin a zoom to a fixed spot.
+
+- **Backgrounds that make it look finished.**<br>
+  Eight gradients or any solid color, with padding, rounded corners and a soft shadow around the recording.
+
+- **Cut and pace it.**<br>
+  Split at the playhead with <kbd>S</kbd>, delete a piece with <kbd>⌫</kbd>, drag clip edges to trim, and set each clip's speed from 0.5× to 4× (the voice keeps its pitch).
+
+- **Export the way you need it.**<br>
+  MP4 in H.264 or HEVC at original, 1080p or 720p, or a looping GIF. Volume and mute apply to the export.
+
 - **Nothing leaves your Mac.** <a id="privacy"></a><br>
   No network code, no analytics, no account.<br>
-  The only permission is screen recording.
+  Permissions: screen recording, plus the microphone if you record your voice.
 
 <br>
 
@@ -92,6 +109,22 @@ On first launch, allow **Screen & System Audio Recording** in System Settings �
 
 Press a tool key again to put the tool down; with no tool, dragging inside the selection moves it.
 
+<div align="center">
+
+| Recording | | Editor | |
+|:--:|:--|:--:|:--|
+| <kbd>⌥</kbd> <kbd>⇧</kbd> <kbd>R</kbd> | Choose what to record / stop | <kbd>Space</kbd> | Play / pause |
+| click | Window under cursor | <kbd>S</kbd> | Split at playhead |
+| drag | Area | <kbd>Z</kbd> | Add zoom at playhead |
+| click empty space | Whole screen | <kbd>⌫</kbd> | Delete selected clip or zoom |
+| <kbd>Esc</kbd> | Cancel | <kbd>←</kbd> <kbd>→</kbd> | One frame (hold <kbd>⇧</kbd> for one second) |
+| | | <kbd>⌘</kbd> <kbd>Z</kbd> / <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>Z</kbd> | Undo / redo |
+| | | <kbd>⌘</kbd> <kbd>E</kbd> | Export |
+
+</div>
+
+Shortcuts are read by key position, so they work with any input source (for example Korean).
+
 <br>
 
 ## Vibe coded
@@ -106,7 +139,8 @@ Press a tool key again to put the tool down; with no tool, dragging inside the s
 
 ## Troubleshooting
 
-- **<kbd>⌥</kbd> <kbd>A</kbd> does nothing.** Another app (iShot, for example) already owns the shortcut. Quit it or change its shortcut, then choose **⌥A 다시 등록** (register ⌥A again) from the Snapmark menu.
+- **<kbd>⌥</kbd> <kbd>A</kbd> or <kbd>⌥</kbd> <kbd>⇧</kbd> <kbd>R</kbd> does nothing.** Another app (iShot, for example) already owns the shortcut. Quit it or change its shortcut, then choose **단축키 다시 등록** (register shortcuts again) from the Snapmark menu.
+- **Where are my recordings?** Each recording is a folder in `~/Movies/Snapmark` with the raw `recording.mov`, `cursor.json` (cursor and clicks) and `project.json` (your edits). Exports land next to them. Reopen one with **녹화 열어서 편집…** in the menu.
 - **Screen recording is on in System Settings, but capture still fails.** The app was rebuilt with a different signature, and macOS keeps the permission tied to the old build. Run `scripts/setup-signing.sh` once so every build is signed with the same local certificate, rebuild, then run `tccutil reset ScreenCapture dev.snapmark.app`, reopen Snapmark and allow it again.
 - **Start at login.** Toggle **로그인 시 자동 실행** in the Snapmark menu.
 
@@ -121,25 +155,34 @@ Press a tool key again to put the tool down; with no tool, dragging inside the s
 - [ ] Select, move and delete annotations
 - [ ] Settings: shortcut and save folder
 - [ ] English UI (menus and tooltips are Korean for now)
-- [ ] Screen recording with trim and MP4/GIF export
-- [ ] Cap-style polish: auto zoom on clicks, backgrounds, smooth cursor
+- [x] Screen recording with system audio and microphone
+- [x] Editor: split, delete, trim, per-clip speed, undo
+- [x] Auto zoom on clicks with cursor follow, manual zooms
+- [x] Backgrounds, padding, rounded corners, shadow
+- [x] MP4 (H.264 / HEVC) and GIF export
+- [ ] Output aspect ratios (16:9, 9:16, 1:1)
+- [ ] Smoother cursor (re-drawn cursor, size, click highlight)
+- [ ] Captions, text and arrow overlays on video
+- [ ] Separate mic and system audio volume
+- [ ] Webcam overlay
 
-Screen recording is planned in that order. For now, video is done in [Cap](https://github.com/CapSoftware/Cap).
-Cap is mostly AGPLv3, so Snapmark takes ideas from it but none of its code.
+The video features take ideas from [Cap](https://github.com/CapSoftware/Cap). Cap is mostly AGPLv3, so Snapmark uses none of its code.
 
 <br>
 
 ## Requirements
 
-- macOS 14 Sonoma or later. Windows and Linux are not supported, and there are no plans to support them.
+- Screenshots: macOS 14 Sonoma or later. Recording and the video editor: macOS 26 or later (they use the current AVFoundation composition APIs; the older ones are deprecated as of the macOS 27 SDK).
+- Windows and Linux are not supported, and there are no plans to support them.
 - The menus and tooltips are in Korean for now; keyboard shortcuts work the same in any language.
 - To build: Xcode 16 or later (Swift 6 toolchain). Last checked on 2026-12-03 with Xcode 27.2, Swift 6.4.2 and macOS 27.2.
 
 ## Development
 
 ```sh
-swift test                     # core tests: geometry, cropping, every tool, window compositing
+swift test                     # core tests: geometry, cropping, tools, timeline, zoom, frame compositing
 swift build                    # debug build
+.build/debug/Snapmark --render-check <recording folder>   # run the editor's compositing and export (MP4 + GIF) without the UI
 swift scripts/make-icon.swift  # regenerate the app icon
 swift scripts/make-brand.swift # regenerate the README wordmark
 ```
@@ -149,21 +192,33 @@ Sources/SnapmarkCore/   pure logic, tested without a screen
   Geometry.swift          coordinates, window hit-testing, Shift constraints
   Annotation.swift        tools, colors, size levels, annotation model
   Renderer.swift          drawing, mosaic, window compositing, export
+  Video/VideoProject.swift  edit model: clips, zooms, look, cursor track
+  Video/Timeline.swift      split, delete, trim, speed, source ↔ output time
+  Video/Zoom.swift          auto zoom from clicks, easing, cursor follow
+  Video/FrameCompositor.swift  one frame: zoom, background, padding, corners, shadow
 Sources/Snapmark/       the menu bar app
-  AppDelegate.swift       menu, ⌥A, permissions
-  HotKey.swift            global shortcut
+  AppDelegate.swift       menu, ⌥A, ⌥⇧R, permissions, recording state
+  HotKey.swift            global shortcuts
+  KeyMap.swift            shortcuts by key position (works in any input source)
   Capture.swift           ScreenCaptureKit display and window capture
   Overlay.swift           per-display overlay panels and the capture session
   OverlayView.swift       selection, drawing, toolbar, text input
   ColorMemory.swift       color panel conversion, remembered color and sizes
   Output.swift            clipboard and PNG
+  Video/ScreenRecorder.swift   ScreenCaptureKit recording to a file
+  Video/CursorTracker.swift    cursor and clicks while recording
+  Video/CompositionBuilder.swift  cuts and speed → AVComposition, frames → FrameCompositor
+  Video/Exporter.swift         MP4 and GIF
+  Video/EditorModel.swift      editor state, undo, autosave, preview rebuilds
+  Video/EditorView.swift       player, timeline, inspector (SwiftUI)
+  Video/EditorWindow.swift     editor window and keys
 ```
 
 <br>
 
 <div align="center">
 
-Workflow inspired by iShot · video plans inspired by [Cap](https://github.com/CapSoftware/Cap)
+Workflow inspired by iShot · video features inspired by [Cap](https://github.com/CapSoftware/Cap)
 
 [MIT](LICENSE) © 2026 kimmin1kk
 

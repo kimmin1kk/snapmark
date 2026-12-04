@@ -21,7 +21,7 @@ public enum Tool: String, CaseIterable {
     }
 }
 
-public struct RGBA: Equatable {
+public struct RGBA: Equatable, Codable {
     public var r: CGFloat, g: CGFloat, b: CGFloat, a: CGFloat
 
     public init(r: CGFloat, g: CGFloat, b: CGFloat, a: CGFloat = 1) {

@@ -11,12 +11,18 @@ final class OverlayPanel: NSPanel {
 @MainActor
 final class CaptureSession {
     enum Finish { case copy, save }
+    /// 스크린샷이면 고른 뒤 그 자리에서 표시, 녹화면 고르자마자 녹화 대상으로 넘긴다
+    enum Mode { case screenshot, record }
 
+    let mode: Mode
     private var panels: [OverlayPanel] = []
     private var views: [OverlayView] = []
     private let onEnd: () -> Void
+    /// 녹화 모드에서 대상을 고르면 불린다
+    var onRecordTarget: ((RecordTarget) -> Void)?
 
-    init(shots: [DisplayShot], windows: [WindowEntry], onEnd: @escaping () -> Void) {
+    init(shots: [DisplayShot], windows: [WindowEntry], mode: Mode = .screenshot, onEnd: @escaping () -> Void) {
+        self.mode = mode
         self.onEnd = onEnd
         for shot in shots {
             guard let screen = NSScreen.screens.first(where: { $0.displayID == shot.displayID }) else { continue }
@@ -79,6 +85,14 @@ final class CaptureSession {
     }
 
     func cancel() { close() }
+
+    /// 녹화 모드: 고른 영역(창이면 그 창)을 녹화 대상으로 넘기고 오버레이를 닫는다
+    func chooseRecordTarget(rect: CGRect, windowID: CGWindowID?, shot: DisplayShot) {
+        let target = RecordTarget(displayID: shot.displayID, displayFrame: shot.frame, rect: rect, windowID: windowID)
+        let callback = onRecordTarget
+        close()
+        callback?(target)
+    }
 
     func complete(_ image: CGImage, scale: CGFloat, how: Finish) {
         close()

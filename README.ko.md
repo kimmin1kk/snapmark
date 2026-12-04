@@ -22,9 +22,9 @@
 
 [English](README.md) | [한국어](README.ko.md)
 
-**Snapmark**는 **macOS 전용** 메뉴 막대 스크린샷 앱입니다.<br>
+**Snapmark**는 **macOS 전용** 메뉴 막대 스크린샷·화면 녹화 앱입니다.<br>
 화면을 멈추고, 창이나 영역을 고르고, 그 자리에서 표시한 뒤 키 하나로 복사합니다.<br>
-편집기 창도, 계정도, 네트워크도 없습니다.
+녹화하면 Cap처럼 클릭 자동 확대, 배경 꾸미기, 컷 편집까지 됩니다. 계정도 네트워크도 없습니다.
 
 </div>
 
@@ -66,9 +66,26 @@ scripts/bundle.sh --install     # Snapmark.app을 만들어 ~/Applications 에 �
   오버레이와 저장 이미지를 같은 렌더러로 그립니다.<br>
   자르기, 뒤집힘, 모자이크, 창 합성은 테스트로 확인합니다.
 
+- **녹화하고 다듬기.** <sub>macOS 26 이상</sub><br>
+  <kbd>⌥</kbd> <kbd>⇧</kbd> <kbd>R</kbd>로 스크린샷과 같은 방식으로 창·영역·화면 전체를 고르면, 시스템 소리와 마이크까지 함께 녹화합니다.<br>
+  다시 누르거나 메뉴 막대의 빨간 타이머로 멈추면 편집기가 바로 열립니다.
+
+- **클릭하면 자동 확대.**<br>
+  클릭을 모두 기록해 두었다가, 클릭한 곳을 확대하고 화면이 커서를 부드럽게 따라갑니다.<br>
+  <kbd>Z</kbd>로 확대를 직접 넣고, 배율과 길이를 바꾸거나 한 지점에 고정할 수도 있습니다.
+
+- **완성본처럼 보이는 배경.**<br>
+  그라데이션 8가지나 원하는 단색에 여백, 둥근 모서리, 부드러운 그림자를 얹습니다.
+
+- **자르고 속도 조절.**<br>
+  <kbd>S</kbd>로 재생 위치에서 나누고 <kbd>⌫</kbd>로 지우고, 클립 양끝을 끌어 다듬고, 클립마다 0.5×–4× 속도를 줍니다 (목소리 높이는 그대로).
+
+- **필요한 형식으로 내보내기.**<br>
+  MP4(H.264 / HEVC) 원본·1080p·720p, 또는 반복 재생 GIF. 볼륨과 음소거도 반영됩니다.
+
 - **맥 밖으로 나가는 게 없음.** <a id="개인정보"></a><br>
   네트워크 코드, 분석 도구, 계정이 없습니다.<br>
-  필요한 권한은 화면 기록 하나입니다.
+  권한: 화면 기록, 목소리를 녹음하면 마이크.
 
 <br>
 
@@ -92,6 +109,22 @@ scripts/bundle.sh --install     # Snapmark.app을 만들어 ~/Applications 에 �
 
 같은 도구 키를 다시 누르면 도구가 풀리고, 도구가 없을 때 영역 안을 드래그하면 영역이 옮겨집니다.
 
+<div align="center">
+
+| 녹화 | | 편집기 | |
+|:--:|:--|:--:|:--|
+| <kbd>⌥</kbd> <kbd>⇧</kbd> <kbd>R</kbd> | 녹화할 곳 고르기 / 멈추기 | <kbd>Space</kbd> | 재생 / 일시 정지 |
+| 클릭 | 커서 아래 창 | <kbd>S</kbd> | 재생 위치에서 나누기 |
+| 드래그 | 영역 | <kbd>Z</kbd> | 재생 위치에 확대 넣기 |
+| 빈 곳 클릭 | 화면 전체 | <kbd>⌫</kbd> | 고른 클립·확대 지우기 |
+| <kbd>Esc</kbd> | 취소 | <kbd>←</kbd> <kbd>→</kbd> | 한 프레임 (<kbd>⇧</kbd>는 1초) |
+| | | <kbd>⌘</kbd> <kbd>Z</kbd> / <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>Z</kbd> | 실행 취소 / 다시 실행 |
+| | | <kbd>⌘</kbd> <kbd>E</kbd> | 내보내기 |
+
+</div>
+
+단축키는 키 위치로 읽어서 한글 입력 상태에서도 그대로 먹습니다.
+
 <br>
 
 ## 바이브 코딩
@@ -106,7 +139,8 @@ scripts/bundle.sh --install     # Snapmark.app을 만들어 ~/Applications 에 �
 
 ## 문제 해결
 
-- **<kbd>⌥</kbd> <kbd>A</kbd>가 안 먹어요.** 다른 앱(예: iShot)이 단축키를 쥐고 있습니다. 그 앱을 끄거나 단축키를 바꾼 뒤, Snapmark 메뉴에서 **⌥A 다시 등록**을 누르세요.
+- **<kbd>⌥</kbd> <kbd>A</kbd>나 <kbd>⌥</kbd> <kbd>⇧</kbd> <kbd>R</kbd>가 안 먹어요.** 다른 앱(예: iShot)이 단축키를 쥐고 있습니다. 그 앱을 끄거나 단축키를 바꾼 뒤, Snapmark 메뉴에서 **단축키 다시 등록**을 누르세요.
+- **녹화는 어디 있나요?** 녹화마다 `~/Movies/Snapmark` 안에 폴더가 생기고, 원본 `recording.mov`, 커서·클릭 기록 `cursor.json`, 편집 상태 `project.json`이 들어 있습니다. 내보낸 파일은 그 옆에 저장됩니다. 메뉴의 **녹화 열어서 편집…**으로 다시 엽니다.
 - **설정에서 화면 기록을 켜 뒀는데 캡처가 안 돼요.** 다시 빌드하면서 서명이 바뀌어, macOS가 권한을 예전 빌드에 묶어 두고 있는 것입니다. `scripts/setup-signing.sh`를 한 번 실행해 모든 빌드를 같은 로컬 인증서로 서명하게 하고, 다시 빌드한 뒤 `tccutil reset ScreenCapture dev.snapmark.app`을 실행하고 Snapmark를 다시 열어 허용하세요.
 - **로그인할 때 자동 실행.** Snapmark 메뉴에서 켭니다.
 
@@ -121,24 +155,33 @@ scripts/bundle.sh --install     # Snapmark.app을 만들어 ~/Applications 에 �
 - [ ] 그린 주석 골라서 옮기기·지우기
 - [ ] 설정 화면: 단축키, 저장 폴더
 - [ ] 영어 UI (지금 메뉴와 툴팁은 한국어)
-- [ ] 화면 녹화, 자르기, MP4·GIF 내보내기
-- [ ] Cap 같은 꾸미기: 클릭한 곳 자동 확대, 배경, 부드러운 커서
+- [x] 화면 녹화 (시스템 소리, 마이크)
+- [x] 편집기: 나누기, 지우기, 양끝 다듬기, 클립별 속도, 실행 취소
+- [x] 클릭 자동 확대와 커서 따라가기, 직접 넣는 확대
+- [x] 배경, 여백, 둥근 모서리, 그림자
+- [x] MP4(H.264 / HEVC), GIF 내보내기
+- [ ] 화면 비율 (16:9, 9:16, 1:1)
+- [ ] 더 부드러운 커서 (커서 다시 그리기, 크기, 클릭 표시)
+- [ ] 자막, 영상 위 텍스트·화살표
+- [ ] 마이크와 시스템 소리 볼륨 따로
+- [ ] 웹캠 화면
 
-화면 녹화는 위 순서로 넣을 계획입니다. 지금 영상은 [Cap](https://github.com/CapSoftware/Cap)으로 만듭니다.
-Cap은 대부분 AGPLv3라서, Snapmark는 아이디어만 참고하고 코드는 가져오지 않습니다.
+영상 기능은 [Cap](https://github.com/CapSoftware/Cap)에서 아이디어를 얻었습니다. Cap은 대부분 AGPLv3라서 코드는 가져오지 않습니다.
 
 <br>
 
 ## 요구 사항
 
-- macOS 14 Sonoma 이상. Windows와 Linux는 지원하지 않고, 지원할 계획도 없습니다.
+- 스크린샷: macOS 14 Sonoma 이상. 녹화와 영상 편집기: macOS 26 이상 (최신 AVFoundation 합성 API를 씁니다. 예전 API는 macOS 27 SDK에서 지원 중단됐습니다).
+- Windows와 Linux는 지원하지 않고, 지원할 계획도 없습니다.
 - 빌드: Xcode 16 이상 (Swift 6 툴체인). 2026-12-03에 Xcode 27.2, Swift 6.4.2, macOS 27.2로 확인했습니다.
 
 ## 개발
 
 ```sh
-swift test                     # Core 테스트: 좌표, 자르기, 각 도구, 창 합성
+swift test                     # Core 테스트: 좌표, 자르기, 도구, 타임라인, 확대, 프레임 합성
 swift build                    # 디버그 빌드
+.build/debug/Snapmark --render-check <녹화 폴더>   # 편집기의 합성·내보내기(MP4 + GIF)를 화면 없이 확인
 swift scripts/make-icon.swift  # 앱 아이콘 다시 만들기
 swift scripts/make-brand.swift # README 워드마크 다시 만들기
 ```
@@ -148,21 +191,33 @@ Sources/SnapmarkCore/   화면 없이 테스트하는 부분
   Geometry.swift          좌표, 창 찾기, Shift 보정
   Annotation.swift        도구, 색, 크기 단계, 주석 모델
   Renderer.swift          그리기, 모자이크, 창 합성, 내보내기
+  Video/VideoProject.swift  편집 모델: 클립, 확대, 꾸미기, 커서 기록
+  Video/Timeline.swift      나누기, 지우기, 다듬기, 속도, 원본 ↔ 출력 시간
+  Video/Zoom.swift          클릭 자동 확대, 부드러운 전환, 커서 따라가기
+  Video/FrameCompositor.swift  프레임 한 장: 확대, 배경, 여백, 모서리, 그림자
 Sources/Snapmark/       메뉴 막대 앱
-  AppDelegate.swift       메뉴, ⌥A, 권한
+  AppDelegate.swift       메뉴, ⌥A, ⌥⇧R, 권한, 녹화 상태
   HotKey.swift            전역 단축키
+  KeyMap.swift            키 위치로 단축키 읽기 (한글 입력 상태에서도 동작)
   Capture.swift           ScreenCaptureKit 화면·창 캡처
   Overlay.swift           화면별 오버레이와 캡처 세션
   OverlayView.swift       영역 고르기, 그리기, 도구막대, 텍스트 입력
   ColorMemory.swift       색상 패널 색 변환, 마지막 색·크기 기억
   Output.swift            클립보드, PNG
+  Video/ScreenRecorder.swift   ScreenCaptureKit으로 파일 녹화
+  Video/CursorTracker.swift    녹화 중 커서·클릭 기록
+  Video/CompositionBuilder.swift  컷·속도 → AVComposition, 프레임 → FrameCompositor
+  Video/Exporter.swift         MP4, GIF
+  Video/EditorModel.swift      편집기 상태, 실행 취소, 자동 저장, 미리보기
+  Video/EditorView.swift       플레이어, 타임라인, 설정 패널 (SwiftUI)
+  Video/EditorWindow.swift     편집기 창과 단축키
 ```
 
 <br>
 
 <div align="center">
 
-작업 흐름은 iShot에서 · 영상 계획은 [Cap](https://github.com/CapSoftware/Cap)에서 영감을 받았습니다
+작업 흐름은 iShot에서 · 영상 기능은 [Cap](https://github.com/CapSoftware/Cap)에서 영감을 받았습니다
 
 [MIT](LICENSE) © 2026 kimmin1kk
 

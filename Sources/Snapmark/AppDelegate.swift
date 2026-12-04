@@ -1,3 +1,4 @@
+import AVFoundation
 import AppKit
 import Carbon.HIToolbox
 import ServiceManagement
@@ -6,17 +7,30 @@ import ServiceManagement
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var statusItem: NSStatusItem!
     private var hotKey: HotKey?
+    private var recordHotKey: HotKey?
     private var session: CaptureSession?
     private var capturing = false
 
+    // 녹화와 편집기 (macOS 26 이상에서만 만들어진다)
+    private var recorder: AnyObject?
+    private var recordTimer: Timer?
+    private var editors: [AnyObject] = []
+
+    private static let micKey = "recordMicrophone"
+    private var recordMicrophone: Bool {
+        get { UserDefaults.standard.object(forKey: Self.micKey) as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: Self.micKey) }
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        let icon = NSImage(systemSymbolName: "viewfinder", accessibilityDescription: "Snapmark")
-        icon?.isTemplate = true
-        statusItem.button?.image = icon
+        setIdleIcon()
 
         hotKey = HotKey(keyCode: kVK_ANSI_A, modifiers: optionKey) { [weak self] in
-            self?.startCapture()
+            self?.startCapture(mode: .screenshot)
+        }
+        recordHotKey = HotKey(keyCode: kVK_ANSI_R, modifiers: optionKey | shiftKey) { [weak self] in
+            self?.toggleRecording()
         }
 
         let menu = NSMenu()
@@ -29,20 +43,52 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    // 메뉴를 열 때마다 상태(단축키 등록, 로그인 시 실행)를 새로 반영한다
+    private var isRecording: Bool { recorder != nil }
+
+    private func setIdleIcon() {
+        let icon = NSImage(systemSymbolName: "viewfinder", accessibilityDescription: "Snapmark")
+        icon?.isTemplate = true
+        statusItem.button?.image = icon
+        statusItem.button?.title = ""
+        statusItem.button?.contentTintColor = nil
+    }
+
+    // 메뉴를 열 때마다 상태(단축키 등록, 녹화 중, 로그인 시 실행)를 새로 반영한다
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
+
+        if isRecording {
+            let stop = NSMenuItem(title: "녹화 멈추기", action: #selector(toggleRecordingFromMenu), keyEquivalent: "r")
+            stop.keyEquivalentModifierMask = [.option, .shift]
+            stop.target = self
+            menu.addItem(stop)
+            menu.addItem(.separator())
+        }
 
         let capture = NSMenuItem(title: "영역 캡처", action: #selector(captureFromMenu), keyEquivalent: "a")
         capture.keyEquivalentModifierMask = [.option]
         capture.target = self
         menu.addItem(capture)
 
-        if hotKey == nil {
-            let warn = NSMenuItem(title: "⌥A 등록 실패: 다른 앱(iShot 등)이 쓰는 중", action: nil, keyEquivalent: "")
+        if !isRecording {
+            if #available(macOS 26.0, *) {
+                let record = NSMenuItem(title: "화면 녹화", action: #selector(toggleRecordingFromMenu), keyEquivalent: "r")
+                record.keyEquivalentModifierMask = [.option, .shift]
+                record.target = self
+                menu.addItem(record)
+            } else {
+                let record = NSMenuItem(title: "화면 녹화 (macOS 26 이상 필요)", action: nil, keyEquivalent: "")
+                record.isEnabled = false
+                menu.addItem(record)
+            }
+        }
+
+        if hotKey == nil || recordHotKey == nil {
+            let which = [hotKey == nil ? "⌥A" : nil, recordHotKey == nil ? "⌥⇧R" : nil].compactMap { $0 }.joined(separator: ", ")
+            let warn = NSMenuItem(title: "\(which) 등록 실패: 다른 앱(iShot 등)이 쓰는 중", action: nil, keyEquivalent: "")
             warn.isEnabled = false
             menu.addItem(warn)
-            let retry = NSMenuItem(title: "⌥A 다시 등록", action: #selector(retryHotKey), keyEquivalent: "")
+            let retry = NSMenuItem(title: "단축키 다시 등록", action: #selector(retryHotKey), keyEquivalent: "")
             retry.target = self
             menu.addItem(retry)
         }
@@ -55,7 +101,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         menu.addItem(.separator())
 
-        let folder = NSMenuItem(title: "저장 폴더 열기", action: #selector(openFolder), keyEquivalent: "")
+        if #available(macOS 26.0, *) {
+            let mic = NSMenuItem(title: "녹화할 때 마이크도 녹음", action: #selector(toggleMicrophone), keyEquivalent: "")
+            mic.target = self
+            mic.state = recordMicrophone ? .on : .off
+            menu.addItem(mic)
+
+            let open = NSMenuItem(title: "녹화 열어서 편집…", action: #selector(openRecording), keyEquivalent: "")
+            open.target = self
+            menu.addItem(open)
+
+            let movies = NSMenuItem(title: "녹화 폴더 열기", action: #selector(openRecordingsFolder), keyEquivalent: "")
+            movies.target = self
+            menu.addItem(movies)
+        }
+
+        let folder = NSMenuItem(title: "스크린샷 폴더 열기", action: #selector(openFolder), keyEquivalent: "")
         folder.target = self
         menu.addItem(folder)
 
@@ -70,12 +131,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func captureFromMenu() {
         // 메뉴가 닫힌 뒤에 찍어야 메뉴가 사진에 안 들어간다
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in self?.startCapture() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in self?.startCapture(mode: .screenshot) }
+    }
+
+    @objc private func toggleRecordingFromMenu() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in self?.toggleRecording() }
     }
 
     @objc private func retryHotKey() {
-        hotKey = HotKey(keyCode: kVK_ANSI_A, modifiers: optionKey) { [weak self] in self?.startCapture() }
+        if hotKey == nil {
+            hotKey = HotKey(keyCode: kVK_ANSI_A, modifiers: optionKey) { [weak self] in self?.startCapture(mode: .screenshot) }
+        }
+        if recordHotKey == nil {
+            recordHotKey = HotKey(keyCode: kVK_ANSI_R, modifiers: optionKey | shiftKey) { [weak self] in self?.toggleRecording() }
+        }
     }
+
+    @objc private func toggleMicrophone() { recordMicrophone.toggle() }
 
     @objc private func openPrivacySettings() {
         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture") {
@@ -86,6 +158,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func openFolder() {
         try? FileManager.default.createDirectory(at: Output.folder, withIntermediateDirectories: true)
         NSWorkspace.shared.open(Output.folder)
+    }
+
+    @objc private func openRecordingsFolder() {
+        try? FileManager.default.createDirectory(at: RecordingStore.root, withIntermediateDirectories: true)
+        NSWorkspace.shared.open(RecordingStore.root)
+    }
+
+    @objc private func openRecording() {
+        guard #available(macOS 26.0, *) else { return }
+        try? FileManager.default.createDirectory(at: RecordingStore.root, withIntermediateDirectories: true)
+        NSApp.activate()
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.directoryURL = RecordingStore.root
+        panel.message = "편집할 녹화 폴더를 고르세요"
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        guard RecordingStore.isRecordingFolder(url) else {
+            let alert = NSAlert()
+            alert.messageText = "Snapmark 녹화 폴더가 아닙니다"
+            alert.informativeText = "recording.mov가 들어 있는 폴더를 골라 주세요."
+            alert.runModal()
+            return
+        }
+        openEditor(folder: url)
     }
 
     @objc private func toggleLogin() {
@@ -100,9 +197,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    func startCapture() {
-        // 이미 캡처 중이면 ⌥A를 다시 눌러도 무시
-        guard session == nil, !capturing else { return }
+    // MARK: - 스크린샷 / 녹화 대상 고르기
+
+    func startCapture(mode: CaptureSession.Mode) {
+        // 이미 캡처 중이거나 녹화 중이면 무시
+        guard session == nil, !capturing, !isRecording else { return }
         guard CGPreflightScreenCaptureAccess() else {
             CGRequestScreenCaptureAccess()
             let alert = NSAlert()
@@ -122,13 +221,101 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             defer { self.capturing = false }
             do {
                 let shots = try await Capturer.captureAllDisplays()
-                let s = CaptureSession(shots: shots, windows: windows) { [weak self] in self?.session = nil }
+                let s = CaptureSession(shots: shots, windows: windows, mode: mode) { [weak self] in self?.session = nil }
                 guard !s.isEmpty else { return }
+                if mode == .record {
+                    s.onRecordTarget = { [weak self] target in self?.beginRecording(target) }
+                }
                 self.session = s
                 s.show()
             } catch {
                 NSAlert(error: error).runModal()
             }
         }
+    }
+
+    // MARK: - 녹화
+
+    func toggleRecording() {
+        guard #available(macOS 26.0, *) else {
+            let alert = NSAlert()
+            alert.messageText = "화면 녹화는 macOS 26 이상에서 쓸 수 있습니다"
+            alert.runModal()
+            return
+        }
+        if let recorder = recorder as? ScreenRecorder {
+            recorder.stop()
+        } else {
+            startCapture(mode: .record)
+        }
+    }
+
+    private func beginRecording(_ target: RecordTarget) {
+        guard #available(macOS 26.0, *) else { return }
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            let mic = await self.microphoneAllowed()
+            do {
+                let folder = try RecordingStore.newFolder()
+                let r = ScreenRecorder(target: target, folder: folder)
+                r.onFinished = { [weak self] result in
+                    guard let self else { return }
+                    self.recorder = nil
+                    self.recordTimer?.invalidate()
+                    self.recordTimer = nil
+                    self.setIdleIcon()
+                    switch result {
+                    case .success(let folder): self.openEditor(folder: folder)
+                    case .failure(let error): NSAlert(error: error).runModal()
+                    }
+                }
+                recorder = r
+                showRecordingIcon(since: Date())
+                try await r.start(microphone: mic)
+            } catch {
+                recorder = nil
+                recordTimer?.invalidate()
+                setIdleIcon()
+                NSAlert(error: error).runModal()
+            }
+        }
+    }
+
+    /// 마이크 녹음을 켜 뒀으면 권한을 확인하고, 처음이면 묻는다. 거절했으면 마이크 없이 녹화
+    private func microphoneAllowed() async -> Bool {
+        guard recordMicrophone else { return false }
+        switch AVCaptureDevice.authorizationStatus(for: .audio) {
+        case .authorized: return true
+        case .notDetermined: return await AVCaptureDevice.requestAccess(for: .audio)
+        default: return false
+        }
+    }
+
+    /// 메뉴 막대 아이콘을 빨간 녹화 표시와 경과 시간으로 바꾼다. 아이콘을 누르면 메뉴에서 멈출 수 있다
+    private func showRecordingIcon(since start: Date) {
+        let icon = NSImage(systemSymbolName: "record.circle.fill", accessibilityDescription: "녹화 중")
+        icon?.isTemplate = true
+        statusItem.button?.image = icon
+        statusItem.button?.contentTintColor = .systemRed
+        statusItem.button?.imagePosition = .imageLeading
+        let update = { [weak self] in
+            let s = Int(Date().timeIntervalSince(start))
+            self?.statusItem.button?.title = String(format: " %d:%02d", s / 60, s % 60)
+        }
+        update()
+        recordTimer?.invalidate()
+        let timer = Timer(timeInterval: 0.5, repeats: true) { _ in MainActor.assumeIsolated { update() } }
+        RunLoop.main.add(timer, forMode: .common)
+        recordTimer = timer
+    }
+
+    private func openEditor(folder: URL) {
+        guard #available(macOS 26.0, *) else { return }
+        let editor = EditorWindowController(folder: folder)
+        editor.onClose = { [weak self, weak editor] in
+            self?.editors.removeAll { $0 === editor }
+        }
+        editors.append(editor)
+        editor.show()
     }
 }

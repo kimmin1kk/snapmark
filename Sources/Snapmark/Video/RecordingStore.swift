@@ -1,0 +1,58 @@
+import AppKit
+import SnapmarkCore
+
+/// 녹화 대상: 오버레이에서 고른 화면·영역·창
+struct RecordTarget {
+    let displayID: CGDirectDisplayID
+    /// 디스플레이의 전역 CG 좌표 (포인트)
+    let displayFrame: CGRect
+    /// 녹화할 영역, 디스플레이 로컬 포인트 (y 아래)
+    let rect: CGRect
+    /// 창을 클릭했으면 그 창 (창만 따라 녹화)
+    let windowID: CGWindowID?
+}
+
+/// 녹화 폴더 하나 = 녹화 파일 + 커서 기록 + 편집 상태
+///   ~/Movies/Snapmark/Snapmark 2026-12-03 14.22.10/
+///     recording.mov   원본 녹화
+///     cursor.json     커서 위치와 클릭
+///     project.json    자르기·확대·꾸미기
+enum RecordingStore {
+    static var root: URL {
+        FileManager.default.urls(for: .moviesDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("Snapmark", isDirectory: true)
+    }
+
+    static func newFolder() throws -> URL {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyy-MM-dd HH.mm.ss"
+        let base = "Snapmark \(formatter.string(from: Date()))"
+        var url = root.appendingPathComponent(base, isDirectory: true)
+        var n = 2
+        while FileManager.default.fileExists(atPath: url.path) {
+            url = root.appendingPathComponent("\(base) (\(n))", isDirectory: true)
+            n += 1
+        }
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        return url
+    }
+
+    static func recordingURL(in folder: URL) -> URL { folder.appendingPathComponent("recording.mov") }
+    static func cursorURL(in folder: URL) -> URL { folder.appendingPathComponent("cursor.json") }
+    static func projectURL(in folder: URL) -> URL { folder.appendingPathComponent("project.json") }
+
+    static func isRecordingFolder(_ url: URL) -> Bool {
+        FileManager.default.fileExists(atPath: recordingURL(in: url).path)
+    }
+
+    static func load<T: Decodable>(_ type: T.Type, from url: URL) -> T? {
+        guard let data = try? Data(contentsOf: url) else { return nil }
+        return try? JSONDecoder().decode(type, from: data)
+    }
+
+    static func save<T: Encodable>(_ value: T, to url: URL) {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        if let data = try? encoder.encode(value) { try? data.write(to: url, options: .atomic) }
+    }
+}

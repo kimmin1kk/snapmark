@@ -1,0 +1,53 @@
+import AppKit
+import QuartzCore
+import SnapmarkCore
+
+/// 녹화하는 동안 커서 위치(초당 60번)와 클릭을 녹화 영역 안 비율로 기록한다.
+/// 자동 확대와 "커서 따라가기"에 쓴다. 마우스 전역 감시는 손쉬운 사용 권한이 필요 없다
+@MainActor
+final class CursorTracker {
+    private let target: RecordTarget
+    private var timer: Timer?
+    private var monitor: Any?
+    private var startTime: CFTimeInterval = 0
+    private(set) var track = CursorTrack()
+
+    init(target: RecordTarget) { self.target = target }
+
+    func start() {
+        startTime = CACurrentMediaTime()
+        track = CursorTrack()
+        let timer = Timer(timeInterval: 1.0 / 60, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.sample(click: false) }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        self.timer = timer
+        monitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
+            MainActor.assumeIsolated { self?.sample(click: true) }
+        }
+    }
+
+    func stop() {
+        timer?.invalidate()
+        timer = nil
+        if let monitor { NSEvent.removeMonitor(monitor) }
+        monitor = nil
+    }
+
+    private func sample(click: Bool) {
+        let t = CACurrentMediaTime() - startTime
+        let p = normalized(NSEvent.mouseLocation)
+        let s = CursorSample(t: t, x: p.x, y: p.y)
+        if click { track.clicks.append(s) } else { track.samples.append(s) }
+    }
+
+    /// 코코아 화면 좌표(주 화면 왼쪽 아래 원점, y 위) → 녹화 영역 안 비율 (y 아래)
+    private func normalized(_ mouse: CGPoint) -> CGPoint {
+        let primaryHeight = NSScreen.screens.first { $0.frame.origin == .zero }?.frame.height
+            ?? NSScreen.screens.first?.frame.height ?? 0
+        let global = CGPoint(x: mouse.x, y: primaryHeight - mouse.y)
+        let local = CGPoint(x: global.x - target.displayFrame.minX, y: global.y - target.displayFrame.minY)
+        let r = target.rect
+        return CGPoint(x: (local.x - r.minX) / max(r.width, 1), y: (local.y - r.minY) / max(r.height, 1))
+    }
+}

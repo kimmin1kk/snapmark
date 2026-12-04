@@ -4,7 +4,7 @@
 set -euo pipefail
 cd "${0:A:h}/.."
 
-VERSION="0.2.0"
+VERSION="0.3.0"
 APP="build/Snapmark.app"
 
 swift build -c release

@@ -225,12 +225,23 @@ final class OverlayView: NSView, NSTextFieldDelegate {
         case .pending:
             // 클릭 = 커서 아래 창 (창이 없으면 화면 전체)
             selection = hoverRect ?? bounds
+            if session?.mode == .record {
+                // 창이면 화면 밖으로 나간 부분까지 포함한 창 테두리, 아니면 화면 전체
+                session?.chooseRecordTarget(rect: hoverWindow?.frame ?? bounds, windowID: hoverWindow?.id, shot: shot)
+                drag = .none
+                return
+            }
             if let window = hoverWindow { isolate(window) }
             hoverRect = nil
             hoverWindow = nil
             phase = .editing
         case .area:
             if let sel = selection, sel.width >= 4, sel.height >= 4 {
+                if session?.mode == .record {
+                    session?.chooseRecordTarget(rect: sel.integral, windowID: nil, shot: shot)
+                    drag = .none
+                    return
+                }
                 phase = .editing
             } else {
                 selection = nil
@@ -799,6 +810,21 @@ final class OverlayView: NSView, NSTextFieldDelegate {
 
         drawSizeLabel(for: focus)
         drawToolbar()
+        if session?.mode == .record, phase != .editing { drawRecordHint() }
+    }
+
+    /// 녹화 모드 안내 (화면 위쪽 가운데)
+    private func drawRecordHint() {
+        let text = "● 녹화할 창을 클릭하거나 영역을 드래그하세요  ·  빈 곳 클릭은 화면 전체  ·  Esc 취소" as NSString
+        let attrs: [NSAttributedString.Key: Any] = [
+            .font: NSFont.systemFont(ofSize: 13, weight: .semibold),
+            .foregroundColor: NSColor.white,
+        ]
+        let size = text.size(withAttributes: attrs)
+        let box = CGRect(x: bounds.midX - size.width / 2 - 14, y: 40, width: size.width + 28, height: size.height + 14)
+        NSColor.systemRed.withAlphaComponent(0.92).setFill()
+        NSBezierPath(roundedRect: box, xRadius: box.height / 2, yRadius: box.height / 2).fill()
+        text.draw(at: CGPoint(x: box.minX + 14, y: box.minY + 7), withAttributes: attrs)
     }
 
     private func drawSizeLabel(for rect: CGRect) {
