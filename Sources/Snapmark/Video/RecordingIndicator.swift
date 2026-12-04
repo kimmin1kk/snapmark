@@ -138,7 +138,7 @@ private struct RecordingControls: View {
                         Circle().fill(Color.red).frame(width: 9, height: 9).opacity(blink ? 1 : 0.35)
                     }
                     Text(String(format: "%d:%02d", s / 60, s % 60)).font(.system(.body, design: .monospaced)).foregroundStyle(.white)
-                    if clock.isPaused { Text("일시정지됨").font(.caption).foregroundStyle(.yellow) }
+                    if clock.isPaused { Text(L("일시정지됨", "Paused")).font(.caption).foregroundStyle(.yellow) }
                 }
             }
             Spacer(minLength: 0)
@@ -146,17 +146,17 @@ private struct RecordingControls: View {
                 Image(systemName: clock.isPaused ? "play.fill" : "pause.fill").foregroundStyle(.white)
             }
             .buttonStyle(.borderless)
-            .help(clock.isPaused ? "이어서 녹화  ⌥⇧P" : "일시정지  ⌥⇧P")
+            .help(clock.isPaused ? L("이어서 녹화  ⌥⇧P", "Resume  ⌥⇧P") : L("일시정지  ⌥⇧P", "Pause  ⌥⇧P"))
             Button(action: onStop) {
-                Label("멈추기", systemImage: "stop.fill").font(.callout.bold())
+                Label(L("멈추기", "Stop"), systemImage: "stop.fill").font(.callout.bold())
             }
             .buttonStyle(.borderedProminent)
             .tint(.red)
             .controlSize(.small)
-            .help("녹화 멈추고 편집기 열기  ⌥⇧R")
+            .help(L("녹화 멈추고 편집기 열기  ⌥⇧R", "Stop and open the editor  ⌥⇧R"))
             Button(action: onCancel) { Image(systemName: "trash").foregroundStyle(.white.opacity(0.85)) }
                 .buttonStyle(.borderless)
-                .help("녹화 버리기")
+                .help(L("녹화 버리기", "Discard recording"))
         }
         .padding(.horizontal, 12)
         .frame(maxWidth: .infinity, maxHeight: .infinity)

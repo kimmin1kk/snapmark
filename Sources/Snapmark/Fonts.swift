@@ -7,21 +7,22 @@ struct FontChoice: Equatable {
     let title: String
 
     /// 자주 쓸 만한 서체. 이 맥에 깔린 것만 목록에 보인다
-    static let curated: [FontChoice] = [
-        FontChoice(name: nil, title: "시스템 서체"),
-        FontChoice(name: "AppleSDGothicNeo-Bold", title: "Apple SD 산돌고딕 Neo"),
-        FontChoice(name: "NanumGothicBold", title: "나눔고딕"),
-        FontChoice(name: "NanumMyeongjoBold", title: "나눔명조"),
-        FontChoice(name: "NanumPen", title: "나눔손글씨 펜"),
-        FontChoice(name: "NanumBrush", title: "나눔손글씨 붓"),
-        FontChoice(name: "BMJUAOTF", title: "배달의민족 주아"),
+    /// 언어를 바꾸면 이름도 바뀌도록 쓸 때마다 만든다
+    static var curated: [FontChoice] { [
+        FontChoice(name: nil, title: L("시스템 서체", "System Font")),
+        FontChoice(name: "AppleSDGothicNeo-Bold", title: L("Apple SD 산돌고딕 Neo", "Apple SD Gothic Neo")),
+        FontChoice(name: "NanumGothicBold", title: L("나눔고딕", "Nanum Gothic")),
+        FontChoice(name: "NanumMyeongjoBold", title: L("나눔명조", "Nanum Myeongjo")),
+        FontChoice(name: "NanumPen", title: L("나눔손글씨 펜", "Nanum Pen")),
+        FontChoice(name: "NanumBrush", title: L("나눔손글씨 붓", "Nanum Brush")),
+        FontChoice(name: "BMJUAOTF", title: L("배달의민족 주아", "BM JUA")),
         FontChoice(name: "HelveticaNeue-Bold", title: "Helvetica Neue"),
         FontChoice(name: "AvenirNext-Bold", title: "Avenir Next"),
         FontChoice(name: "Futura-Bold", title: "Futura"),
         FontChoice(name: "Georgia-Bold", title: "Georgia"),
         FontChoice(name: "MarkerFelt-Wide", title: "Marker Felt"),
         FontChoice(name: "Menlo-Bold", title: "Menlo"),
-    ]
+    ] }
 
     /// 깔린 서체만. 지금 서체가 목록에 없으면(서체 패널에서 고른 경우) 두 번째 줄에 넣는다
     static func available(including current: String?) -> [FontChoice] {
@@ -33,7 +34,7 @@ struct FontChoice: Equatable {
     }
 
     static func title(for name: String?) -> String {
-        available(including: name).first { $0.name == name }?.title ?? "시스템 서체"
+        available(including: name).first { $0.name == name }?.title ?? L("시스템 서체", "System Font")
     }
 
     func font(size: CGFloat) -> NSFont { Renderer.font(size: size, name: name) as NSFont }

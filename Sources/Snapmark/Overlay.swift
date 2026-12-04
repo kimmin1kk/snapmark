@@ -105,7 +105,7 @@ final class CaptureSession {
             } catch {
                 Output.copy(image, scale: scale)
                 let alert = NSAlert(error: error)
-                alert.informativeText = "저장하지 못해서 클립보드에 대신 복사했습니다.\n\(error.localizedDescription)"
+                alert.informativeText = L("저장하지 못해서 클립보드에 대신 복사했습니다.\n\(error.localizedDescription)", "Couldn't save, so it was copied to the clipboard instead.\n\(error.localizedDescription)")
                 alert.runModal()
             }
         }

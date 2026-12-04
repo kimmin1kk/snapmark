@@ -8,6 +8,8 @@ import SwiftUI
 struct EditorView: View {
     @Bindable var model: EditorModel
     @AppStorage("editor.showShortcuts") private var showShortcuts = true
+    /// 언어를 바꾸면 화면 전체를 다시 그려 문구를 바꾼다
+    @AppStorage(AppLanguage.key) private var language = AppLanguage.system.rawValue
 
     var body: some View {
         HStack(spacing: 0) {
@@ -30,8 +32,9 @@ struct EditorView: View {
                 .frame(width: 300)
         }
         .frame(minWidth: 1180, minHeight: 700)
-        .alert("문제가 생겼습니다", isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })) {
-            Button("확인") { model.errorMessage = nil }
+        .id(language)
+        .alert(L("문제가 생겼습니다", "Something went wrong"), isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })) {
+            Button(L("확인", "OK")) { model.errorMessage = nil }
         } message: {
             Text(model.errorMessage ?? "")
         }
@@ -67,9 +70,9 @@ struct TransportBar: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            HoverButton(title: nil, icon: "backward.end.fill", tip: "처음으로", shortcut: "Home") { model.seek(to: 0) }
+            HoverButton(title: nil, icon: "backward.end.fill", tip: L("처음으로", "Go to start"), shortcut: "Home") { model.seek(to: 0) }
             HoverButton(title: nil, icon: model.isPlaying ? "pause.fill" : "play.fill",
-                        tip: model.isPlaying ? "일시 정지" : "재생", shortcut: "Space") { model.togglePlay() }
+                        tip: model.isPlaying ? L("일시 정지", "Pause") : L("재생", "Play"), shortcut: "Space") { model.togglePlay() }
 
             Text("\(timecode(model.playhead)) / \(timecode(model.project.outputDuration))")
                 .font(.system(.body, design: .monospaced))
@@ -78,17 +81,17 @@ struct TransportBar: View {
 
             Spacer()
 
-            HoverButton(title: "나누기", icon: "scissors", tip: "재생 위치에서 클립 나누기", shortcut: "S") { model.splitAtPlayhead() }
-            HoverButton(title: "텍스트", icon: "textformat", tip: "재생 위치에 텍스트 넣기", shortcut: "T") { model.addTextAtPlayhead() }
-            HoverButton(title: "확대", icon: "plus.magnifyingglass", tip: "재생 위치에 확대 넣기", shortcut: "Z") { model.addZoomAtPlayhead() }
-            HoverButton(title: "모자이크", icon: "checkerboard.rectangle", tip: "재생 위치에 모자이크 넣기", shortcut: "M") { model.addBlurAtPlayhead() }
-            HoverButton(title: "삭제", icon: "trash", tip: "고른 것 지우기", shortcut: "⌫", disabled: model.selection == nil) { model.deleteSelection() }
+            HoverButton(title: L("나누기", "Split"), icon: "scissors", tip: L("재생 위치에서 클립 나누기", "Split the clip at the playhead"), shortcut: "S") { model.splitAtPlayhead() }
+            HoverButton(title: L("텍스트", "Text"), icon: "textformat", tip: L("재생 위치에 텍스트 넣기", "Add text at the playhead"), shortcut: "T") { model.addTextAtPlayhead() }
+            HoverButton(title: L("확대", "Zoom"), icon: "plus.magnifyingglass", tip: L("재생 위치에 확대 넣기", "Add a zoom at the playhead"), shortcut: "Z") { model.addZoomAtPlayhead() }
+            HoverButton(title: L("모자이크", "Mosaic"), icon: "checkerboard.rectangle", tip: L("재생 위치에 모자이크 넣기", "Add a mosaic at the playhead"), shortcut: "M") { model.addBlurAtPlayhead() }
+            HoverButton(title: L("삭제", "Delete"), icon: "trash", tip: L("고른 것 지우기", "Delete the selection"), shortcut: "⌫", disabled: model.selection == nil) { model.deleteSelection() }
             Divider().frame(height: 18).padding(.horizontal, 4)
-            HoverButton(title: nil, icon: "arrow.uturn.backward", tip: "실행 취소", shortcut: "⌘Z") { model.undo() }
-            HoverButton(title: nil, icon: "arrow.uturn.forward", tip: "다시 실행", shortcut: "⇧⌘Z") { model.redo() }
+            HoverButton(title: nil, icon: "arrow.uturn.backward", tip: L("실행 취소", "Undo"), shortcut: "⌘Z") { model.undo() }
+            HoverButton(title: nil, icon: "arrow.uturn.forward", tip: L("다시 실행", "Redo"), shortcut: "⇧⌘Z") { model.redo() }
             Divider().frame(height: 18).padding(.horizontal, 4)
             HoverButton(title: nil, icon: showShortcuts ? "keyboard.fill" : "keyboard",
-                        tip: showShortcuts ? "단축키 안내 숨기기" : "단축키 안내 보이기") { showShortcuts.toggle() }
+                        tip: showShortcuts ? L("단축키 안내 숨기기", "Hide shortcut hints") : L("단축키 안내 보이기", "Show shortcut hints")) { showShortcuts.toggle() }
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 6)

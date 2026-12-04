@@ -76,27 +76,27 @@ struct TimelineView: View {
 
     private var toolbar: some View {
         HStack(spacing: 8) {
-            Text("타임라인").font(.caption.bold()).foregroundStyle(.secondary)
+            Text(L("타임라인", "Timeline")).font(.caption.bold()).foregroundStyle(.secondary)
             if let hoverTime {
                 Text(fineTimecode(hoverTime)).font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
             }
             Spacer()
             Toggle(isOn: $snapping) {
-                Label("붙이기", systemImage: "arrow.left.and.right.righttriangle.left.righttriangle.right")
+                Label(L("붙이기", "Snap"), systemImage: "arrow.left.and.right.righttriangle.left.righttriangle.right")
             }
             .toggleStyle(.button)
-            .help("끌 때 재생 위치·다른 블록 경계에 붙기")
+            .help(L("끌 때 재생 위치·다른 블록 경계에 붙기", "Snap to the playhead and block edges while dragging"))
             Divider().frame(height: 14)
             Button { model.zoomTimeline(by: 1 / 1.5) } label: { Image(systemName: "minus.magnifyingglass") }
-                .help("타임라인 축소  ⌘−  (핀치·⌘스크롤도 됨)")
+                .help(L("타임라인 축소  ⌘−  (핀치·⌘스크롤도 됨)", "Zoom out  ⌘−  (pinch or ⌘ + scroll too)"))
             Slider(value: Binding(get: { log(model.pixelsPerSecond) }, set: { model.pixelsPerSecond = exp($0) }),
                    in: log(EditorModel.minPPS)...log(EditorModel.maxPPS))
                 .frame(width: 140)
                 .controlSize(.mini)
             Button { model.zoomTimeline(by: 1.5) } label: { Image(systemName: "plus.magnifyingglass") }
-                .help("타임라인 확대  ⌘+")
-            Button("전체 보기") { fit(width: visibleWidth) }
-                .help("타임라인을 창 너비에 맞추기")
+                .help(L("타임라인 확대  ⌘+", "Zoom in  ⌘+"))
+            Button(L("전체 보기", "Fit")) { fit(width: visibleWidth) }
+                .help(L("타임라인을 창 너비에 맞추기", "Fit the timeline to the window"))
         }
         .buttonStyle(.borderless)
         .controlSize(.small)
@@ -123,11 +123,11 @@ struct TimelineView: View {
     private var labels: some View {
         VStack(alignment: .leading, spacing: gap) {
             Color.clear.frame(height: rulerHeight)
-            label("영상", "film", videoHeight)
-            label("확대", "plus.magnifyingglass", zoomHeight)
-            label("텍스트", "textformat", textHeight)
-            label("가리기", "checkerboard.rectangle", blurHeight)
-            label("오디오", "music.note", audioHeight)
+            label(L("영상", "Video"), "film", videoHeight)
+            label(L("확대", "Zoom"), "plus.magnifyingglass", zoomHeight)
+            label(L("텍스트", "Text"), "textformat", textHeight)
+            label(L("가리기", "Hide"), "checkerboard.rectangle", blurHeight)
+            label(L("오디오", "Audio"), "music.note", audioHeight)
             Spacer(minLength: 0)
         }
         .padding(.top, 6)
@@ -194,7 +194,7 @@ struct TimelineView: View {
                 .pointerStyle(.columnResize)
                 .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .named("lanes"))
                     .onChanged { v in model.seek(to: t(v.location.x)) })
-                .help("끌어서 재생 위치 옮기기")
+                .help(L("끌어서 재생 위치 옮기기", "Drag to move the playhead"))
         }
         .frame(width: width, alignment: .topLeading)
         .frame(maxHeight: .infinity, alignment: .top)
@@ -263,7 +263,7 @@ struct TimelineView: View {
         let starts = model.project.outputStarts
         return ZStack(alignment: .topLeading) {
             laneBackground(width: width, height: videoHeight, lane: .video,
-                           hint: model.project.clips.isEmpty ? "라이브러리에서 영상·이미지를 끌어다 놓으세요" : nil)
+                           hint: model.project.clips.isEmpty ? L("라이브러리에서 영상·이미지를 끌어다 놓으세요", "Drag videos or images here from the library") : nil)
             ForEach(Array(model.project.clips.enumerated()), id: \.element.id) { i, clip in
                 clipView(clip, start: starts[i])
             }
@@ -284,7 +284,7 @@ struct TimelineView: View {
             LinearGradient(colors: [.black.opacity(0.55), .clear], startPoint: .top, endPoint: .center)
             HStack(spacing: 4) {
                 Image(systemName: asset?.kind == .image ? "photo" : (asset?.isRecording == true ? "record.circle" : "film"))
-                Text(asset?.name ?? "없는 미디어").lineLimit(1)
+                Text(asset?.name ?? L("없는 미디어", "Missing media")).lineLimit(1)
                 if abs(clip.speed - 1) > 0.001 { Text(String(format: "%g×", clip.speed)).bold() }
             }
             .font(.system(size: 10, weight: .medium))
@@ -349,7 +349,7 @@ struct TimelineView: View {
                     insertMarker = nil
                 }
         )
-        .help("끌어서 순서 바꾸기 · 양끝을 끌어 다듬기 (끝을 더 늘리면 느려짐, ⌥ 누르고 끌면 속도만 바꾸기)")
+        .help(L("끌어서 순서 바꾸기 · 양끝을 끌어 다듬기 (끝을 더 늘리면 느려짐, ⌥ 누르고 끌면 속도만 바꾸기)", "Drag to reorder · drag the edges to trim (stretch past the end to slow down, ⌥-drag to change speed only)"))
     }
 
     /// 클립 길이에 맞춰 썸네일을 이어 붙인다 (이미지는 같은 그림 반복)
@@ -421,7 +421,7 @@ struct TimelineView: View {
     private func zoomLane(width: CGFloat) -> some View {
         ZStack(alignment: .topLeading) {
             laneBackground(width: width, height: zoomHeight, lane: nil,
-                           hint: model.project.zooms.isEmpty ? "Z를 눌러 재생 위치에 확대 넣기" : nil)
+                           hint: model.project.zooms.isEmpty ? L("Z를 눌러 재생 위치에 확대 넣기", "Press Z to add a zoom at the playhead") : nil)
             ForEach(model.project.zooms) { zoom in
                 let x0 = model.project.outputTimeClamped(atSource: zoom.start, asset: zoom.assetID)
                 let x1 = model.project.outputTimeClamped(atSource: zoom.end, asset: zoom.assetID)
@@ -439,7 +439,7 @@ struct TimelineView: View {
                               move: { newAt in model.editContinuously { $0.moveZoom(zoom.id, toOutputStart: newAt) } },
                               trimStart: { newAt in model.editContinuously { $0.resizeZoom(zoom.id, start: true, toOutput: newAt) } },
                               trimEnd: { newEnd in model.editContinuously { $0.resizeZoom(zoom.id, start: false, toOutput: newEnd - 0.001) } })
-                        .help(zoom.isAuto ? "클릭 자동 확대 · 끌어서 옮기기, 양끝으로 길이 바꾸기" : "확대 · 끌어서 옮기기, 양끝으로 길이 바꾸기")
+                        .help(zoom.isAuto ? L("클릭 자동 확대 · 끌어서 옮기기, 양끝으로 길이 바꾸기", "Auto zoom from clicks · drag to move, drag the edges to resize") : L("확대 · 끌어서 옮기기, 양끝으로 길이 바꾸기", "Zoom · drag to move, drag the edges to resize"))
                 }
             }
         }
@@ -451,7 +451,7 @@ struct TimelineView: View {
     private func textLane(width: CGFloat) -> some View {
         ZStack(alignment: .topLeading) {
             laneBackground(width: width, height: textHeight, lane: .text,
-                           hint: model.project.texts.isEmpty ? "T를 눌러 재생 위치에 텍스트 넣기" : nil)
+                           hint: model.project.texts.isEmpty ? L("T를 눌러 재생 위치에 텍스트 넣기", "Press T to add text at the playhead") : nil)
             ForEach(model.project.texts) { text in
                 timedItem(id: text.id, at: text.at, duration: text.duration, height: textHeight,
                           color: Color(red: 1.0, green: 0.62, blue: 0.2), selected: model.selection == .text(text.id),
@@ -480,12 +480,12 @@ struct TimelineView: View {
     private func blurLane(width: CGFloat) -> some View {
         ZStack(alignment: .topLeading) {
             laneBackground(width: width, height: blurHeight, lane: nil,
-                           hint: model.project.blurs.isEmpty ? "M을 눌러 재생 위치에 모자이크 넣기" : nil)
+                           hint: model.project.blurs.isEmpty ? L("M을 눌러 재생 위치에 모자이크 넣기", "Press M to add a mosaic at the playhead") : nil)
             ForEach(model.project.blurs) { blur in
                 timedItem(id: blur.id, at: blur.at, duration: blur.duration, height: blurHeight,
                           color: Color(white: 0.45), selected: model.selection == .blur(blur.id),
                           icon: blur.style == .pixelate ? "checkerboard.rectangle" : "drop.halffull",
-                          title: blur.style == .pixelate ? "모자이크" : "흐림",
+                          title: blur.style == .pixelate ? L("모자이크", "Mosaic") : L("흐림", "Blur"),
                           select: {
                               model.selection = .blur(blur.id)
                               if model.playhead < blur.at || model.playhead >= blur.end { model.seek(to: blur.at + 0.05) }
@@ -513,9 +513,9 @@ struct TimelineView: View {
     private func audioLane(width: CGFloat) -> some View {
         ZStack(alignment: .topLeading) {
             laneBackground(width: width, height: audioHeight, lane: .audio,
-                           hint: model.project.audioClips.isEmpty ? "배경음악·효과음을 끌어다 놓으세요" : nil)
+                           hint: model.project.audioClips.isEmpty ? L("배경음악·효과음을 끌어다 놓으세요", "Drop music or sound effects here") : nil)
             ForEach(model.project.audioClips) { clip in
-                let name = model.project.asset(clip.assetID)?.name ?? "없는 미디어"
+                let name = model.project.asset(clip.assetID)?.name ?? L("없는 미디어", "Missing media")
                 timedItem(id: clip.id, at: clip.at, duration: clip.duration, height: audioHeight,
                           color: Color(red: 0.12, green: 0.65, blue: 0.6), selected: model.selection == .audio(clip.id),
                           icon: "waveform", title: name,

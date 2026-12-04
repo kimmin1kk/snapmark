@@ -54,6 +54,10 @@ struct Storyboard: Decodable {
     var look: String?
     var outro: String?
     var output: String?
+    /// 촬영하는 동안만 쓸 앱 언어 ("ko", "en"). 끝나면 원래대로
+    var language: String?
+    /// 자막 서체 PostScript 이름 (없으면 시스템 서체)
+    var captionFont: String?
     var steps: [Step]
 }
 
@@ -86,7 +90,7 @@ final class StoryboardRunner {
             let v = screen.visibleFrame
             let frame = CGRect(x: v.midX - size.width / 2, y: v.midY - size.height / 2, width: size.width, height: size.height)
             let window = NSWindow(contentRect: frame, styleMask: [.titled, .closable], backing: .buffered, defer: false)
-            window.title = "Snapmark 데모"
+            window.title = "Snapmark Demo"
             window.contentView = NSHostingView(rootView: DemoStage())
             window.isReleasedWhenClosed = false
             window.setFrame(frame, display: true)
@@ -128,8 +132,15 @@ final class StoryboardRunner {
         let micKey = "recordMicrophone"
         let savedMic = UserDefaults.standard.object(forKey: micKey)
         UserDefaults.standard.set(false, forKey: micKey)
+        // 촬영 동안 앱 언어와 텍스트 서체를 콘티에 맞춘다 (끝나면 되돌린다)
+        let savedLanguage = AppLanguage.setting
+        if let raw = board.language, let lang = AppLanguage(rawValue: raw) { AppLanguage.setting = lang }
+        let savedFont = FontMemory.last
+        FontMemory.last = nil
         Self.isRunning = true
         defer {
+            AppLanguage.setting = savedLanguage
+            FontMemory.last = savedFont
             Self.isRunning = false
             if let savedMic { UserDefaults.standard.set(savedMic, forKey: micKey) } else { UserDefaults.standard.removeObject(forKey: micKey) }
         }
@@ -215,12 +226,12 @@ final class StoryboardRunner {
         // 자막은 배속을 반영한 출력 시간에 (최소 1.2초)
         project.texts = captions.map { c in
             let a = project.outputTimeClamped(atSource: c.1), b = project.outputTimeClamped(atSource: c.2)
-            return TextOverlay(text: c.0, at: a, duration: max(b - a, 1.2), fontName: "AppleSDGothicNeo-Bold", size: 0.055,
+            return TextOverlay(text: c.0, at: a, duration: max(b - a, 1.2), fontName: board.captionFont, size: 0.05,
                                position: CGPoint(x: 0.5, y: 0.9))
         }
         if let outro = board.outro {
             let end = project.videoDuration
-            project.texts.append(TextOverlay(text: outro, at: max(0, end - 2.0), duration: 2.0, fontName: "AppleSDGothicNeo-Bold",
+            project.texts.append(TextOverlay(text: outro, at: max(0, end - 2.0), duration: 2.0, fontName: board.captionFont,
                                              size: 0.075, position: CGPoint(x: 0.5, y: 0.5)))
         }
         RecordingStore.save(project, to: RecordingStore.projectURL(in: folder))
@@ -381,31 +392,31 @@ private struct DemoStage: View {
                            startPoint: .top, endPoint: .bottom)
             VStack(alignment: .leading, spacing: 18) {
                 HStack {
-                    Text("이번 주 배포 현황").font(.system(size: 26, weight: .bold))
+                    Text("Release overview").font(.system(size: 26, weight: .bold))
                     Spacer()
                     Text("v0.5.0").font(.system(size: 14, weight: .semibold, design: .monospaced))
                         .padding(.horizontal, 10).padding(.vertical, 4)
                         .background(Capsule().fill(Color.green.opacity(0.18)))
                 }
                 HStack(spacing: 14) {
-                    card("설치", "1,284", .blue)
-                    card("녹화한 영상", "312", .purple)
-                    card("평균 편집 시간", "2분 40초", .orange)
+                    card("Installs", "1,284", .blue)
+                    card("Videos recorded", "312", .purple)
+                    card("Avg. edit time", "2m 40s", .orange)
                 }
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("배포 설정").font(.system(size: 15, weight: .semibold))
-                    row("채널", "stable")
-                    row("서버", "build-01.internal.example")
-                    row("API 키", "sk-demo-7f3a-91c2-snapmark-0000")
+                    Text("Deploy settings").font(.system(size: 15, weight: .semibold))
+                    row("Channel", "stable")
+                    row("Server", "build-01.internal.example")
+                    row("API key", "sk-demo-7f3a-91c2-snapmark-0000")
                 }
                 .padding(16)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(RoundedRectangle(cornerRadius: 12).fill(.white))
                 HStack(alignment: .top, spacing: 14) {
                     VStack(alignment: .leading, spacing: 12) {
-                        Text("요일별 녹화").font(.system(size: 15, weight: .semibold))
+                        Text("Recordings by day").font(.system(size: 15, weight: .semibold))
                         HStack(alignment: .bottom, spacing: 18) {
-                            ForEach(Array(zip(["월", "화", "수", "목", "금", "토", "일"], [42, 58, 51, 77, 64, 23, 31])), id: \.0) { day, n in
+                            ForEach(Array(zip(["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"], [42, 58, 51, 77, 64, 23, 31])), id: \.0) { day, n in
                                 VStack(spacing: 6) {
                                     Text("\(n)").font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
                                     RoundedRectangle(cornerRadius: 6)
@@ -422,9 +433,9 @@ private struct DemoStage: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                     .background(RoundedRectangle(cornerRadius: 12).fill(.white))
                     VStack(alignment: .leading, spacing: 10) {
-                        Text("최근 녹화").font(.system(size: 15, weight: .semibold))
-                        ForEach([("온보딩 튜토리얼", "2:14", "자동 확대 6"), ("버그 재현 #412", "0:48", "모자이크 2"),
-                                 ("릴리스 노트 데모", "1:32", "9:16 쇼츠"), ("디자인 리뷰", "3:05", "텍스트 4")], id: \.0) { title, time, tag in
+                        Text("Recent recordings").font(.system(size: 15, weight: .semibold))
+                        ForEach([("Onboarding tutorial", "2:14", "6 auto zooms"), ("Bug repro #412", "0:48", "2 mosaics"),
+                                 ("Release notes demo", "1:32", "9:16 Shorts"), ("Design review", "3:05", "4 captions")], id: \.0) { title, time, tag in
                             HStack {
                                 Image(systemName: "play.rectangle.fill").foregroundStyle(Color(red: 0.42, green: 0.27, blue: 0.96))
                                 Text(title).font(.system(size: 14))
@@ -458,7 +469,7 @@ private struct DemoStage: View {
 
     private func row(_ key: String, _ value: String) -> some View {
         HStack {
-            Text(key).font(.system(size: 14)).foregroundStyle(.secondary).frame(width: 70, alignment: .leading)
+            Text(key).font(.system(size: 14)).foregroundStyle(.secondary).frame(width: 80, alignment: .leading)
             Text(value).font(.system(size: 14, design: .monospaced))
         }
     }

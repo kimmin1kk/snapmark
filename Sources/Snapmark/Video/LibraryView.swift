@@ -13,11 +13,11 @@ struct LibraryView: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Text("미디어").font(.headline)
+                Text(L("미디어", "Media")).font(.headline)
                 Spacer()
-                Button { model.chooseFilesToImport() } label: { Label("가져오기", systemImage: "plus") }
+                Button { model.chooseFilesToImport() } label: { Label(L("가져오기", "Import"), systemImage: "plus") }
                     .buttonStyle(.borderless)
-                    .help("영상, 이미지, 오디오 가져오기  ⌘I")
+                    .help(L("영상, 이미지, 오디오 가져오기  ⌘I", "Import video, images and audio  ⌘I"))
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
@@ -34,7 +34,7 @@ struct LibraryView: View {
                     }
                     .padding(12)
                 }
-                Text("두 번 누르면 타임라인 끝에 넣고, 끌어서 원하는 자리에 놓을 수 있어요. 한 번 누르고 ⌫로 지웁니다. Finder에서 파일을 끌어와도 됩니다.")
+                Text(L("두 번 누르면 타임라인 끝에 넣고, 끌어서 원하는 자리에 놓을 수 있어요. 한 번 누르고 ⌫로 지웁니다. Finder에서 파일을 끌어와도 됩니다.", "Double-click to add to the end, or drag onto the timeline. Click and press ⌫ to remove. You can also drop files from Finder."))
                     .font(.caption2)
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, 14)
@@ -48,21 +48,21 @@ struct LibraryView: View {
             Task { await model.importFiles(files) }
             return true
         } isTargeted: { dropTargeted = $0 }
-        .confirmationDialog("라이브러리에서 지울까요?",
+        .confirmationDialog(L("라이브러리에서 지울까요?", "Remove from the library?"),
                             isPresented: Binding(get: { model.pendingAssetRemoval != nil }, set: { if !$0 { model.pendingAssetRemoval = nil } }),
                             presenting: model.pendingAssetRemoval.flatMap { model.project.asset($0) }) { asset in
-            Button("지우기 (타임라인에서 \(model.project.usageCount(of: asset.id))곳도 함께)", role: .destructive) {
+            Button(L("지우기 (타임라인에서 \(model.project.usageCount(of: asset.id))곳도 함께)", "Remove (and \(model.project.usageCount(of: asset.id)) uses on the timeline)"), role: .destructive) {
                 model.removeAsset(asset.id)
             }
         } message: { asset in
-            Text("\(asset.name)을(를) 쓰는 클립도 타임라인에서 사라집니다. 원본 파일은 지우지 않습니다.")
+            Text(L("\(asset.name)을(를) 쓰는 클립도 타임라인에서 사라집니다. 원본 파일은 지우지 않습니다.", "Clips that use \(asset.name) are removed from the timeline too. The original file is kept."))
         }
     }
 
     private var emptyHint: some View {
         VStack(spacing: 8) {
             Image(systemName: "square.and.arrow.down.on.square").font(.largeTitle).foregroundStyle(.secondary)
-            Text("영상·이미지·오디오를\n여기로 끌어다 놓으세요").multilineTextAlignment(.center).foregroundStyle(.secondary)
+            Text(L("영상·이미지·오디오를\n여기로 끌어다 놓으세요", "Drop videos, images\nand audio here")).multilineTextAlignment(.center).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 40)
@@ -98,14 +98,14 @@ struct LibraryView: View {
             .clipShape(RoundedRectangle(cornerRadius: 7))
             .overlay(alignment: .topLeading) {
                 if asset.isRecording {
-                    Text("녹화").font(.system(size: 9, weight: .bold)).padding(.horizontal, 5).padding(.vertical, 2)
+                    Text(L("녹화", "Recording")).font(.system(size: 9, weight: .bold)).padding(.horizontal, 5).padding(.vertical, 2)
                         .background(Capsule().fill(Color.red)).foregroundStyle(.white).padding(4)
                 }
             }
             HStack(spacing: 3) {
                 Image(systemName: icon(asset)).font(.caption2).foregroundStyle(.secondary)
                 Text(asset.name).font(.caption).lineLimit(1).truncationMode(.middle)
-                if used { Circle().fill(Color.accentColor).frame(width: 5, height: 5).help("타임라인에서 쓰는 중") }
+                if used { Circle().fill(Color.accentColor).frame(width: 5, height: 5).help(L("타임라인에서 쓰는 중", "Used on the timeline")) }
             }
         }
         .padding(4)
@@ -120,13 +120,13 @@ struct LibraryView: View {
             Label(asset.name, systemImage: icon(asset)).padding(6).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
         }
         .contextMenu {
-            Button(asset.kind == .audio ? "오디오 트랙에 넣기" : "타임라인 끝에 넣기") { model.addToTimeline(asset.id) }
+            Button(asset.kind == .audio ? L("오디오 트랙에 넣기", "Add to audio track") : L("타임라인 끝에 넣기", "Add to end of timeline")) { model.addToTimeline(asset.id) }
             if asset.kind == .video, asset.hasAudio {
-                Button("소리만 오디오 트랙에 넣기") { model.addSoundToTimeline(asset.id) }
+                Button(L("소리만 오디오 트랙에 넣기", "Add only its sound to the audio track")) { model.addSoundToTimeline(asset.id) }
             }
-            Button("Finder에서 보기") { model.revealAsset(asset.id) }
+            Button(L("Finder에서 보기", "Show in Finder")) { model.revealAsset(asset.id) }
             Divider()
-            Button("라이브러리에서 지우기", role: .destructive) {
+            Button(L("라이브러리에서 지우기", "Remove from Library"), role: .destructive) {
                 model.selection = .asset(asset.id)
                 model.deleteSelection()
             }

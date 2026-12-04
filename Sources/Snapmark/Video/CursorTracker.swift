@@ -9,6 +9,8 @@ final class CursorTracker {
     private let target: RecordTarget
     private var timer: Timer?
     private var monitor: Any?
+    /// Snapmark 자기 창 클릭은 전역 감시에 안 잡혀서 따로 듣는다
+    private var localMonitor: Any?
     private var startTime: CFTimeInterval = 0
     /// 일시정지한 시간 합계와 지금 쉬기 시작한 시각 (녹화 파일에서는 쉰 시간이 빠지므로 기록 시간에서도 뺀다)
     private var pausedTotal: CFTimeInterval = 0
@@ -30,6 +32,10 @@ final class CursorTracker {
         monitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
             MainActor.assumeIsolated { self?.sample(click: true) }
         }
+        localMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] event in
+            MainActor.assumeIsolated { self?.sample(click: true) }
+            return event
+        }
     }
 
     func stop() {
@@ -37,6 +43,8 @@ final class CursorTracker {
         timer = nil
         if let monitor { NSEvent.removeMonitor(monitor) }
         monitor = nil
+        if let localMonitor { NSEvent.removeMonitor(localMonitor) }
+        localMonitor = nil
     }
 
     func pause() {

@@ -8,7 +8,7 @@ import SnapmarkCore
 enum RenderCheck {
     static func run(folder: URL) async -> Int32 {
         guard let project = RecordingStore.load(VideoProject.self, from: RecordingStore.projectURL(in: folder)) else {
-            print("project.json을 읽지 못했습니다")
+            print("Couldn't read project.json")
             return 1
         }
         do {

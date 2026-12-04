@@ -57,7 +57,7 @@ struct TextOverlayEditor: View {
                                     }
                                 }
                                 .onEnded { _ in origin = nil; guideX = false; guideY = false })
-                            .help("끌어서 옮기기 (가운데에 붙음)")
+                            .help(L("끌어서 옮기기 (가운데에 붙음)", "Drag to move (snaps to the center)"))
                     }
                 }
             }

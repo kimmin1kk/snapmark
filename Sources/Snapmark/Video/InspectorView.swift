@@ -42,7 +42,7 @@ struct InspectorView: View {
             if back {
                 Button { model.selection = nil } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
                     .buttonStyle(.borderless)
-                    .help("선택 풀기 (프로젝트 설정 보기)")
+                    .help(L("선택 풀기 (프로젝트 설정 보기)", "Clear selection (show project settings)"))
             }
         }
     }
@@ -51,11 +51,11 @@ struct InspectorView: View {
 
     private var projectSection: some View {
         VStack(alignment: .leading, spacing: 18) {
-            header("프로젝트", "slider.horizontal.3", back: false)
+            header(L("프로젝트", "Project"), "slider.horizontal.3", back: false)
             VStack(alignment: .leading, spacing: 6) {
-                Text("화면 비율").font(.caption.bold())
+                Text(L("화면 비율", "Aspect ratio")).font(.caption.bold())
                 Picker("", selection: Binding(get: { model.project.aspect }, set: { v in model.edit { $0.aspect = v } })) {
-                    ForEach(AspectRatio.allCases) { Text($0.title).tag($0) }
+                    ForEach(AspectRatio.allCases) { Text($0.localizedTitle).tag($0) }
                 }
                 .labelsHidden()
                 let c = model.project.canvasSize
@@ -67,20 +67,20 @@ struct InspectorView: View {
             autoZoomSection
             Divider()
             VStack(alignment: .leading, spacing: 8) {
-                Label("전체 소리", systemImage: "speaker.wave.2").font(.subheadline.bold())
-                Toggle("음소거", isOn: Binding(get: { model.project.muted }, set: { v in model.edit { $0.muted = v } }))
-                slider("볼륨", value: Binding(get: { model.project.volume }, set: { v in model.editContinuously { $0.volume = v } }),
+                Label(L("전체 소리", "Master audio"), systemImage: "speaker.wave.2").font(.subheadline.bold())
+                Toggle(L("음소거", "Mute"), isOn: Binding(get: { model.project.muted }, set: { v in model.edit { $0.muted = v } }))
+                slider(L("볼륨", "Volume"), value: Binding(get: { model.project.volume }, set: { v in model.editContinuously { $0.volume = v } }),
                        range: 0...2, format: { "\(Int($0 * 100))%" })
                     .disabled(model.project.muted)
             }
-            Text("타임라인에서 클립·텍스트·오디오·확대를 누르면 여기서 자세히 바꿀 수 있어요.")
+            Text(L("타임라인에서 클립·텍스트·오디오·확대를 누르면 여기서 자세히 바꿀 수 있어요.", "Select a clip, text, audio or zoom on the timeline to edit it here."))
                 .font(.caption2).foregroundStyle(.secondary)
         }
     }
 
     private var backgroundSection: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Label("배경", systemImage: "square.on.square").font(.subheadline.bold())
+            Label(L("배경", "Background"), systemImage: "square.on.square").font(.subheadline.bold())
             LazyVGrid(columns: Array(repeating: GridItem(.fixed(30), spacing: 8), count: 6), spacing: 8) {
                 swatch(selected: model.project.look.background == .none) {
                     ZStack { Color.black; Image(systemName: "nosign").font(.caption).foregroundStyle(.white.opacity(0.7)) }
@@ -97,27 +97,27 @@ struct InspectorView: View {
                     }
                 }
                 ColorPicker("", selection: solidBinding, supportsOpacity: false)
-                    .labelsHidden().frame(width: 30, height: 30).help("단색 배경")
+                    .labelsHidden().frame(width: 30, height: 30).help(L("단색 배경", "Solid background"))
             }
-            slider("여백", value: lookBinding(\.padding), range: 0...0.25, format: { "\(Int($0 * 100))%" })
-            slider("둥근 모서리", value: lookBinding(\.cornerRadius), range: 0...0.08, format: { "\(Int($0 * 1000) / 10)" })
-            slider("그림자", value: lookBinding(\.shadow), range: 0...1, format: { "\(Int($0 * 100))%" })
+            slider(L("여백", "Padding"), value: lookBinding(\.padding), range: 0...0.25, format: { "\(Int($0 * 100))%" })
+            slider(L("둥근 모서리", "Corner radius"), value: lookBinding(\.cornerRadius), range: 0...0.08, format: { "\(Int($0 * 1000) / 10)" })
+            slider(L("그림자", "Shadow"), value: lookBinding(\.shadow), range: 0...1, format: { "\(Int($0 * 100))%" })
         }
     }
 
     private var autoZoomSection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Label("자동 확대", systemImage: "cursorarrow.click.2").font(.subheadline.bold())
+            Label(L("자동 확대", "Auto zoom"), systemImage: "cursorarrow.click.2").font(.subheadline.bold())
             let autos = model.project.zooms.filter(\.isAuto).count
             if let cursor = model.recordingCursor, !cursor.clicks.isEmpty {
-                Text("녹화 중 클릭 \(cursor.clicks.count)번 → 자동 확대 \(autos)개").font(.caption).foregroundStyle(.secondary)
+                Text(L("녹화 중 클릭 \(cursor.clicks.count)번 → 자동 확대 \(autos)개", "\(cursor.clicks.count) clicks recorded → \(autos) auto zooms")).font(.caption).foregroundStyle(.secondary)
             } else {
-                Text("녹화 클릭 기록이 없습니다. Z로 직접 넣을 수 있어요.").font(.caption).foregroundStyle(.secondary)
+                Text(L("녹화 클릭 기록이 없습니다. Z로 직접 넣을 수 있어요.", "No clicks were recorded. Press Z to add a zoom.")).font(.caption).foregroundStyle(.secondary)
             }
             HStack {
-                Button("다시 만들기") { model.regenerateAutoZooms() }
+                Button(L("다시 만들기", "Rebuild")) { model.regenerateAutoZooms() }
                     .disabled(model.recordingCursor?.clicks.isEmpty ?? true)
-                Button("모두 지우기") { model.removeAutoZooms() }.disabled(autos == 0)
+                Button(L("모두 지우기", "Remove all")) { model.removeAutoZooms() }.disabled(autos == 0)
             }
             .controlSize(.small)
         }
@@ -129,27 +129,27 @@ struct InspectorView: View {
         let asset = model.project.asset(clip.assetID)
         let isImage = asset?.kind == .image
         return VStack(alignment: .leading, spacing: 12) {
-            header(isImage ? "이미지 클립" : "영상 클립", isImage ? "photo" : "film")
-            Text(asset?.name ?? "없는 미디어").font(.caption).foregroundStyle(.secondary)
+            header(isImage ? L("이미지 클립", "Image clip") : L("영상 클립", "Video clip"), isImage ? "photo" : "film")
+            Text(asset?.name ?? L("없는 미디어", "Missing media")).font(.caption).foregroundStyle(.secondary)
             if isImage {
-                slider("보여 줄 길이", value: Binding(get: { clip.end - clip.start },
+                slider(L("보여 줄 길이", "Duration"), value: Binding(get: { clip.end - clip.start },
                                                  set: { v in model.editContinuously { $0.trimEnd(of: clip.id, to: clip.start + v) } }),
-                       range: 0.5...30, format: { String(format: "%.1f초", $0) })
+                       range: 0.5...30, format: { String(format: L("%.1f초", "%.1fs"), $0) })
             } else {
-                Picker("속도", selection: Binding(get: { clip.speed }, set: { v in model.edit { $0.setSpeed(v, for: clip.id) } })) {
+                Picker(L("속도", "Speed"), selection: Binding(get: { clip.speed }, set: { v in model.edit { $0.setSpeed(v, for: clip.id) } })) {
                     ForEach([0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4, 8], id: \.self) { Text(String(format: "%g×", $0)).tag($0) }
                 }
-                Text("원본 \(timecode(clip.start)) – \(timecode(clip.end))").font(.caption2).foregroundStyle(.secondary)
+                Text(L("원본 \(timecode(clip.start)) – \(timecode(clip.end))", "Source \(timecode(clip.start)) – \(timecode(clip.end))")).font(.caption2).foregroundStyle(.secondary)
                 if asset?.hasAudio == true {
-                    slider("클립 볼륨", value: clipBinding(clip.id, \.volume), range: 0...2, format: { "\(Int($0 * 100))%" })
+                    slider(L("클립 볼륨", "Clip volume"), value: clipBinding(clip.id, \.volume), range: 0...2, format: { "\(Int($0 * 100))%" })
                 }
             }
-            slider("페이드 인", value: clipBinding(clip.id, \.fadeIn), range: 0...3, format: { String(format: "%.1f초", $0) })
-            slider("페이드 아웃", value: clipBinding(clip.id, \.fadeOut), range: 0...3, format: { String(format: "%.1f초", $0) })
+            slider(L("페이드 인", "Fade in"), value: clipBinding(clip.id, \.fadeIn), range: 0...3, format: { String(format: L("%.1f초", "%.1fs"), $0) })
+            slider(L("페이드 아웃", "Fade out"), value: clipBinding(clip.id, \.fadeOut), range: 0...3, format: { String(format: L("%.1f초", "%.1fs"), $0) })
             HStack {
-                Button { model.splitAtPlayhead() } label: { Label("재생 위치에서 나누기", systemImage: "scissors") }
+                Button { model.splitAtPlayhead() } label: { Label(L("재생 위치에서 나누기", "Split at playhead"), systemImage: "scissors") }
                 Spacer()
-                Button(role: .destructive) { model.deleteSelection() } label: { Label("삭제", systemImage: "trash") }
+                Button(role: .destructive) { model.deleteSelection() } label: { Label(L("삭제", "Delete"), systemImage: "trash") }
             }
             .controlSize(.small)
         }
@@ -160,11 +160,11 @@ struct InspectorView: View {
     private func textSection(_ id: UUID) -> some View {
         let text = model.project.texts.first { $0.id == id } ?? TextOverlay(text: "", at: 0)
         return VStack(alignment: .leading, spacing: 12) {
-            header("텍스트", "textformat")
-            TextField("내용", text: textBinding(id, \.text), axis: .vertical)
+            header(L("텍스트", "Text"), "textformat")
+            TextField(L("내용", "Text"), text: textBinding(id, \.text), axis: .vertical)
                 .lineLimit(1...5)
                 .textFieldStyle(.roundedBorder)
-            Picker("서체", selection: Binding(get: { text.fontName ?? "" }, set: { v in
+            Picker(L("서체", "Font"), selection: Binding(get: { text.fontName ?? "" }, set: { v in
                 let name: String? = v.isEmpty ? nil : v
                 FontMemory.last = name
                 model.edit { p in if let i = p.texts.firstIndex(where: { $0.id == id }) { p.texts[i].fontName = name } }
@@ -173,27 +173,27 @@ struct InspectorView: View {
                     Text(choice.title).font(Font(choice.font(size: 13))).tag(choice.name ?? "")
                 }
             }
-            slider("크기", value: textBinding(id, \.size), range: 0.02...0.2, format: { "\(Int($0 * 1000) / 10)%" })
+            slider(L("크기", "Size"), value: textBinding(id, \.size), range: 0.02...0.2, format: { "\(Int($0 * 1000) / 10)%" })
             HStack {
-                Text("색").font(.caption)
+                Text(L("색", "Color")).font(.caption)
                 ColorPicker("", selection: Binding(get: { color(text.color) }, set: { c in
                     guard let rgba = RGBA(NSColor(c)) else { return }
                     model.editContinuously { p in if let i = p.texts.firstIndex(where: { $0.id == id }) { p.texts[i].color = rgba } }
                 }), supportsOpacity: false).labelsHidden()
                 Spacer()
-                Toggle("뒤에 상자", isOn: textBinding(id, \.boxed)).toggleStyle(.checkbox)
+                Toggle(L("뒤에 상자", "Box behind"), isOn: textBinding(id, \.boxed)).toggleStyle(.checkbox)
             }
             VStack(alignment: .leading, spacing: 4) {
-                Text("위치: 미리보기에서 글자를 끌어 옮기세요 (가운데에 붙어요)").font(.caption).foregroundStyle(.secondary)
-                slider("가로", value: positionBinding(id, x: true), range: 0...1, format: { "\(Int($0 * 100))%" })
-                slider("세로", value: positionBinding(id, x: false), range: 0...1, format: { "\(Int($0 * 100))%" })
+                Text(L("위치: 미리보기에서 글자를 끌어 옮기세요 (가운데에 붙어요)", "Position: drag the text on the preview (it snaps to the center)")).font(.caption).foregroundStyle(.secondary)
+                slider(L("가로", "Horizontal"), value: positionBinding(id, x: true), range: 0...1, format: { "\(Int($0 * 100))%" })
+                slider(L("세로", "Vertical"), value: positionBinding(id, x: false), range: 0...1, format: { "\(Int($0 * 100))%" })
             }
-            slider("시작", value: textBinding(id, \.at), range: 0...max(model.project.outputDuration, 1), format: { timecode($0) })
-            slider("길이", value: textBinding(id, \.duration), range: 0.3...30, format: { String(format: "%.1f초", $0) })
+            slider(L("시작", "Start"), value: textBinding(id, \.at), range: 0...max(model.project.outputDuration, 1), format: { timecode($0) })
+            slider(L("길이", "Length"), value: textBinding(id, \.duration), range: 0.3...30, format: { String(format: L("%.1f초", "%.1fs"), $0) })
             HStack {
-                Button { model.seek(to: text.at + 0.05) } label: { Label("이 텍스트로 가기", systemImage: "arrow.right.to.line") }
+                Button { model.seek(to: text.at + 0.05) } label: { Label(L("이 텍스트로 가기", "Go to this text"), systemImage: "arrow.right.to.line") }
                 Spacer()
-                Button(role: .destructive) { model.deleteSelection() } label: { Label("삭제", systemImage: "trash") }
+                Button(role: .destructive) { model.deleteSelection() } label: { Label(L("삭제", "Delete"), systemImage: "trash") }
             }
             .controlSize(.small)
         }
@@ -203,15 +203,15 @@ struct InspectorView: View {
 
     private func audioSection(_ clip: AudioClip) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            header("오디오", "waveform")
-            Text(model.project.asset(clip.assetID)?.name ?? "없는 미디어").font(.caption).foregroundStyle(.secondary)
-            slider("볼륨", value: audioBinding(clip.id, \.volume), range: 0...2, format: { "\(Int($0 * 100))%" })
-            slider("페이드 인", value: audioBinding(clip.id, \.fadeIn), range: 0...5, format: { String(format: "%.1f초", $0) })
-            slider("페이드 아웃", value: audioBinding(clip.id, \.fadeOut), range: 0...5, format: { String(format: "%.1f초", $0) })
-            Text("시작 \(timecode(clip.at)) · 길이 \(timecode(clip.duration))").font(.caption2).foregroundStyle(.secondary)
+            header(L("오디오", "Audio"), "waveform")
+            Text(model.project.asset(clip.assetID)?.name ?? L("없는 미디어", "Missing media")).font(.caption).foregroundStyle(.secondary)
+            slider(L("볼륨", "Volume"), value: audioBinding(clip.id, \.volume), range: 0...2, format: { "\(Int($0 * 100))%" })
+            slider(L("페이드 인", "Fade in"), value: audioBinding(clip.id, \.fadeIn), range: 0...5, format: { String(format: L("%.1f초", "%.1fs"), $0) })
+            slider(L("페이드 아웃", "Fade out"), value: audioBinding(clip.id, \.fadeOut), range: 0...5, format: { String(format: L("%.1f초", "%.1fs"), $0) })
+            Text(L("시작 \(timecode(clip.at)) · 길이 \(timecode(clip.duration))", "Starts \(timecode(clip.at)) · length \(timecode(clip.duration))")).font(.caption2).foregroundStyle(.secondary)
             HStack {
                 Spacer()
-                Button(role: .destructive) { model.deleteSelection() } label: { Label("삭제", systemImage: "trash") }
+                Button(role: .destructive) { model.deleteSelection() } label: { Label(L("삭제", "Delete"), systemImage: "trash") }
             }
             .controlSize(.small)
         }
@@ -223,23 +223,23 @@ struct InspectorView: View {
         let zoom = model.project.zooms.first { $0.id == id } ?? ZoomSegment(start: 0, end: 1)
         let hasCursor = model.cursors[zoom.assetID]?.samples.isEmpty == false
         return VStack(alignment: .leading, spacing: 12) {
-            header(zoom.isAuto ? "자동 확대" : "확대", "plus.magnifyingglass")
-            slider("배율", value: zoomBinding(id, \.scale), range: 1.2...4, format: { String(format: "%.1f×", $0) })
-            Toggle("커서 따라가기", isOn: zoomBinding(id, \.followsCursor)).disabled(!hasCursor)
+            header(zoom.isAuto ? L("자동 확대", "Auto zoom") : L("확대", "Zoom"), "plus.magnifyingglass")
+            slider(L("배율", "Scale"), value: zoomBinding(id, \.scale), range: 1.2...4, format: { String(format: "%.1f×", $0) })
+            Toggle(L("커서 따라가기", "Follow cursor"), isOn: zoomBinding(id, \.followsCursor)).disabled(!hasCursor)
             if !zoom.followsCursor || !hasCursor {
-                slider("가로 위치", value: zoomCenterBinding(id, x: true), range: 0...1, format: { "\(Int($0 * 100))%" })
-                slider("세로 위치", value: zoomCenterBinding(id, x: false), range: 0...1, format: { "\(Int($0 * 100))%" })
+                slider(L("가로 위치", "Horizontal position"), value: zoomCenterBinding(id, x: true), range: 0...1, format: { "\(Int($0 * 100))%" })
+                slider(L("세로 위치", "Vertical position"), value: zoomCenterBinding(id, x: false), range: 0...1, format: { "\(Int($0 * 100))%" })
             }
-            slider("길이", value: Binding(get: { zoom.end - zoom.start }, set: { v in
+            slider(L("길이", "Length"), value: Binding(get: { zoom.end - zoom.start }, set: { v in
                 model.editContinuously { p in
                     guard let i = p.zooms.firstIndex(where: { $0.id == id }) else { return }
                     p.zooms[i].end = p.zooms[i].start + v
                     p.zooms[i].isAuto = false
                 }
-            }), range: 0.5...15, format: { String(format: "%.1f초", $0) })
+            }), range: 0.5...15, format: { String(format: L("%.1f초", "%.1fs"), $0) })
             HStack {
                 Spacer()
-                Button(role: .destructive) { model.deleteSelection() } label: { Label("삭제", systemImage: "trash") }
+                Button(role: .destructive) { model.deleteSelection() } label: { Label(L("삭제", "Delete"), systemImage: "trash") }
             }
             .controlSize(.small)
         }
@@ -250,23 +250,23 @@ struct InspectorView: View {
     private func blurSection(_ blur: BlurRegion) -> some View {
         let id = blur.id
         return VStack(alignment: .leading, spacing: 12) {
-            header("가리기", "checkerboard.rectangle")
-            Text("미리보기 화면에서 빨간 상자를 끌어 옮기고, 모서리를 끌어 크기를 바꿔요. 확대해도 가린 곳을 따라갑니다.")
+            header(L("가리기", "Hide"), "checkerboard.rectangle")
+            Text(L("미리보기 화면에서 빨간 상자를 끌어 옮기고, 모서리를 끌어 크기를 바꿔요. 확대해도 가린 곳을 따라갑니다.", "Drag the red box on the preview to move it, and its corners to resize. It stays on the content through zooms."))
                 .font(.caption).foregroundStyle(.secondary)
-            Picker("방식", selection: Binding(get: { blur.style }, set: { v in
+            Picker(L("방식", "Style"), selection: Binding(get: { blur.style }, set: { v in
                 model.edit { p in if let i = p.blurs.firstIndex(where: { $0.id == id }) { p.blurs[i].style = v } }
             })) {
-                Text("모자이크").tag(BlurRegion.Style.pixelate)
-                Text("흐림").tag(BlurRegion.Style.blur)
+                Text(L("모자이크", "Mosaic")).tag(BlurRegion.Style.pixelate)
+                Text(L("흐림", "Blur")).tag(BlurRegion.Style.blur)
             }
             .pickerStyle(.segmented)
-            slider("세기", value: blurBinding(id, \.strength), range: 0...1, format: { "\(Int($0 * 100))%" })
-            slider("시작", value: blurBinding(id, \.at), range: 0...max(model.project.outputDuration, 1), format: { timecode($0) })
-            slider("길이", value: blurBinding(id, \.duration), range: 0.3...60, format: { String(format: "%.1f초", $0) })
+            slider(L("세기", "Strength"), value: blurBinding(id, \.strength), range: 0...1, format: { "\(Int($0 * 100))%" })
+            slider(L("시작", "Start"), value: blurBinding(id, \.at), range: 0...max(model.project.outputDuration, 1), format: { timecode($0) })
+            slider(L("길이", "Length"), value: blurBinding(id, \.duration), range: 0.3...60, format: { String(format: L("%.1f초", "%.1fs"), $0) })
             HStack {
-                Button { model.seek(to: blur.at + 0.05) } label: { Label("이 구간으로 가기", systemImage: "arrow.right.to.line") }
+                Button { model.seek(to: blur.at + 0.05) } label: { Label(L("이 구간으로 가기", "Go to this region"), systemImage: "arrow.right.to.line") }
                 Spacer()
-                Button(role: .destructive) { model.deleteSelection() } label: { Label("삭제", systemImage: "trash") }
+                Button(role: .destructive) { model.deleteSelection() } label: { Label(L("삭제", "Delete"), systemImage: "trash") }
             }
             .controlSize(.small)
         }
@@ -282,25 +282,27 @@ struct InspectorView: View {
     private func assetSection(_ asset: MediaAsset) -> some View {
         let used = model.project.usageCount(of: asset.id)
         return VStack(alignment: .leading, spacing: 12) {
-            header("미디어", asset.kind == .audio ? "music.note" : (asset.kind == .image ? "photo" : "film"))
+            header(L("미디어", "Media"), asset.kind == .audio ? "music.note" : (asset.kind == .image ? "photo" : "film"))
             Text(asset.name).font(.callout.bold())
             Group {
                 switch asset.kind {
-                case .image: Text("이미지 · \(Int(asset.width)) × \(Int(asset.height))")
-                case .video: Text("영상 · \(timecode(asset.duration)) · \(Int(asset.width)) × \(Int(asset.height))\(asset.hasAudio ? " · 소리 있음" : "")")
-                case .audio: Text("오디오 · \(timecode(asset.duration))")
+                case .image: Text(L("이미지 · \(Int(asset.width)) × \(Int(asset.height))", "Image · \(Int(asset.width)) × \(Int(asset.height))"))
+                case .video:
+                    let sound = asset.hasAudio ? L(" · 소리 있음", " · with sound") : ""
+                    Text(L("영상", "Video") + " · \(timecode(asset.duration)) · \(Int(asset.width)) × \(Int(asset.height))" + sound)
+                case .audio: Text(L("오디오 · \(timecode(asset.duration))", "Audio · \(timecode(asset.duration))"))
                 }
             }
             .font(.caption).foregroundStyle(.secondary)
-            Text(used > 0 ? "타임라인에서 \(used)곳에 쓰는 중" : "타임라인에서 쓰지 않음").font(.caption2).foregroundStyle(.secondary)
+            Text(used > 0 ? L("타임라인에서 \(used)곳에 쓰는 중", "Used in \(used) places on the timeline") : L("타임라인에서 쓰지 않음", "Not on the timeline")).font(.caption2).foregroundStyle(.secondary)
             HStack {
-                Button(asset.kind == .audio ? "오디오 트랙에 넣기" : "타임라인 끝에 넣기") { model.addToTimeline(asset.id) }
-                Button("Finder에서 보기") { model.revealAsset(asset.id) }
+                Button(asset.kind == .audio ? L("오디오 트랙에 넣기", "Add to audio track") : L("타임라인 끝에 넣기", "Add to end of timeline")) { model.addToTimeline(asset.id) }
+                Button(L("Finder에서 보기", "Show in Finder")) { model.revealAsset(asset.id) }
             }
             .controlSize(.small)
             HStack {
                 Spacer()
-                Button(role: .destructive) { model.deleteSelection() } label: { Label("라이브러리에서 지우기  ⌫", systemImage: "trash") }
+                Button(role: .destructive) { model.deleteSelection() } label: { Label(L("라이브러리에서 지우기  ⌫", "Remove from library  ⌫"), systemImage: "trash") }
                     .controlSize(.small)
             }
         }
@@ -318,17 +320,17 @@ struct InspectorView: View {
                     .frame(width: 84)
             }
             if let p = model.exportProgress {
-                ProgressView(value: p) { Text("내보내는 중… \(Int(p * 100))%").font(.caption) }
+                ProgressView(value: p) { Text(L("내보내는 중… \(Int(p * 100))%", "Exporting… \(Int(p * 100))%")).font(.caption) }
             } else {
                 Button { model.export() } label: {
-                    Label("내보내기  ⌘E", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity)
+                    Label(L("내보내기  ⌘E", "Export  ⌘E"), systemImage: "square.and.arrow.up").frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.large)
                 .disabled(model.project.clips.isEmpty && model.project.texts.isEmpty)
             }
             if let url = model.exportedURL {
-                Button("Finder에서 보기: \(url.lastPathComponent)") { model.revealExport() }
+                Button(L("Finder에서 보기: \(url.lastPathComponent)", "Show in Finder: \(url.lastPathComponent)")) { model.revealExport() }
                     .buttonStyle(.link).font(.caption)
             }
         }

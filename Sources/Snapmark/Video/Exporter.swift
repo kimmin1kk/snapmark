@@ -7,8 +7,8 @@ enum ExportFormat: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .h264: return "MP4 (H.264, 어디서나 재생)"
-        case .hevc: return "MP4 (HEVC, 용량 작음)"
+        case .h264: return L("MP4 (H.264, 어디서나 재생)", "MP4 (H.264, plays anywhere)")
+        case .hevc: return L("MP4 (HEVC, 용량 작음)", "MP4 (HEVC, smaller)")
         case .gif: return "GIF"
         }
     }
@@ -20,7 +20,7 @@ enum ExportResolution: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .original: return "원본"
+        case .original: return L("원본", "Original")
         case .p1080: return "1080p"
         case .p720: return "720p"
         }

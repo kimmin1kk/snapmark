@@ -6,7 +6,7 @@
   "outro": "Made with Snapmark",
   "steps": [
     {
-      "caption": "⌥A 한 번으로 캡처",
+      "caption": "One shortcut: ⌥A",
       "actions": [
         {
           "click": [
@@ -48,7 +48,7 @@
       "speed": 1.3
     },
     {
-      "caption": "화살표로 짚고",
+      "caption": "Point with arrows",
       "zoom": 1.5,
       "actions": [
         {
@@ -74,7 +74,7 @@
       "speed": 1.2
     },
     {
-      "caption": "민감한 값은 모자이크",
+      "caption": "Mosaic over secrets",
       "zoom": 1.6,
       "actions": [
         {
@@ -83,11 +83,11 @@
         {
           "drag": [
             [
-              100,
+              124,
               268
             ],
             [
-              402,
+              410,
               298
             ]
           ],
@@ -100,7 +100,7 @@
       "speed": 1.2
     },
     {
-      "caption": "텍스트도 그 자리에서",
+      "caption": "Text right where it goes",
       "zoom": 1.5,
       "actions": [
         {
@@ -123,7 +123,7 @@
         },
         {
           "click": [
-            230,
+            300,
             30
           ]
         },
@@ -131,7 +131,7 @@
           "wait": 0.3
         },
         {
-          "type": "이번 주 최고 기록!"
+          "type": "Best week yet!"
         },
         {
           "keys": "return"
@@ -143,7 +143,7 @@
       "speed": 1.2
     },
     {
-      "caption": "↩ 한 번이면 클립보드로",
+      "caption": "↩ copies it",
       "actions": [
         {
           "keys": "return"
@@ -154,7 +154,7 @@
       ]
     },
     {
-      "caption": "⌥⇧R로 녹화하면",
+      "caption": "⌥⇧R to record",
       "actions": [
         {
           "keys": "opt+shift+r"
@@ -182,7 +182,7 @@
       "speed": 2.5
     },
     {
-      "caption": "클릭한 곳을 자동으로 확대",
+      "caption": "Clicks get recorded",
       "zoom": 1.7,
       "actions": [
         {
@@ -197,7 +197,7 @@
         },
         {
           "click": [
-            790,
+            800,
             428
           ],
           "seconds": 0.7
@@ -218,7 +218,7 @@
       ]
     },
     {
-      "caption": "멈추면 바로 편집기",
+      "caption": "Stop, and the editor opens",
       "speed": 1.5,
       "actions": [
         {
@@ -237,7 +237,7 @@
       ]
     },
     {
-      "caption": "배경은 한 번에",
+      "caption": "One-click backgrounds",
       "actions": [
         {
           "click": [
@@ -252,7 +252,7 @@
       ]
     },
     {
-      "caption": "자막은 끌어서 원하는 곳에",
+      "caption": "Drag captions anywhere",
       "speed": 1.2,
       "actions": [
         {
@@ -269,7 +269,7 @@
           "seconds": 0.6
         },
         {
-          "paste": "찍고, 바로 편집"
+          "paste": "Record, then edit"
         },
         {
           "wait": 0.3
@@ -296,7 +296,7 @@
       ]
     },
     {
-      "caption": "가릴 곳은 모자이크로",
+      "caption": "Mosaic in the editor too",
       "speed": 1.2,
       "actions": [
         {
@@ -318,7 +318,7 @@
       ]
     },
     {
-      "caption": "Space로 바로 확인",
+      "caption": "Space to play, auto zoom included",
       "actions": [
         {
           "click": [
@@ -334,9 +334,10 @@
           "keys": "space"
         },
         {
-          "wait": 3.0
+          "wait": 4.5
         }
       ]
     }
-  ]
+  ],
+  "language": "en"
 }

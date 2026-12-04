@@ -152,7 +152,7 @@ final class EditorModel {
             }
         }
         if added.count < urls.count {
-            errorMessage = "넣지 못한 파일이 있습니다. 영상, 이미지, 오디오 파일만 넣을 수 있어요."
+            errorMessage = L("넣지 못한 파일이 있습니다. 영상, 이미지, 오디오 파일만 넣을 수 있어요.", "Some files were skipped. Only video, image and audio files can be added.")
         }
         guard !added.isEmpty else { return [] }
         edit { $0.assets.append(contentsOf: added) }
@@ -165,7 +165,7 @@ final class EditorModel {
         panel.allowsMultipleSelection = true
         panel.canChooseDirectories = false
         panel.allowedContentTypes = [.audiovisualContent, .image]
-        panel.message = "넣을 영상, 이미지, 오디오를 고르세요"
+        panel.message = L("넣을 영상, 이미지, 오디오를 고르세요", "Choose videos, images or audio to add")
         guard panel.runModal() == .OK else { return }
         let urls = panel.urls
         Task { await importFiles(urls) }
@@ -301,7 +301,7 @@ final class EditorModel {
 
     /// 재생 위치에 텍스트를 넣고 고른다
     func addTextAtPlayhead() {
-        let text = TextOverlay(text: "텍스트", at: min(playhead, max(project.outputDuration - 0.5, 0)), fontName: FontMemory.last)
+        let text = TextOverlay(text: L("텍스트", "Text"), at: min(playhead, max(project.outputDuration - 0.5, 0)), fontName: FontMemory.last)
         edit { $0.texts.append(text) }
         selection = .text(text.id)
     }
@@ -360,7 +360,7 @@ final class EditorModel {
         case .text(let x): selection = .text(x.id)
         case .blur(let b): selection = .blur(b.id)
         case .zoom(let z): selection = .zoom(z.id)
-        case nil: errorMessage = "여기에는 붙여 넣을 수 없습니다. 원본 미디어가 라이브러리에 없거나, 확대를 놓을 영상이 없는 자리예요."
+        case nil: errorMessage = L("여기에는 붙여 넣을 수 없습니다. 원본 미디어가 라이브러리에 없거나, 확대를 놓을 영상이 없는 자리예요.", "Can't paste here: the source media is no longer in the library, or there is no video here for a zoom.")
         }
     }
 
@@ -451,7 +451,7 @@ final class EditorModel {
             // 다시 만드는 동안 사용자가 누른 재생·정지를 따른다
             if isPlaying { player.play() } else { player.pause() }
         } catch {
-            errorMessage = "미리보기를 만들지 못했습니다: \(error.localizedDescription)"
+            errorMessage = L("미리보기를 만들지 못했습니다: \(error.localizedDescription)", "Couldn't build the preview: \(error.localizedDescription)")
         }
     }
 
@@ -494,7 +494,7 @@ final class EditorModel {
                 }
                 exportedURL = url
             } catch {
-                errorMessage = "내보내지 못했습니다: \(error.localizedDescription)"
+                errorMessage = L("내보내지 못했습니다: \(error.localizedDescription)", "Export failed: \(error.localizedDescription)")
             }
             exportProgress = nil
         }

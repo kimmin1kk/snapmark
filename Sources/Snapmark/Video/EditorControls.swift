@@ -65,10 +65,10 @@ struct HoverButton: View {
 /// 재생 막대 아래 단축키 안내 줄 (켜고 끌 수 있다)
 struct ShortcutHints: View {
     private let items: [(String, String)] = [
-        ("Space", "재생"), ("S", "나누기"), ("T", "텍스트"), ("Z", "확대"), ("M", "모자이크"), ("⌫", "삭제"),
-        ("⌘C ⌘V", "복사·붙여넣기"), ("⌘D", "복제"), ("⌘X", "잘라내기"),
-        ("← →", "프레임 이동"), ("⌘Z", "실행 취소"), ("⌘+ ⌘−", "타임라인 확대"), ("⌘I", "가져오기"), ("⌘E", "내보내기"),
-        ("⌥ + 끝 끌기", "속도 바꾸기"),
+        ("Space", L("재생", "Play")), ("S", L("나누기", "Split")), ("T", L("텍스트", "Text")), ("Z", L("확대", "Zoom")), ("M", L("모자이크", "Mosaic")), ("⌫", L("삭제", "Delete")),
+        ("⌘C ⌘V", L("복사·붙여넣기", "Copy · Paste")), ("⌘D", L("복제", "Duplicate")), ("⌘X", L("잘라내기", "Cut")),
+        ("← →", L("프레임 이동", "Step frames")), ("⌘Z", L("실행 취소", "Undo")), ("⌘+ ⌘−", L("타임라인 확대", "Timeline zoom")), ("⌘I", L("가져오기", "Import")), ("⌘E", L("내보내기", "Export")),
+        (L("⌥ + 끝 끌기", "⌥ + drag edge"), L("속도 바꾸기", "Change speed")),
     ]
 
     var body: some View {

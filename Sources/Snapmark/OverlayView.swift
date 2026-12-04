@@ -588,9 +588,9 @@ final class OverlayView: NSView, NSTextFieldDelegate {
         .line: "line.diagonal", .mosaic: "checkerboard.rectangle", .text: "textformat",
     ]
 
-    private static let toolNames: [Tool: String] = [
-        .rectangle: "사각형", .ellipse: "원", .arrow: "화살표", .line: "선", .mosaic: "모자이크", .text: "텍스트",
-    ]
+    private static var toolNames: [Tool: String] { [
+        .rectangle: L("사각형", "Rectangle"), .ellipse: L("원", "Ellipse"), .arrow: L("화살표", "Arrow"), .line: L("선", "Line"), .mosaic: L("모자이크", "Mosaic"), .text: L("텍스트", "Text"),
+    ] }
 
     private let button: CGFloat = 30
     private let gap: CGFloat = 2
@@ -652,7 +652,7 @@ final class OverlayView: NSView, NSTextFieldDelegate {
                 NSBezierPath(roundedRect: rect, xRadius: 6, yRadius: 6).fill()
             }
             let font: NSFont = choice?.font(size: 15) ?? NSFont.systemFont(ofSize: 13)
-            let title = (choice?.title ?? "모든 서체…") as NSString
+            let title = (choice?.title ?? L("모든 서체…", "All Fonts…")) as NSString
             let attrs: [NSAttributedString.Key: Any] = [
                 .font: font,
                 .foregroundColor: choice == nil ? NSColor(white: 0.4, alpha: 1) : NSColor(white: 0.15, alpha: 1),
@@ -825,12 +825,12 @@ final class OverlayView: NSView, NSTextFieldDelegate {
         switch item {
         case .tool(let t): return "\(Self.toolNames[t]!)  \(t.shortcut.uppercased())"
         case .color(let i):
-            return editingPaletteSlot == i ? "색상 패널에서 고르면 이 칸이 바뀝니다" : "색  \(i + 1)  ·  오른쪽 클릭으로 바꾸기"
-        case .picker: return "색 고르기 (색상환·스포이드)  C"
-        case .undo: return "실행 취소  ⌘Z"
-        case .close: return "취소  Esc"
-        case .save: return "파일로 저장  ⌘S"
-        case .copy: return "클립보드에 복사  ↩"
+            return editingPaletteSlot == i ? L("색상 패널에서 고르면 이 칸이 바뀝니다", "Pick in the color panel to change this swatch") : L("색  \(i + 1)  ·  오른쪽 클릭으로 바꾸기", "Color  \(i + 1)  ·  right-click to change")
+        case .picker: return L("색 고르기 (색상환·스포이드)  C", "Pick a color (wheel, eyedropper)  C")
+        case .undo: return L("실행 취소  ⌘Z", "Undo  ⌘Z")
+        case .close: return L("취소  Esc", "Cancel  Esc")
+        case .save: return L("파일로 저장  ⌘S", "Save to file  ⌘S")
+        case .copy: return L("클립보드에 복사  ↩", "Copy to clipboard  ↩")
         }
     }
 
@@ -934,9 +934,9 @@ final class OverlayView: NSView, NSTextFieldDelegate {
         let value = currentSize
         let name: String
         switch kind {
-        case .stroke: name = "굵기"
-        case .text: name = "글자 크기"
-        case .mosaic: name = "모자이크 세기"
+        case .stroke: name = L("굵기", "Width")
+        case .text: name = L("글자 크기", "Text size")
+        case .mosaic: name = L("모자이크 세기", "Mosaic strength")
         }
 
         let labelAttrs: [NSAttributedString.Key: Any] = [
@@ -1063,7 +1063,7 @@ final class OverlayView: NSView, NSTextFieldDelegate {
 
     /// 녹화 모드 안내 (화면 위쪽 가운데)
     private func drawRecordHint() {
-        let text = "● 녹화할 창을 클릭하거나 영역을 드래그하세요  ·  빈 곳 클릭은 화면 전체  ·  Esc 취소" as NSString
+        let text = L("● 녹화할 창을 클릭하거나 영역을 드래그하세요  ·  빈 곳 클릭은 화면 전체  ·  Esc 취소", "● Click a window or drag an area to record  ·  click empty space for the whole screen  ·  Esc to cancel") as NSString
         let attrs: [NSAttributedString.Key: Any] = [
             .font: NSFont.systemFont(ofSize: 13, weight: .semibold),
             .foregroundColor: NSColor.white,

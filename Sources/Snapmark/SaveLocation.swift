@@ -7,8 +7,8 @@ enum SaveLocation: CaseIterable {
 
     var title: String {
         switch self {
-        case .screenshots: return "스크린샷"
-        case .recordings: return "녹화"
+        case .screenshots: return L("스크린샷", "Screenshots")
+        case .recordings: return L("녹화", "Recordings")
         }
     }
 
@@ -53,8 +53,8 @@ enum SaveLocation: CaseIterable {
         panel.canCreateDirectories = true
         panel.allowsMultipleSelection = false
         panel.directoryURL = url
-        panel.prompt = "여기에 저장"
-        panel.message = "\(title)을 저장할 폴더를 고르세요"
+        panel.prompt = L("여기에 저장", "Save Here")
+        panel.message = L("\(title)을 저장할 폴더를 고르세요", "Choose where to save \(title.lowercased())")
         if panel.runModal() == .OK, let chosen = panel.url {
             set(chosen == defaultURL ? nil : chosen)
         }

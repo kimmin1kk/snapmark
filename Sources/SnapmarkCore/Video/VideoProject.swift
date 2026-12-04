@@ -327,8 +327,8 @@ public struct VideoProject: Codable, Equatable {
     }
 
     /// 녹화 하나로 시작하는 새 프로젝트
-    public static func recording(duration: Double, width: Double, height: Double, hasAudio: Bool) -> VideoProject {
-        let asset = MediaAsset(id: recordingAssetID, kind: .video, path: "recording.mov", name: "녹화",
+    public static func recording(duration: Double, width: Double, height: Double, hasAudio: Bool, name: String = "Recording") -> VideoProject {
+        let asset = MediaAsset(id: recordingAssetID, kind: .video, path: "recording.mov", name: name,
                                duration: duration, width: width, height: height, hasAudio: hasAudio, isRecording: true)
         return VideoProject(assets: [asset], clips: [Clip(assetID: asset.id, start: 0, end: duration)])
     }

@@ -37,7 +37,7 @@ final class RecordingClock {
 final class ScreenRecorder: NSObject, SCRecordingOutputDelegate {
     enum RecorderError: LocalizedError {
         case displayNotFound
-        var errorDescription: String? { "녹화할 화면을 찾지 못했습니다." }
+        var errorDescription: String? { L("녹화할 화면을 찾지 못했습니다.", "Couldn't find the display to record.") }
     }
 
     let folder: URL
@@ -261,7 +261,8 @@ final class ScreenRecorder: NSObject, SCRecordingOutputDelegate {
         if let track = try? await asset.loadTracks(withMediaType: .video).first,
            let natural = try? await track.load(.naturalSize) { size = natural }
         let hasAudio = !((try? await asset.loadTracks(withMediaType: .audio)) ?? []).isEmpty
-        var project = VideoProject.recording(duration: duration, width: size.width, height: size.height, hasAudio: hasAudio)
+        var project = VideoProject.recording(duration: duration, width: size.width, height: size.height, hasAudio: hasAudio,
+                                             name: L("녹화", "Recording"))
         project.zooms = Zoom.autoSegments(from: tracker.track.clicks, duration: duration)
         RecordingStore.save(project, to: RecordingStore.projectURL(in: folder))
     }

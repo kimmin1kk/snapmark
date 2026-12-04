@@ -60,7 +60,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     let runner = try StoryboardRunner(url: board)
                     exit(await runner.run())
                 } catch {
-                    print("콘티를 읽지 못함: \(error)")
+                    print("Couldn't read the storyboard: \(error)")
                     exit(1)
                 }
             }
@@ -78,21 +78,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let main = NSMenu()
         let appItem = NSMenuItem()
         let appMenu = NSMenu()
-        appMenu.addItem(NSMenuItem(title: "Snapmark 종료", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
+        appMenu.addItem(NSMenuItem(title: L("Snapmark 종료", "Quit Snapmark"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
         appItem.submenu = appMenu
         main.addItem(appItem)
 
         let editItem = NSMenuItem()
-        let edit = NSMenu(title: "편집")
-        edit.addItem(NSMenuItem(title: "실행 취소", action: Selector(("undo:")), keyEquivalent: "z"))
-        let redo = NSMenuItem(title: "다시 실행", action: Selector(("redo:")), keyEquivalent: "z")
+        let edit = NSMenu(title: L("편집", "Edit"))
+        edit.addItem(NSMenuItem(title: L("실행 취소", "Undo"), action: Selector(("undo:")), keyEquivalent: "z"))
+        let redo = NSMenuItem(title: L("다시 실행", "Redo"), action: Selector(("redo:")), keyEquivalent: "z")
         redo.keyEquivalentModifierMask = [.command, .shift]
         edit.addItem(redo)
         edit.addItem(.separator())
-        edit.addItem(NSMenuItem(title: "잘라내기", action: #selector(NSText.cut(_:)), keyEquivalent: "x"))
-        edit.addItem(NSMenuItem(title: "복사", action: #selector(NSText.copy(_:)), keyEquivalent: "c"))
-        edit.addItem(NSMenuItem(title: "붙여넣기", action: #selector(NSText.paste(_:)), keyEquivalent: "v"))
-        edit.addItem(NSMenuItem(title: "모두 선택", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a"))
+        edit.addItem(NSMenuItem(title: L("잘라내기", "Cut"), action: #selector(NSText.cut(_:)), keyEquivalent: "x"))
+        edit.addItem(NSMenuItem(title: L("복사", "Copy"), action: #selector(NSText.copy(_:)), keyEquivalent: "c"))
+        edit.addItem(NSMenuItem(title: L("붙여넣기", "Paste"), action: #selector(NSText.paste(_:)), keyEquivalent: "v"))
+        edit.addItem(NSMenuItem(title: L("모두 선택", "Select All"), action: #selector(NSText.selectAll(_:)), keyEquivalent: "a"))
         editItem.submenu = edit
         main.addItem(editItem)
         return main
@@ -113,12 +113,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.removeAllItems()
 
         if isRecording {
-            let stop = NSMenuItem(title: "녹화 멈추기", action: #selector(toggleRecordingFromMenu), keyEquivalent: "r")
+            let stop = NSMenuItem(title: L("녹화 멈추기", "Stop Recording"), action: #selector(toggleRecordingFromMenu), keyEquivalent: "r")
             stop.keyEquivalentModifierMask = [.option, .shift]
             stop.target = self
             menu.addItem(stop)
             if #available(macOS 26.0, *), let r = recorder as? ScreenRecorder {
-                let pause = NSMenuItem(title: r.isPaused ? "녹화 계속" : "녹화 일시정지", action: #selector(togglePauseFromMenu), keyEquivalent: "p")
+                let pause = NSMenuItem(title: r.isPaused ? L("녹화 계속", "Resume Recording") : L("녹화 일시정지", "Pause Recording"), action: #selector(togglePauseFromMenu), keyEquivalent: "p")
                 pause.keyEquivalentModifierMask = [.option, .shift]
                 pause.target = self
                 menu.addItem(pause)
@@ -126,19 +126,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             menu.addItem(.separator())
         }
 
-        let capture = NSMenuItem(title: "영역 캡처", action: #selector(captureFromMenu), keyEquivalent: "a")
+        let capture = NSMenuItem(title: L("영역 캡처", "Capture Area"), action: #selector(captureFromMenu), keyEquivalent: "a")
         capture.keyEquivalentModifierMask = [.option]
         capture.target = self
         menu.addItem(capture)
 
         if !isRecording {
             if #available(macOS 26.0, *) {
-                let record = NSMenuItem(title: "화면 녹화", action: #selector(toggleRecordingFromMenu), keyEquivalent: "r")
+                let record = NSMenuItem(title: L("화면 녹화", "Record Screen"), action: #selector(toggleRecordingFromMenu), keyEquivalent: "r")
                 record.keyEquivalentModifierMask = [.option, .shift]
                 record.target = self
                 menu.addItem(record)
             } else {
-                let record = NSMenuItem(title: "화면 녹화 (macOS 26 이상 필요)", action: nil, keyEquivalent: "")
+                let record = NSMenuItem(title: L("화면 녹화 (macOS 26 이상 필요)", "Record Screen (needs macOS 26 or later)"), action: nil, keyEquivalent: "")
                 record.isEnabled = false
                 menu.addItem(record)
             }
@@ -147,16 +147,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if hotKey == nil || recordHotKey == nil || pauseHotKey == nil {
             let which = [hotKey == nil ? "⌥A" : nil, recordHotKey == nil ? "⌥⇧R" : nil, pauseHotKey == nil ? "⌥⇧P" : nil]
                 .compactMap { $0 }.joined(separator: ", ")
-            let warn = NSMenuItem(title: "\(which) 등록 실패: 다른 앱(iShot 등)이 쓰는 중", action: nil, keyEquivalent: "")
+            let warn = NSMenuItem(title: L("\(which) 등록 실패: 다른 앱(iShot 등)이 쓰는 중", "Couldn't register \(which): another app (such as iShot) uses it"), action: nil, keyEquivalent: "")
             warn.isEnabled = false
             menu.addItem(warn)
-            let retry = NSMenuItem(title: "단축키 다시 등록", action: #selector(retryHotKey), keyEquivalent: "")
+            let retry = NSMenuItem(title: L("단축키 다시 등록", "Register Shortcuts Again"), action: #selector(retryHotKey), keyEquivalent: "")
             retry.target = self
             menu.addItem(retry)
         }
 
         if !CGPreflightScreenCaptureAccess() {
-            let perm = NSMenuItem(title: "화면 기록 권한 열기…", action: #selector(openPrivacySettings), keyEquivalent: "")
+            let perm = NSMenuItem(title: L("화면 기록 권한 열기…", "Open Screen Recording Settings…"), action: #selector(openPrivacySettings), keyEquivalent: "")
             perm.target = self
             menu.addItem(perm)
         }
@@ -164,40 +164,41 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(.separator())
 
         if #available(macOS 26.0, *) {
-            let mic = NSMenuItem(title: "녹화할 때 마이크도 녹음", action: #selector(toggleMicrophone), keyEquivalent: "")
+            let mic = NSMenuItem(title: L("녹화할 때 마이크도 녹음", "Record Microphone Too"), action: #selector(toggleMicrophone), keyEquivalent: "")
             mic.target = self
             mic.state = recordMicrophone ? .on : .off
             menu.addItem(mic)
 
-            let open = NSMenuItem(title: "녹화 열어서 편집…", action: #selector(openRecording), keyEquivalent: "")
+            let open = NSMenuItem(title: L("녹화 열어서 편집…", "Open Recording to Edit…"), action: #selector(openRecording), keyEquivalent: "")
             open.target = self
             menu.addItem(open)
 
-            let movies = NSMenuItem(title: "녹화 폴더 열기", action: #selector(openRecordingsFolder), keyEquivalent: "")
+            let movies = NSMenuItem(title: L("녹화 폴더 열기", "Open Recordings Folder"), action: #selector(openRecordingsFolder), keyEquivalent: "")
             movies.target = self
             menu.addItem(movies)
         }
 
         // 자주 쓰는 색을 바꿨을 때만 보인다 (메뉴는 항목을 자동으로 켜서 isEnabled로는 끌 수 없다)
         if !PaletteMemory.isDefault {
-            let resetPalette = NSMenuItem(title: "자주 쓰는 색 기본값으로", action: #selector(resetPalette), keyEquivalent: "")
+            let resetPalette = NSMenuItem(title: L("자주 쓰는 색 기본값으로", "Reset Preset Colors"), action: #selector(resetPalette), keyEquivalent: "")
             resetPalette.target = self
             menu.addItem(resetPalette)
         }
 
         menu.addItem(saveLocationMenu())
+        menu.addItem(languageMenu())
 
-        let folder = NSMenuItem(title: "스크린샷 폴더 열기", action: #selector(openFolder), keyEquivalent: "")
+        let folder = NSMenuItem(title: L("스크린샷 폴더 열기", "Open Screenshots Folder"), action: #selector(openFolder), keyEquivalent: "")
         folder.target = self
         menu.addItem(folder)
 
-        let login = NSMenuItem(title: "로그인 시 자동 실행", action: #selector(toggleLogin), keyEquivalent: "")
+        let login = NSMenuItem(title: L("로그인 시 자동 실행", "Open at Login"), action: #selector(toggleLogin), keyEquivalent: "")
         login.target = self
         login.state = SMAppService.mainApp.status == .enabled ? .on : .off
         menu.addItem(login)
 
         menu.addItem(.separator())
-        menu.addItem(NSMenuItem(title: "Snapmark 종료", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
+        menu.addItem(NSMenuItem(title: L("Snapmark 종료", "Quit Snapmark"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
     }
 
     @objc private func captureFromMenu() {
@@ -233,9 +234,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func resetPalette() { PaletteMemory.reset() }
 
+    /// 언어 하위 메뉴: 시스템 설정 따르기 / 한국어 / English (제목은 두 언어로 적어 어느 언어에서든 찾을 수 있게)
+    private func languageMenu() -> NSMenuItem {
+        let item = NSMenuItem(title: "언어 / Language", action: nil, keyEquivalent: "")
+        let sub = NSMenu()
+        for (lang, title) in [(AppLanguage.system, L("시스템 설정 따르기", "Use System Language")), (.ko, "한국어"), (.en, "English")] {
+            let i = NSMenuItem(title: title, action: #selector(chooseLanguage(_:)), keyEquivalent: "")
+            i.target = self
+            i.representedObject = lang.rawValue
+            i.state = AppLanguage.setting == lang ? .on : .off
+            sub.addItem(i)
+        }
+        item.submenu = sub
+        return item
+    }
+
+    @objc private func chooseLanguage(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String, let lang = AppLanguage(rawValue: raw) else { return }
+        AppLanguage.setting = lang
+        NSApp.mainMenu = Self.makeMainMenu()
+    }
+
     /// 저장 위치 하위 메뉴: 지금 경로(누르면 Finder), 바꾸기…, 바꿨으면 기본 위치로
     private func saveLocationMenu() -> NSMenuItem {
-        let item = NSMenuItem(title: "저장 위치", action: nil, keyEquivalent: "")
+        let item = NSMenuItem(title: L("저장 위치", "Save Location"), action: nil, keyEquivalent: "")
         let sub = NSMenu()
         var locations: [SaveLocation] = [.screenshots]
         if #available(macOS 26.0, *) { locations.append(.recordings) }
@@ -244,15 +266,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             let current = NSMenuItem(title: "\(loc.title): \(loc.displayPath)", action: #selector(revealSaveLocation(_:)), keyEquivalent: "")
             current.target = self
             current.representedObject = loc.title
-            current.toolTip = "Finder에서 열기"
+            current.toolTip = L("Finder에서 열기", "Show in Finder")
             sub.addItem(current)
-            let change = NSMenuItem(title: "\(loc.title) 저장 위치 바꾸기…", action: #selector(chooseSaveLocation(_:)), keyEquivalent: "")
+            let change = NSMenuItem(title: L("\(loc.title) 저장 위치 바꾸기…", "Change \(loc.title) Location…"), action: #selector(chooseSaveLocation(_:)), keyEquivalent: "")
             change.target = self
             change.representedObject = loc.title
             sub.addItem(change)
             if loc.isCustom {
                 let path = (loc.defaultURL.path as NSString).abbreviatingWithTildeInPath
-                let reset = NSMenuItem(title: "기본 위치로 (\(path))", action: #selector(resetSaveLocation(_:)), keyEquivalent: "")
+                let reset = NSMenuItem(title: L("기본 위치로 (\(path))", "Reset to Default (\(path))"), action: #selector(resetSaveLocation(_:)), keyEquivalent: "")
                 reset.target = self
                 reset.representedObject = loc.title
                 sub.addItem(reset)
@@ -304,12 +326,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.directoryURL = RecordingStore.root
-        panel.message = "편집할 녹화 폴더를 고르세요"
+        panel.message = L("편집할 녹화 폴더를 고르세요", "Choose a recording folder to edit")
         guard panel.runModal() == .OK, let url = panel.url else { return }
         guard RecordingStore.isRecordingFolder(url) else {
             let alert = NSAlert()
-            alert.messageText = "Snapmark 녹화 폴더가 아닙니다"
-            alert.informativeText = "recording.mov가 들어 있는 폴더를 골라 주세요."
+            alert.messageText = L("Snapmark 녹화 폴더가 아닙니다", "This is not a Snapmark recording folder")
+            alert.informativeText = L("recording.mov가 들어 있는 폴더를 골라 주세요.", "Choose a folder that contains recording.mov.")
             alert.runModal()
             return
         }
@@ -336,10 +358,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard CGPreflightScreenCaptureAccess() else {
             CGRequestScreenCaptureAccess()
             let alert = NSAlert()
-            alert.messageText = "화면 기록 권한이 필요합니다"
-            alert.informativeText = "시스템 설정 → 개인정보 보호 및 보안 → 화면 및 시스템 오디오 기록에서 Snapmark를 켜고, Snapmark를 다시 실행해 주세요."
-            alert.addButton(withTitle: "설정 열기")
-            alert.addButton(withTitle: "닫기")
+            alert.messageText = L("화면 기록 권한이 필요합니다", "Screen recording permission is needed")
+            alert.informativeText = L("시스템 설정 → 개인정보 보호 및 보안 → 화면 및 시스템 오디오 기록에서 Snapmark를 켜고, Snapmark를 다시 실행해 주세요.", "Turn on Snapmark in System Settings → Privacy & Security → Screen & System Audio Recording, then reopen Snapmark.")
+            alert.addButton(withTitle: L("설정 열기", "Open Settings"))
+            alert.addButton(withTitle: L("닫기", "Close"))
             if alert.runModal() == .alertFirstButtonReturn { openPrivacySettings() }
             return
         }
@@ -370,7 +392,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func toggleRecording() {
         guard #available(macOS 26.0, *) else {
             let alert = NSAlert()
-            alert.messageText = "화면 녹화는 macOS 26 이상에서 쓸 수 있습니다"
+            alert.messageText = L("화면 녹화는 macOS 26 이상에서 쓸 수 있습니다", "Screen recording needs macOS 26 or later")
             alert.runModal()
             return
         }
@@ -441,7 +463,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let update = { [weak self] in
             guard let self else { return }
             let s = Int(clock.elapsed())
-            let icon = NSImage(systemSymbolName: clock.isPaused ? "pause.circle.fill" : "record.circle.fill", accessibilityDescription: "녹화 중")
+            let icon = NSImage(systemSymbolName: clock.isPaused ? "pause.circle.fill" : "record.circle.fill", accessibilityDescription: L("녹화 중", "Recording"))
             icon?.isTemplate = true
             self.statusItem.button?.image = icon
             self.statusItem.button?.contentTintColor = clock.isPaused ? .systemYellow : .systemRed

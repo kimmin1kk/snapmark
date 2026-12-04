@@ -87,7 +87,7 @@ Needs Xcode 26 or later. `UNIVERSAL=1` builds for Apple Silicon and Intel.
 
 - **One keystroke out.**<br>
   <kbd>↩</kbd> copies to the clipboard as PNG and TIFF, sized for Retina so it pastes at the size you saw.<br>
-  <kbd>⌘</kbd> <kbd>S</kbd> saves a PNG to `~/Pictures/Snapmark`, or any folder you pick under **저장 위치** (save location) in the menu.
+  <kbd>⌘</kbd> <kbd>S</kbd> saves a PNG to `~/Pictures/Snapmark`, or any folder you pick under **Save Location** in the menu.
 
 - **What you see is what you save.**<br>
   The overlay and the exported image are drawn by the same renderer.<br>
@@ -111,7 +111,7 @@ Needs Xcode 26 or later. `UNIVERSAL=1` builds for Apple Silicon and Intel.
   Video, zoom, text and audio tracks with filmstrip thumbnails; zoom the timeline in and out, and it follows the playhead while playing.<br>
   Drag clips to reorder (a blue marker shows where it lands), drag edges to trim, split with <kbd>S</kbd>, delete with <kbd>⌫</kbd>.<br>
   Click or drag anywhere empty to move the playhead, or drag its red head. Pinch, <kbd>⌘</kbd>/<kbd>⌥</kbd> + scroll or <kbd>⌘</kbd> <kbd>+</kbd>/<kbd>−</kbd> zooms down to single frames, around the mouse.<br>
-  Blocks snap to the playhead and to every other block's edges; a yellow guide and a trackpad tick tell you it clicked into place (toggle with **붙이기**).<br>
+  Blocks snap to the playhead and to every other block's edges; a yellow guide and a trackpad tick tell you it clicked into place (toggle with **Snap**).<br>
   Drag an edge past the end of the media to slow the clip down, or hold <kbd>⌥</kbd> while dragging to change its speed without cutting.<br>
   Every button shows its shortcut on hover, and a shortcut strip under the player can be toggled with the ⌨ button.<br>
   Zooms move and resize on their track like text and audio. Click a library item and press <kbd>⌫</kbd> to remove it (with a confirmation when it is in use).<br>
@@ -195,10 +195,10 @@ Shortcuts are read by key position, so they work with any input source (for exam
 
 ## Troubleshooting
 
-- **<kbd>⌥</kbd> <kbd>A</kbd>, <kbd>⌥</kbd> <kbd>⇧</kbd> <kbd>R</kbd> or <kbd>⌥</kbd> <kbd>⇧</kbd> <kbd>P</kbd> does nothing.** Another app (iShot, for example) already owns the shortcut. Quit it or change its shortcut, then choose **단축키 다시 등록** (register shortcuts again) from the Snapmark menu.
-- **Where are my recordings?** Each recording is a folder in `~/Movies/Snapmark` (change it under **저장 위치** in the menu; existing recordings stay where they are) with the raw `recording.mov`, `cursor.json` (cursor and clicks) and `project.json` (your edits). Exports land next to them. Reopen one with **녹화 열어서 편집…** in the menu.
+- **<kbd>⌥</kbd> <kbd>A</kbd>, <kbd>⌥</kbd> <kbd>⇧</kbd> <kbd>R</kbd> or <kbd>⌥</kbd> <kbd>⇧</kbd> <kbd>P</kbd> does nothing.** Another app (iShot, for example) already owns the shortcut. Quit it or change its shortcut, then choose **Register Shortcuts Again** from the Snapmark menu.
+- **Where are my recordings?** Each recording is a folder in `~/Movies/Snapmark` (change it under **Save Location** in the menu; existing recordings stay where they are) with the raw `recording.mov`, `cursor.json` (cursor and clicks) and `project.json` (your edits). Exports land next to them. Reopen one with **Open Recording to Edit…** in the menu.
 - **Screen recording is on in System Settings, but capture still fails.** The app was rebuilt with a different signature, and macOS keeps the permission tied to the old build. Run `scripts/setup-signing.sh` once so every build is signed with the same local certificate, rebuild, then run `tccutil reset ScreenCapture dev.snapmark.app`, reopen Snapmark and allow it again.
-- **Start at login.** Toggle **로그인 시 자동 실행** in the Snapmark menu.
+- **Start at login.** Toggle **Open at Login** in the Snapmark menu.
 
 <br>
 
@@ -213,7 +213,7 @@ Shortcuts are read by key position, so they work with any input source (for exam
 - [x] Choose where screenshots and recordings are saved
 - [ ] Select, move and delete annotations
 - [ ] Settings: custom shortcuts
-- [ ] English UI (menus and tooltips are Korean for now)
+- [x] English and Korean UI (follows the system, or pick one under **Language** in the menu)
 - [x] Screen recording with system audio and microphone
 - [x] Editor: split, delete, trim, per-clip speed, undo
 - [x] Auto zoom on clicks with cursor follow, manual zooms
@@ -240,7 +240,7 @@ The video features take ideas from [Cap](https://github.com/CapSoftware/Cap). Ca
 
 - Screenshots: macOS 14 Sonoma or later. Recording and the video editor: macOS 26 or later (they use the current AVFoundation composition APIs; the older ones are deprecated as of the macOS 27 SDK).
 - Windows and Linux are not supported, and there are no plans to support them.
-- The menus and tooltips are in Korean for now; keyboard shortcuts work the same in any language.
+- English and Korean UI. It follows the system language; choose one under **언어 / Language** in the menu bar menu. Shortcuts work the same in any input source.
 - Apple Silicon and Intel Macs (release builds are universal).
 - To build from source: Xcode 26 or later. Last checked on 2026-12-04 with Xcode 27.2, Swift 6.4.2 and macOS 27.2; releases are built on GitHub's macOS 26 runner.
 
@@ -276,6 +276,7 @@ Sources/Snapmark/       the menu bar app
   OverlayView.swift       selection, drawing, toolbar, text input
   ColorMemory.swift       color panel conversion, remembered color, sizes and palette
   Fonts.swift             text font list and remembered font
+  Language.swift          English / Korean UI strings and the language setting
   SaveLocation.swift      screenshot and recording folders (default or chosen)
   Output.swift            clipboard and PNG
   Video/ScreenRecorder.swift   ScreenCaptureKit recording, pause as file segments joined on stop

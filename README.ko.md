@@ -213,7 +213,7 @@ Xcode 26 이상이 필요합니다. `UNIVERSAL=1`을 주면 Apple Silicon과 Int
 - [x] 스크린샷·녹화 저장 위치 고르기
 - [ ] 그린 주석 골라서 옮기기·지우기
 - [ ] 단축키 바꾸기
-- [ ] 영어 UI (지금 메뉴와 툴팁은 한국어)
+- [x] 한국어·영어 화면 (시스템 언어를 따르거나 메뉴의 **언어 / Language**에서 고르기)
 - [x] 화면 녹화 (시스템 소리, 마이크)
 - [x] 편집기: 나누기, 지우기, 양끝 다듬기, 클립별 속도, 실행 취소
 - [x] 클릭 자동 확대와 커서 따라가기, 직접 넣는 확대
@@ -239,6 +239,7 @@ Xcode 26 이상이 필요합니다. `UNIVERSAL=1`을 주면 Apple Silicon과 Int
 ## 요구 사항
 
 - 스크린샷: macOS 14 Sonoma 이상. 녹화와 영상 편집기: macOS 26 이상 (최신 AVFoundation 합성 API를 씁니다. 예전 API는 macOS 27 SDK에서 지원 중단됐습니다).
+- 화면은 한국어와 영어를 지원합니다. 시스템 언어를 따르고, 메뉴 막대 메뉴의 **언어 / Language**에서 바꿀 수 있습니다.
 - Windows와 Linux는 지원하지 않고, 지원할 계획도 없습니다.
 - Apple Silicon과 Intel 맥 (배포 빌드는 둘 다 담겨 있습니다).
 - 소스에서 빌드: Xcode 26 이상. 2026-12-04에 Xcode 27.2, Swift 6.4.2, macOS 27.2로 확인했고, 배포 빌드는 GitHub의 macOS 26 빌드 서버에서 만듭니다.
@@ -275,6 +276,7 @@ Sources/Snapmark/       메뉴 막대 앱
   OverlayView.swift       영역 고르기, 그리기, 도구막대, 텍스트 입력
   ColorMemory.swift       색상 패널 색 변환, 마지막 색·크기·자주 쓰는 색 기억
   Fonts.swift             텍스트 서체 목록, 마지막 서체 기억
+  Language.swift          한국어·영어 화면 문구와 언어 설정
   SaveLocation.swift      스크린샷·녹화 저장 폴더 (기본 또는 직접 고른 곳)
   Output.swift            클립보드, PNG
   Video/ScreenRecorder.swift   ScreenCaptureKit 녹화, 일시정지는 조각 파일로 끊었다가 멈출 때 이어 붙임
