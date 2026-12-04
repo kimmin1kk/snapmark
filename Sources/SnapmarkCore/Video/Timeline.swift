@@ -1,5 +1,10 @@
 import Foundation
 
+/// 복사·붙여넣기 단위: 타임라인의 한 항목
+public enum TimelineItem: Codable, Equatable {
+    case clip(Clip), audio(AudioClip), text(TextOverlay), blur(BlurRegion), zoom(ZoomSegment)
+}
+
 /// 영상 트랙의 한 시점: 어느 클립의 원본 몇 초인지
 public struct ClipLocation: Equatable {
     public var index: Int
@@ -21,7 +26,8 @@ extension VideoProject {
         let video = clips.reduce(0) { $0 + $1.outputDuration }
         let text = texts.map(\.end).max() ?? 0
         let audio = audioClips.map(\.outputEnd).max() ?? 0
-        return max(video, text, audio)
+        let blur = blurs.map(\.end).max() ?? 0
+        return max(video, text, audio, blur)
     }
 
     /// 영상 트랙만의 길이
@@ -260,6 +266,77 @@ extension VideoProject {
             zooms[i].end = min(max(loc.sourceTime, zooms[i].start + 0.3), zoomLimit(for: zooms[i], clip: loc.clip))
         }
         zooms[i].isAuto = false
+    }
+
+    /// 출력 시간 t에 적용되는 모자이크·흐림 영역
+    public func blurs(atOutput t: Double) -> [BlurRegion] {
+        blurs.filter { t >= $0.at && t < $0.end }
+    }
+
+    // MARK: - 복사·붙여넣기
+
+    /// 이 항목이 출력에서 끝나는 시간 (복제할 때 바로 뒤에 놓으려고)
+    public func outputEnd(of item: TimelineItem) -> Double {
+        switch item {
+        case .clip(let c):
+            guard let i = clips.firstIndex(where: { $0.id == c.id }) else { return videoDuration }
+            return outputStarts[i] + clips[i].outputDuration
+        case .audio(let a): return a.outputEnd
+        case .text(let t): return t.end
+        case .blur(let b): return b.end
+        case .zoom(let z): return outputTimeClamped(atSource: z.end, asset: z.assetID)
+        }
+    }
+
+    /// 항목을 출력 시간 t에 새 ID로 붙여 넣는다. 붙여 넣은 항목을 돌려준다
+    /// - 영상 클립은 t에 가까운 클립 경계에 끼운다
+    /// - 확대는 t에 있는 클립 위로 옮긴다 (다른 미디어면 그 미디어로 바꾼다)
+    @discardableResult
+    public mutating func paste(_ item: TimelineItem, atOutput t: Double) -> TimelineItem? {
+        let t = max(0, t)
+        switch item {
+        case .clip(var c):
+            guard asset(c.assetID) != nil else { return nil }
+            c.id = UUID()
+            clips.insert(c, at: insertionIndex(atOutput: t))
+            return .clip(c)
+        case .audio(var a):
+            guard asset(a.assetID) != nil else { return nil }
+            a.id = UUID(); a.at = t
+            audioClips.append(a)
+            return .audio(a)
+        case .text(var x):
+            x.id = UUID(); x.at = t
+            texts.append(x)
+            return .text(x)
+        case .blur(var b):
+            b.id = UUID(); b.at = t
+            blurs.append(b)
+            return .blur(b)
+        case .zoom(var z):
+            guard let loc = locate(atOutput: t) else { return nil }
+            let length = z.end - z.start
+            z.id = UUID()
+            z.assetID = loc.clip.assetID
+            let limit = asset(loc.clip.assetID).map { $0.kind == .image ? loc.clip.end : $0.duration } ?? loc.clip.end
+            z.start = min(loc.sourceTime, max(0, limit - length))
+            z.end = min(z.start + length, limit)
+            z.isAuto = false
+            zooms.append(z)
+            zooms.sort { $0.start < $1.start }
+            return .zoom(z)
+        }
+    }
+
+    /// 항목을 지운다
+    public mutating func remove(_ item: TimelineItem) {
+        switch item {
+        case .clip(let c): clips.removeAll { $0.id == c.id }
+        case .audio(let a): audioClips.removeAll { $0.id == a.id }
+        case .text(let x): texts.removeAll { $0.id == x.id }
+        case .blur(let b): blurs.removeAll { $0.id == b.id }
+        case .zoom(let z): zooms.removeAll { $0.id == z.id }
+        }
     }
 
     /// 출력 시간 t에 보이는 텍스트들 (나중에 넣은 것이 위)

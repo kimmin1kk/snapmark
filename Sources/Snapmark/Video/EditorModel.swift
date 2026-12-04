@@ -6,7 +6,7 @@ import UniformTypeIdentifiers
 
 /// 타임라인에서 고른 것
 enum EditorSelection: Equatable {
-    case clip(UUID), audio(UUID), text(UUID), zoom(UUID)
+    case clip(UUID), audio(UUID), text(UUID), zoom(UUID), blur(UUID)
     /// 라이브러리의 미디어
     case asset(UUID)
 }
@@ -31,7 +31,12 @@ final class EditorModel {
 
     /// 출력 시간 기준 재생 위치 (초)
     var playhead: Double = 0
+    /// 재생하려는 상태 (미리보기를 다시 만들거나 버퍼링할 때 실제 재생 속도와 잠깐 다를 수 있어 따로 둔다)
     var isPlaying = false
+    /// 미리보기를 다시 만드는 중이면 true (그동안 재생 위치가 0으로 튀어 보이지 않게)
+    @ObservationIgnored private var isRebuilding = false
+    /// 편집기 창들이 함께 쓰는 복사한 항목
+    @ObservationIgnored static var clipboard: TimelineItem?
     var selection: EditorSelection?
     /// 타임라인 확대 정도: 1초당 픽셀
     var pixelsPerSecond: Double = 60
@@ -68,9 +73,12 @@ final class EditorModel {
 
         timeObserver = player.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 30), queue: .main) { [weak self] time in
             MainActor.assumeIsolated {
-                guard let self else { return }
+                guard let self, !self.isRebuilding else { return }
                 self.playhead = time.seconds.isFinite ? time.seconds : 0
-                self.isPlaying = self.player.rate != 0
+                // 끝까지 재생해서 멈췄으면 재생 상태도 내린다
+                if self.isPlaying, self.player.rate == 0, self.playhead >= self.project.outputDuration - 0.05 {
+                    self.isPlaying = false
+                }
             }
         }
         Task { await self.prepare() }
@@ -89,8 +97,9 @@ final class EditorModel {
         }
         if p != project { project = p }
         reloadMedia()
-        for a in project.assets { await makeThumbnails(for: a) }
+        // 미리보기를 먼저 만들고 썸네일은 그다음 (썸네일 만드는 동안 재생을 누르면 처음으로 튀던 문제)
         await rebuild()
+        for a in project.assets { await makeThumbnails(for: a) }
     }
 
     func close() {
@@ -279,6 +288,7 @@ final class EditorModel {
         case .audio(let id): edit { $0.audioClips.removeAll { $0.id == id } }
         case .text(let id): edit { $0.texts.removeAll { $0.id == id } }
         case .zoom(let id): edit { $0.zooms.removeAll { $0.id == id } }
+        case .blur(let id): edit { $0.blurs.removeAll { $0.id == id } }
         case .asset(let id):
             if project.usageCount(of: id) > 0 {
                 selection = current
@@ -294,6 +304,64 @@ final class EditorModel {
         let text = TextOverlay(text: "텍스트", at: min(playhead, max(project.outputDuration - 0.5, 0)), fontName: FontMemory.last)
         edit { $0.texts.append(text) }
         selection = .text(text.id)
+    }
+
+    /// 재생 위치에 모자이크 영역을 넣고 고른다 (미리보기에서 끌어 옮기고 크기를 바꾼다)
+    func addBlurAtPlayhead() {
+        let blur = BlurRegion(at: min(playhead, max(project.outputDuration - 0.5, 0)))
+        edit { $0.blurs.append(blur) }
+        selection = .blur(blur.id)
+    }
+
+    // MARK: - 복사·붙여넣기
+
+    /// 고른 항목 (타임라인 항목만, 라이브러리 미디어는 아님)
+    var selectedItem: TimelineItem? {
+        switch selection {
+        case .clip(let id): return project.clips.first { $0.id == id }.map { .clip($0) }
+        case .audio(let id): return project.audioClips.first { $0.id == id }.map { .audio($0) }
+        case .text(let id): return project.texts.first { $0.id == id }.map { .text($0) }
+        case .blur(let id): return project.blurs.first { $0.id == id }.map { .blur($0) }
+        case .zoom(let id): return project.zooms.first { $0.id == id }.map { .zoom($0) }
+        case .asset, nil: return nil
+        }
+    }
+
+    func copySelection() {
+        guard let item = selectedItem else { return }
+        Self.clipboard = item
+    }
+
+    func cutSelection() {
+        guard let item = selectedItem else { return }
+        Self.clipboard = item
+        selection = nil
+        edit { $0.remove(item) }
+    }
+
+    /// 복사한 항목을 재생 위치에 붙여 넣고 고른다
+    func paste() {
+        guard let item = Self.clipboard else { return }
+        place(item, at: playhead)
+    }
+
+    /// 고른 항목을 바로 뒤에 하나 더 만든다
+    func duplicateSelection() {
+        guard let item = selectedItem else { return }
+        place(item, at: project.outputEnd(of: item))
+    }
+
+    private func place(_ item: TimelineItem, at t: Double) {
+        var pasted: TimelineItem?
+        edit { pasted = $0.paste(item, atOutput: t) }
+        switch pasted {
+        case .clip(let c): selection = .clip(c.id)
+        case .audio(let a): selection = .audio(a.id)
+        case .text(let x): selection = .text(x.id)
+        case .blur(let b): selection = .blur(b.id)
+        case .zoom(let z): selection = .zoom(z.id)
+        case nil: errorMessage = "여기에는 붙여 넣을 수 없습니다. 원본 미디어가 라이브러리에 없거나, 확대를 놓을 영상이 없는 자리예요."
+        }
     }
 
     /// 재생 위치의 영상 클립에 2초짜리 확대를 넣는다 (녹화면 커서 따라가기)
@@ -328,14 +396,16 @@ final class EditorModel {
 
     // MARK: - 재생
 
+    /// 재생·일시 정지. 실제 재생 속도 대신 "재생하려는 상태"를 기준으로 바꿔서, 미리보기를 다시 만드는 중에도 어긋나지 않는다
     func togglePlay() {
-        if player.rate != 0 {
+        if isPlaying {
+            isPlaying = false
             player.pause()
         } else {
             if playhead >= project.outputDuration - 0.05 { seek(to: 0) }
+            isPlaying = true
             player.play()
         }
-        isPlaying = player.rate != 0
     }
 
     func seek(to t: Double) {
@@ -365,15 +435,17 @@ final class EditorModel {
         do {
             let b = try await CompositionBuilder.build(project: project, folder: folder, settings: settings)
             guard !Task.isCancelled else { return }
-            let wasPlaying = player.rate != 0
             let t = min(playhead, project.outputDuration)
             let item = AVPlayerItem(asset: b.composition)
             item.videoComposition = b.videoComposition
             item.audioMix = b.audioMix
             item.audioTimePitchAlgorithm = .spectral
+            isRebuilding = true
             player.replaceCurrentItem(with: item)
             await player.seek(to: CMTime(seconds: t, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
-            if wasPlaying { player.play() }
+            isRebuilding = false
+            // 다시 만드는 동안 사용자가 누른 재생·정지를 따른다
+            if isPlaying { player.play() } else { player.pause() }
         } catch {
             errorMessage = "미리보기를 만들지 못했습니다: \(error.localizedDescription)"
         }

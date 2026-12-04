@@ -294,3 +294,59 @@ private let size = CGSize(width: 400, height: 300)
     #expect(whitePixels(before) == 0)
     #expect(whitePixels(during) > 3)
 }
+
+// MARK: - 모자이크·복사
+
+@Test func blurRegionHidesOnlyItsArea() {
+    // 1픽셀 간격 흑백 줄무늬. 왼쪽 위 영역만 모자이크하면 그 안은 이웃 픽셀이 같아지고, 밖은 그대로
+    let stripes = CIFilter(name: "CIStripesGenerator", parameters: [
+        "inputColor0": CIColor.black, "inputColor1": CIColor.white, "inputWidth": 1, "inputSharpness": 1,
+    ])!.outputImage!.cropped(to: CGRect(origin: .zero, size: size))
+    var p = recording()
+    p.blurs = [BlurRegion(at: 0, duration: 5, rect: CGRect(x: 0, y: 0, width: 0.5, height: 0.5), style: .pixelate, strength: 1)]
+    let out = FrameCompositor.render(outputTime: 1, canvas: size, project: p, inputs: FrameInputs(mainFrame: stripes))
+    let a = pixel(out, 20, 20, size: size), b = pixel(out, 21, 20, size: size)
+    #expect(a.r == b.r)                                        // 안쪽: 뭉개짐
+    let c = pixel(out, 300, 250, size: size), d = pixel(out, 301, 250, size: size)
+    #expect(c.r != d.r)                                        // 바깥: 줄무늬 그대로
+    let later = FrameCompositor.render(outputTime: 6, canvas: size, project: p, inputs: FrameInputs(mainFrame: stripes))
+    #expect(pixel(later, 20, 20, size: size).r != pixel(later, 21, 20, size: size).r) // 끝난 뒤에는 안 가린다
+}
+
+@Test func contentGeometryFollowsPaddingAndZoom() {
+    var p = recording()                                         // 400x300
+    p.look = Look(background: .gradient(0), padding: 0.1)
+    let g = FrameCompositor.contentGeometry(outputTime: 1, canvas: size, project: p, cursors: [:])!
+    #expect(abs(g.rect.minY - 30) < 0.5 && abs(g.rect.height - 240) < 0.5) // 짧은 변 300의 10% 여백
+    #expect(g.window == CGRect(x: 0, y: 0, width: 1, height: 1))
+    p.zooms = [ZoomSegment(start: 0, end: 10, scale: 2, followsCursor: false, center: CGPoint(x: 0.5, y: 0.5))]
+    let z = FrameCompositor.contentGeometry(outputTime: 5, canvas: size, project: p, cursors: [:])!
+    #expect(abs(z.window.width - 0.5) < 1e-9 && abs(z.window.minX - 0.25) < 1e-9)
+}
+
+@Test func copiedItemsPasteAtTheGivenTimeWithNewIDs() {
+    var p = recording(10)
+    let text = TextOverlay(text: "a", at: 1)
+    p.texts = [text]
+    let pasted = p.paste(.text(text), atOutput: 6)
+    guard case .text(let t)? = pasted else { Issue.record("text not pasted"); return }
+    #expect(t.id != text.id && t.at == 6 && p.texts.count == 2)
+
+    p.split(atOutput: 5)
+    let clip = p.clips[0]                                       // 0~5초
+    p.paste(.clip(clip), atOutput: 10)                           // 맨 끝에 붙는다
+    #expect(p.clips.count == 3 && p.clips[2].start == 0 && p.clips[2].id != clip.id)
+    #expect(abs(p.outputDuration - 15) < 1e-9)
+
+    let zoom = ZoomSegment(start: 1, end: 3)
+    p.zooms = [zoom]
+    p.paste(.zoom(zoom), atOutput: 7)                            // 출력 7초 = 두 번째 클립의 원본 7초
+    #expect(p.zooms.count == 2 && p.zooms.contains { abs($0.start - 7) < 1e-9 && abs($0.end - 9) < 1e-9 })
+
+    let blur = BlurRegion(at: 0)
+    p.blurs = [blur]
+    p.paste(.blur(blur), atOutput: p.outputEnd(of: .blur(blur)))  // 복제: 바로 뒤
+    #expect(p.blurs.count == 2 && p.blurs[1].at == 3)
+    p.remove(.blur(p.blurs[1]))
+    #expect(p.blurs.count == 1)
+}

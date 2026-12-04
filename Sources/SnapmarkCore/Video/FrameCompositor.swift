@@ -30,8 +30,13 @@ public enum FrameCompositor {
 
         if let loc = project.locate(atOutput: t), let asset = project.asset(loc.clip.assetID),
            let raw = asset.kind == .image ? inputs.images[asset.id] : inputs.mainFrame {
-            let content = raw.transformed(by: CGAffineTransform(translationX: -raw.extent.minX, y: -raw.extent.minY))
+            var content = raw.transformed(by: CGAffineTransform(translationX: -raw.extent.minX, y: -raw.extent.minY))
             let contentSize = content.extent.size
+
+            // 0. 모자이크·흐림 (영상 내용에 먼저 입혀서 확대해도 가린 곳을 따라간다)
+            for region in project.blurs(atOutput: t) {
+                content = applyBlur(region, to: content, size: contentSize)
+            }
 
             // 1. 확대 (그 미디어의 확대 구간만)
             let zooms = project.zooms.filter { $0.assetID == asset.id }
@@ -87,6 +92,49 @@ public enum FrameCompositor {
     }
 
     // MARK: - 조각
+
+    /// 영상 내용의 한 영역을 모자이크(픽셀)나 흐림으로 가린다
+    static func applyBlur(_ region: BlurRegion, to img: CIImage, size: CGSize) -> CIImage {
+        let r = region.rect.standardized
+        let rect = CGRect(x: r.minX * size.width, y: (1 - r.maxY) * size.height,
+                          width: r.width * size.width, height: r.height * size.height).integral
+            .intersection(CGRect(origin: .zero, size: size))
+        guard rect.width > 1, rect.height > 1 else { return img }
+        let short = min(size.width, size.height)
+        let s = min(max(region.strength, 0), 1)
+        let effected: CIImage
+        switch region.style {
+        case .pixelate:
+            let block = max(4, short * (0.012 + 0.05 * s))
+            effected = img.clampedToExtent().applyingFilter("CIPixellate", parameters: [
+                kCIInputScaleKey: block,
+                kCIInputCenterKey: CIVector(x: rect.minX, y: rect.minY),
+            ])
+        case .blur:
+            effected = img.clampedToExtent().applyingGaussianBlur(sigma: short * (0.006 + 0.035 * s))
+        }
+        return effected.cropped(to: rect).composited(over: img)
+    }
+
+    /// 출력 시간 t에 영상 내용이 캔버스 어디에 어떻게 보이는지 (y는 위에서부터).
+    /// - rect: 내용이 놓인 자리 (캔버스 좌표)
+    /// - window: 그 자리에 보이는 내용 부분 (내용 비율 좌표, 확대하면 작아진다)
+    /// 미리보기 위에서 모자이크 영역을 그릴 때 쓴다
+    public static func contentGeometry(outputTime t: Double, canvas: CGSize, project: VideoProject,
+                                       cursors: [UUID: CursorTrack]) -> (rect: CGRect, window: CGRect)? {
+        guard let loc = project.locate(atOutput: t), let asset = project.asset(loc.clip.assetID), asset.kind != .audio,
+              asset.width > 0, asset.height > 0 else { return nil }
+        let canvasRect = CGRect(origin: .zero, size: canvas)
+        let look = project.look
+        let minSide = min(canvas.width, canvas.height)
+        let inset = look.isPlain ? canvasRect : canvasRect.insetBy(dx: look.padding * minSide, dy: look.padding * minSide)
+        let rect = aspectFit(asset.size, in: inset)
+        let zooms = project.zooms.filter { $0.assetID == asset.id }
+        let zoom = Zoom.state(atSource: loc.sourceTime, zooms: zooms, cursor: cursors[asset.id])
+        let w = 1 / zoom.scale
+        let window = CGRect(x: zoom.center.x - w / 2, y: zoom.center.y - w / 2, width: w, height: w)
+        return (rect, window)
+    }
 
     /// 확대한 이미지 (크기는 원본과 같다)
     static func applyZoom(_ img: CIImage, size: CGSize, zoom: ZoomState) -> CIImage {

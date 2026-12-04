@@ -96,6 +96,10 @@ scripts/bundle.sh --install     # Snapmark.app을 만들어 ~/Applications 에 �
 - **속도, 페이드, 소리.**<br>
   클립마다 0.25×–8× 속도(목소리 높이는 그대로), 페이드 인·아웃, 클립 볼륨, 그리고 볼륨·페이드를 따로 주는 배경음악.
 
+- **보이면 안 되는 곳 가리기.** <kbd>M</kbd>으로 모자이크(또는 흐림) 영역을 전용 트랙에 넣고, 미리보기 화면 위에서 바로 끌어 옮기고 크기를 바꿉니다. 영상 내용에 붙어 있어서 확대·커서 따라가기 중에도 가린 곳을 따라갑니다.
+
+- **복사·붙여넣기·복제.** <kbd>⌘</kbd> <kbd>C</kbd> / <kbd>⌘</kbd> <kbd>X</kbd> / <kbd>⌘</kbd> <kbd>V</kbd>는 재생 위치에, <kbd>⌘</kbd> <kbd>D</kbd>는 바로 뒤에. 클립·텍스트·오디오·확대·모자이크 모두, 편집기 창 사이에서도 됩니다.
+
 - **텍스트와 자막.** <kbd>T</kbd>를 누르고 서체·크기·색·위치(9칸 또는 자유)를 고릅니다. 자막처럼 잘 읽히게 뒤에 상자를 깔 수도 있습니다.
 
 - **원하는 화면 비율.** 원본, 16:9, 쇼츠·릴스용 9:16, 1:1, 4:3. 녹화는 배경 위에 맞춰 들어갑니다.
@@ -138,7 +142,10 @@ scripts/bundle.sh --install     # Snapmark.app을 만들어 ~/Applications 에 �
 | 클릭 | 커서 아래 창 | <kbd>S</kbd> | 재생 위치에서 나누기 |
 | 드래그 | 영역 | <kbd>Z</kbd> | 재생 위치에 확대 넣기 |
 | 빈 곳 클릭 | 화면 전체 | <kbd>Esc</kbd> | 취소 | <kbd>T</kbd> | 재생 위치에 텍스트 넣기 |
-| | | <kbd>⌫</kbd> | 고른 클립·텍스트·오디오·확대 지우기 |
+| | | <kbd>M</kbd> | 재생 위치에 모자이크 넣기 |
+| | | <kbd>⌘</kbd> <kbd>C</kbd> / <kbd>⌘</kbd> <kbd>X</kbd> / <kbd>⌘</kbd> <kbd>V</kbd> | 복사 / 잘라내기 / 재생 위치에 붙여넣기 |
+| | | <kbd>⌘</kbd> <kbd>D</kbd> | 바로 뒤에 복제 |
+| | | <kbd>⌫</kbd> | 고른 항목(또는 라이브러리 미디어) 지우기 |
 | | | <kbd>←</kbd> <kbd>→</kbd> | 한 프레임 (<kbd>⇧</kbd>는 1초) |
 | | | <kbd>⌘</kbd> <kbd>I</kbd> | 미디어 가져오기 |
 | | | <kbd>⌘</kbd> <kbd>+</kbd> / <kbd>⌘</kbd> <kbd>−</kbd> | 타임라인 확대·축소 |
@@ -192,6 +199,7 @@ scripts/bundle.sh --install     # Snapmark.app을 만들어 ~/Applications 에 �
 - [x] 텍스트·자막, 페이드, 클립 볼륨, 배경음악
 - [x] 녹화 영역 테두리, 카운트다운, 일시정지·멈추기·버리기 막대
 - [x] 늘려서 속도 바꾸기, 마우스 오버 단축키, 단축키 안내 줄
+- [x] 모자이크·흐림 영역, 복사·붙여넣기·복제
 - [ ] 클립 사이 전환 효과
 - [ ] 더 부드러운 커서 (커서 다시 그리기, 크기, 클릭 표시)
 - [ ] 음성으로 자동 자막
@@ -250,6 +258,7 @@ Sources/Snapmark/       메뉴 막대 앱
   Video/TimelineView.swift     멀티트랙 타임라인, 다듬기, 순서 바꾸기, 붙이기
   Video/InspectorView.swift    클립·텍스트·오디오·확대·프로젝트 설정, 내보내기
   Video/EditorWindow.swift     편집기 창과 단축키
+  Video/BlurRegionEditor.swift  미리보기 위에서 모자이크 영역 옮기기·크기 바꾸기
   Video/RecordingIndicator.swift  녹화 영역 테두리, 카운트다운, 일시정지·멈추기·버리기 막대
 ```
 

@@ -164,6 +164,27 @@ public struct TextOverlay: Codable, Equatable, Identifiable {
     public var end: Double { at + duration }
 }
 
+/// 영상 일부를 가리는 모자이크·흐림 영역. 영역은 영상 내용 기준 비율(0...1, y는 위에서부터)이라
+/// 확대·커서 따라가기로 화면이 움직여도 가린 내용을 따라간다
+public struct BlurRegion: Codable, Equatable, Identifiable {
+    public enum Style: String, Codable, CaseIterable { case pixelate, blur }
+
+    public var id: UUID
+    public var at: Double
+    public var duration: Double
+    public var rect: CGRect
+    public var style: Style
+    /// 0...1, 클수록 세게 가린다
+    public var strength: Double
+
+    public init(id: UUID = UUID(), at: Double, duration: Double = 3,
+                rect: CGRect = CGRect(x: 0.35, y: 0.35, width: 0.3, height: 0.3), style: Style = .pixelate, strength: Double = 0.5) {
+        self.id = id; self.at = at; self.duration = duration; self.rect = rect; self.style = style; self.strength = strength
+    }
+
+    public var end: Double { at + duration }
+}
+
 /// 확대 구간. 시간은 그 미디어의 원본 기준이라 클립을 잘라도 확대 위치가 어긋나지 않는다
 public struct ZoomSegment: Codable, Equatable, Identifiable {
     public var id: UUID
@@ -291,6 +312,7 @@ public struct VideoProject: Codable, Equatable {
     public var clips: [Clip]
     public var audioClips: [AudioClip]
     public var texts: [TextOverlay]
+    public var blurs: [BlurRegion]
     public var zooms: [ZoomSegment]
     public var look: Look
     public var aspect: AspectRatio
@@ -298,8 +320,9 @@ public struct VideoProject: Codable, Equatable {
     public var muted: Bool
 
     public init(assets: [MediaAsset] = [], clips: [Clip] = [], audioClips: [AudioClip] = [], texts: [TextOverlay] = [],
-                zooms: [ZoomSegment] = [], look: Look = Look(), aspect: AspectRatio = .original, volume: Double = 1, muted: Bool = false) {
-        self.assets = assets; self.clips = clips; self.audioClips = audioClips; self.texts = texts
+                blurs: [BlurRegion] = [], zooms: [ZoomSegment] = [], look: Look = Look(), aspect: AspectRatio = .original,
+                volume: Double = 1, muted: Bool = false) {
+        self.assets = assets; self.clips = clips; self.audioClips = audioClips; self.texts = texts; self.blurs = blurs
         self.zooms = zooms; self.look = look; self.aspect = aspect; self.volume = volume; self.muted = muted
     }
 
@@ -321,13 +344,14 @@ public struct VideoProject: Codable, Equatable {
         aspect.canvasSize(for: primaryAsset?.size ?? CGSize(width: 1920, height: 1080))
     }
 
-    private enum CodingKeys: String, CodingKey { case assets, clips, audioClips, texts, zooms, look, aspect, volume, muted, sourceDuration }
+    private enum CodingKeys: String, CodingKey { case assets, clips, audioClips, texts, blurs, zooms, look, aspect, volume, muted, sourceDuration }
     public init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
         assets = try c.decodeIfPresent([MediaAsset].self, forKey: .assets) ?? []
         clips = try c.decodeIfPresent([Clip].self, forKey: .clips) ?? []
         audioClips = try c.decodeIfPresent([AudioClip].self, forKey: .audioClips) ?? []
         texts = try c.decodeIfPresent([TextOverlay].self, forKey: .texts) ?? []
+        blurs = try c.decodeIfPresent([BlurRegion].self, forKey: .blurs) ?? []
         zooms = try c.decodeIfPresent([ZoomSegment].self, forKey: .zooms) ?? []
         look = try c.decodeIfPresent(Look.self, forKey: .look) ?? Look()
         aspect = try c.decodeIfPresent(AspectRatio.self, forKey: .aspect) ?? .original
@@ -346,6 +370,7 @@ public struct VideoProject: Codable, Equatable {
         try c.encode(clips, forKey: .clips)
         try c.encode(audioClips, forKey: .audioClips)
         try c.encode(texts, forKey: .texts)
+        try c.encode(blurs, forKey: .blurs)
         try c.encode(zooms, forKey: .zooms)
         try c.encode(look, forKey: .look)
         try c.encode(aspect, forKey: .aspect)

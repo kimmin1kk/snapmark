@@ -55,6 +55,9 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
     private func handle(_ event: NSEvent) -> Bool {
         let cmd = event.modifierFlags.contains(.command)
         let shift = event.modifierFlags.contains(.shift)
+        // 키를 누르고 있으면 같은 이벤트가 반복해서 온다. 화살표(프레임 이동) 말고는 한 번만 처리한다
+        let isArrow = [kVK_LeftArrow, kVK_RightArrow].contains(Int(event.keyCode))
+        if event.isARepeat && !isArrow { return true }
         switch Int(event.keyCode) {
         case kVK_Space: model.togglePlay(); return true
         case kVK_Delete, kVK_ForwardDelete: model.deleteSelection(); return true
@@ -70,6 +73,11 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
         case ("z", true): shift ? model.redo() : model.undo(); return true
         case ("e", true): model.export(); return true
         case ("i", true): model.chooseFilesToImport(); return true
+        case ("c", true): model.copySelection(); return true
+        case ("x", true): model.cutSelection(); return true
+        case ("v", true): model.paste(); return true
+        case ("d", true): model.duplicateSelection(); return true
+        case ("m", false): model.addBlurAtPlayhead(); return true
         case ("s", false): model.splitAtPlayhead(); return true
         case ("z", false): model.addZoomAtPlayhead(); return true
         case ("t", false): model.addTextAtPlayhead(); return true

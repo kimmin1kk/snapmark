@@ -96,6 +96,10 @@ On first launch, allow **Screen & System Audio Recording** in System Settings �
 - **Pace, fade and mix.**<br>
   Per-clip speed from 0.25× to 8× (the voice keeps its pitch), fade in and out, per-clip volume, and background music with its own volume and fades.
 
+- **Hide what should not be seen.** Press <kbd>M</kbd> to add a mosaic (or blur) region on its own track, then drag and resize it right on the preview. It sticks to the content, so it stays on target through zooms and cursor follow.
+
+- **Copy, paste, duplicate.** <kbd>⌘</kbd> <kbd>C</kbd> / <kbd>⌘</kbd> <kbd>X</kbd> / <kbd>⌘</kbd> <kbd>V</kbd> at the playhead and <kbd>⌘</kbd> <kbd>D</kbd> right after, for clips, text, audio, zooms and mosaics, even between editor windows.
+
 - **Text and captions.** Press <kbd>T</kbd>: pick the font, size, color and position (nine presets or free), with an optional box behind it for readable captions.
 
 - **Any shape.** Original, 16:9, 9:16 for Shorts and Reels, 1:1 or 4:3; the recording is fitted onto the background.
@@ -138,7 +142,10 @@ Press a tool key again to put the tool down; with no tool, dragging inside the s
 | click | Window under cursor | <kbd>S</kbd> | Split at playhead |
 | drag | Area | <kbd>Z</kbd> | Add zoom at playhead |
 | click empty space | Whole screen | <kbd>Esc</kbd> | Cancel | <kbd>T</kbd> | Add text at playhead |
-| | | <kbd>⌫</kbd> | Delete selected clip, text, audio or zoom |
+| | | <kbd>M</kbd> | Add mosaic at playhead |
+| | | <kbd>⌘</kbd> <kbd>C</kbd> / <kbd>⌘</kbd> <kbd>X</kbd> / <kbd>⌘</kbd> <kbd>V</kbd> | Copy / cut / paste at playhead |
+| | | <kbd>⌘</kbd> <kbd>D</kbd> | Duplicate right after |
+| | | <kbd>⌫</kbd> | Delete the selected item (or library media) |
 | | | <kbd>←</kbd> <kbd>→</kbd> | One frame (hold <kbd>⇧</kbd> for one second) |
 | | | <kbd>⌘</kbd> <kbd>I</kbd> | Import media |
 | | | <kbd>⌘</kbd> <kbd>+</kbd> / <kbd>⌘</kbd> <kbd>−</kbd> | Zoom the timeline |
@@ -192,6 +199,7 @@ Shortcuts are read by key position, so they work with any input source (for exam
 - [x] Text and captions, fades, per-clip volume, background music
 - [x] Recording frame, countdown, pause, stop and discard bar
 - [x] Stretch clips to change speed, hover shortcuts, shortcut strip
+- [x] Mosaic and blur regions, copy / paste / duplicate
 - [ ] Transitions between clips
 - [ ] Smoother cursor (re-drawn cursor, size, click highlight)
 - [ ] Auto captions from speech
@@ -251,6 +259,7 @@ Sources/Snapmark/       the menu bar app
   Video/TimelineView.swift     multitrack timeline, trimming, reordering, snapping
   Video/InspectorView.swift    clip, text, audio, zoom and project settings, export
   Video/EditorWindow.swift     editor window and keys
+  Video/BlurRegionEditor.swift  drag and resize mosaic regions on the preview
   Video/RecordingIndicator.swift  recording frame, countdown, pause, stop and discard bar
 ```
 

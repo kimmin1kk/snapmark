@@ -28,6 +28,7 @@ struct TimelineView: View {
     private let videoHeight: CGFloat = 58
     private let zoomHeight: CGFloat = 22
     private let textHeight: CGFloat = 28
+    private let blurHeight: CGFloat = 24
     private let audioHeight: CGFloat = 34
     private let gap: CGFloat = 6
     private let lead: CGFloat = 10
@@ -103,6 +104,7 @@ struct TimelineView: View {
             label("영상", "film", videoHeight)
             label("확대", "plus.magnifyingglass", zoomHeight)
             label("텍스트", "textformat", textHeight)
+            label("가리기", "checkerboard.rectangle", blurHeight)
             label("오디오", "music.note", audioHeight)
             Spacer(minLength: 0)
         }
@@ -129,6 +131,7 @@ struct TimelineView: View {
                 videoLane(width: width)
                 zoomLane(width: width)
                 textLane(width: width)
+                blurLane(width: width)
                 audioLane(width: width)
             }
             .padding(.top, 6)
@@ -393,6 +396,39 @@ struct TimelineView: View {
             }
         }
         .frame(width: width, height: textHeight, alignment: .topLeading)
+    }
+
+    // MARK: 가리기 트랙
+
+    private func blurLane(width: CGFloat) -> some View {
+        ZStack(alignment: .topLeading) {
+            laneBackground(width: width, height: blurHeight, lane: nil,
+                           hint: model.project.blurs.isEmpty ? "M을 눌러 재생 위치에 모자이크 넣기" : nil)
+            ForEach(model.project.blurs) { blur in
+                timedItem(id: blur.id, at: blur.at, duration: blur.duration, height: blurHeight,
+                          color: Color(white: 0.45), selected: model.selection == .blur(blur.id),
+                          icon: blur.style == .pixelate ? "checkerboard.rectangle" : "drop.halffull",
+                          title: blur.style == .pixelate ? "모자이크" : "흐림",
+                          select: {
+                              model.selection = .blur(blur.id)
+                              if model.playhead < blur.at || model.playhead >= blur.end { model.seek(to: blur.at + 0.05) }
+                          },
+                          move: { newAt in model.editContinuously { p in
+                              if let i = p.blurs.firstIndex(where: { $0.id == blur.id }) { p.blurs[i].at = newAt }
+                          } },
+                          trimStart: { newAt in model.editContinuously { p in
+                              guard let i = p.blurs.firstIndex(where: { $0.id == blur.id }) else { return }
+                              let end = p.blurs[i].end
+                              p.blurs[i].at = min(newAt, end - 0.3)
+                              p.blurs[i].duration = end - p.blurs[i].at
+                          } },
+                          trimEnd: { newEnd in model.editContinuously { p in
+                              guard let i = p.blurs.firstIndex(where: { $0.id == blur.id }) else { return }
+                              p.blurs[i].duration = max(0.3, newEnd - p.blurs[i].at)
+                          } })
+            }
+        }
+        .frame(width: width, height: blurHeight, alignment: .topLeading)
     }
 
     // MARK: 오디오 트랙

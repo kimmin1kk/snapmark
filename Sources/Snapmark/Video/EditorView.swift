@@ -17,6 +17,7 @@ struct EditorView: View {
             VStack(spacing: 0) {
                 PlayerView(player: model.player)
                     .background(Color(white: 0.12))
+                    .overlay { BlurRegionEditor(model: model) }
                 TransportBar(model: model)
                 if showShortcuts { ShortcutHints() }
                 Divider()
@@ -77,6 +78,7 @@ struct TransportBar: View {
             HoverButton(title: "나누기", icon: "scissors", tip: "재생 위치에서 클립 나누기", shortcut: "S") { model.splitAtPlayhead() }
             HoverButton(title: "텍스트", icon: "textformat", tip: "재생 위치에 텍스트 넣기", shortcut: "T") { model.addTextAtPlayhead() }
             HoverButton(title: "확대", icon: "plus.magnifyingglass", tip: "재생 위치에 확대 넣기", shortcut: "Z") { model.addZoomAtPlayhead() }
+            HoverButton(title: "모자이크", icon: "checkerboard.rectangle", tip: "재생 위치에 모자이크 넣기", shortcut: "M") { model.addBlurAtPlayhead() }
             HoverButton(title: "삭제", icon: "trash", tip: "고른 것 지우기", shortcut: "⌫", disabled: model.selection == nil) { model.deleteSelection() }
             Divider().frame(height: 18).padding(.horizontal, 4)
             HoverButton(title: nil, icon: "arrow.uturn.backward", tip: "실행 취소", shortcut: "⌘Z") { model.undo() }

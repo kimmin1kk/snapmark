@@ -21,6 +21,8 @@ struct InspectorView: View {
                         if model.project.zooms.contains(where: { $0.id == id }) { zoomSection(id) }
                     case .asset(let id):
                         if let asset = model.project.asset(id) { assetSection(asset) }
+                    case .blur(let id):
+                        if let blur = model.project.blurs.first(where: { $0.id == id }) { blurSection(blur) }
                     case nil:
                         projectSection
                     }
@@ -268,6 +270,38 @@ struct InspectorView: View {
             }
             .controlSize(.small)
         }
+    }
+
+    // MARK: 모자이크
+
+    private func blurSection(_ blur: BlurRegion) -> some View {
+        let id = blur.id
+        return VStack(alignment: .leading, spacing: 12) {
+            header("가리기", "checkerboard.rectangle")
+            Text("미리보기 화면에서 빨간 상자를 끌어 옮기고, 모서리를 끌어 크기를 바꿔요. 확대해도 가린 곳을 따라갑니다.")
+                .font(.caption).foregroundStyle(.secondary)
+            Picker("방식", selection: Binding(get: { blur.style }, set: { v in
+                model.edit { p in if let i = p.blurs.firstIndex(where: { $0.id == id }) { p.blurs[i].style = v } }
+            })) {
+                Text("모자이크").tag(BlurRegion.Style.pixelate)
+                Text("흐림").tag(BlurRegion.Style.blur)
+            }
+            .pickerStyle(.segmented)
+            slider("세기", value: blurBinding(id, \.strength), range: 0...1, format: { "\(Int($0 * 100))%" })
+            slider("시작", value: blurBinding(id, \.at), range: 0...max(model.project.outputDuration, 1), format: { timecode($0) })
+            slider("길이", value: blurBinding(id, \.duration), range: 0.3...60, format: { String(format: "%.1f초", $0) })
+            HStack {
+                Button { model.seek(to: blur.at + 0.05) } label: { Label("이 구간으로 가기", systemImage: "arrow.right.to.line") }
+                Spacer()
+                Button(role: .destructive) { model.deleteSelection() } label: { Label("삭제", systemImage: "trash") }
+            }
+            .controlSize(.small)
+        }
+    }
+
+    private func blurBinding(_ id: UUID, _ key: WritableKeyPath<BlurRegion, Double>) -> Binding<Double> {
+        Binding(get: { model.project.blurs.first { $0.id == id }?[keyPath: key] ?? 0 },
+                set: { v in model.editContinuously { p in if let i = p.blurs.firstIndex(where: { $0.id == id }) { p.blurs[i][keyPath: key] = v } } })
     }
 
     // MARK: 라이브러리 미디어
