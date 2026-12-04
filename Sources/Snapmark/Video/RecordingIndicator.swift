@@ -13,6 +13,7 @@ final class RecordingIndicator {
 
     var onStop: (() -> Void)?
     var onCancel: (() -> Void)?
+    var onTogglePause: (() -> Void)?
 
     /// target: 녹화 대상 (디스플레이 로컬 좌표) → 코코아 화면 좌표로 바꿔 둔다
     init(target: RecordTarget) {
@@ -41,9 +42,9 @@ final class RecordingIndicator {
         return true
     }
 
-    func showRecording(since start: Date) {
+    func showRecording(clock: RecordingClock) {
         showBorder()
-        let size = CGSize(width: 236, height: 40)
+        let size = CGSize(width: 290, height: 40)
         // 영역 아래쪽 바깥, 자리가 없으면 위쪽 바깥, 그것도 없으면 영역 안 아래쪽
         var origin = CGPoint(x: screenRect.midX - size.width / 2, y: screenRect.minY - size.height - 10)
         if origin.y < screenFrame.minY + 4 { origin.y = screenRect.maxY + 10 }
@@ -51,12 +52,18 @@ final class RecordingIndicator {
         origin.x = min(max(origin.x, screenFrame.minX + 6), screenFrame.maxX - size.width - 6)
         let panel = makePanel(CGRect(origin: origin, size: size), clickThrough: false)
         panel.contentView = NSHostingView(rootView: RecordingControls(
-            start: start,
+            clock: clock,
             onStop: { [weak self] in self?.onStop?() },
-            onCancel: { [weak self] in self?.onCancel?() }
+            onCancel: { [weak self] in self?.onCancel?() },
+            onTogglePause: { [weak self] in self?.onTogglePause?() }
         ))
         panel.orderFrontRegardless()
         controls = panel
+    }
+
+    /// 일시정지 상태에 맞춰 테두리 색을 바꾼다 (빨강 = 녹화 중, 노랑 = 일시정지)
+    func setPaused(_ paused: Bool) {
+        border?.contentView = paused ? NSHostingView(rootView: PausedBorderView()) : NSHostingView(rootView: BorderView())
     }
 
     func close() {
@@ -94,6 +101,14 @@ private struct BorderView: View {
     }
 }
 
+/// 일시정지 중에는 테두리를 노랗게
+private struct PausedBorderView: View {
+    var body: some View {
+        RoundedRectangle(cornerRadius: 4)
+            .strokeBorder(Color.yellow.opacity(0.95), style: StrokeStyle(lineWidth: 3, dash: [10, 5]))
+    }
+}
+
 private struct CountdownView: View {
     let number: Int
     var body: some View {
@@ -104,22 +119,34 @@ private struct CountdownView: View {
     }
 }
 
-/// 녹화 중 막대: ● 0:12 | ■ 멈추기 | 휴지통(취소)
+/// 녹화 중 막대: ● 0:12 | ⏸ | ■ 멈추기 | 휴지통(버리기). 일시정지 중이면 타이머가 멈추고 "일시정지됨"
 private struct RecordingControls: View {
-    let start: Date
+    let clock: RecordingClock
     let onStop: () -> Void
     let onCancel: () -> Void
+    let onTogglePause: () -> Void
 
     var body: some View {
         HStack(spacing: 10) {
-            SwiftUI.TimelineView(.periodic(from: start, by: 0.5)) { context in
-                let s = Int(context.date.timeIntervalSince(start))
+            SwiftUI.TimelineView(.periodic(from: clock.start, by: 0.5)) { context in
+                let s = Int(clock.elapsed(at: context.date))
+                let blink = Int(context.date.timeIntervalSince(clock.start) * 2) % 2 == 0
                 HStack(spacing: 6) {
-                    Circle().fill(Color.red).frame(width: 9, height: 9).opacity(s % 2 == 0 ? 1 : 0.35)
+                    if clock.isPaused {
+                        Image(systemName: "pause.fill").font(.caption).foregroundStyle(.yellow).opacity(blink ? 1 : 0.4)
+                    } else {
+                        Circle().fill(Color.red).frame(width: 9, height: 9).opacity(blink ? 1 : 0.35)
+                    }
                     Text(String(format: "%d:%02d", s / 60, s % 60)).font(.system(.body, design: .monospaced)).foregroundStyle(.white)
+                    if clock.isPaused { Text("일시정지됨").font(.caption).foregroundStyle(.yellow) }
                 }
             }
             Spacer(minLength: 0)
+            Button(action: onTogglePause) {
+                Image(systemName: clock.isPaused ? "play.fill" : "pause.fill").foregroundStyle(.white)
+            }
+            .buttonStyle(.borderless)
+            .help(clock.isPaused ? "이어서 녹화  ⌥⇧P" : "일시정지  ⌥⇧P")
             Button(action: onStop) {
                 Label("멈추기", systemImage: "stop.fill").font(.callout.bold())
             }

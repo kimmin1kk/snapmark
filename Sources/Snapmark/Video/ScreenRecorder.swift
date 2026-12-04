@@ -1,10 +1,37 @@
 import AVFoundation
 import AppKit
+import Observation
 import ScreenCaptureKit
 import SnapmarkCore
 
+/// 녹화 시간: 일시정지한 시간은 빼고 센다 (녹화 막대·메뉴 막대 타이머가 같이 본다)
+@MainActor
+@Observable
+final class RecordingClock {
+    let start = Date()
+    private(set) var pausedAt: Date?
+    private(set) var pausedTotal: TimeInterval = 0
+
+    var isPaused: Bool { pausedAt != nil }
+
+    func elapsed(at now: Date = Date()) -> TimeInterval {
+        let pausedNow = pausedAt.map { now.timeIntervalSince($0) } ?? 0
+        return max(0, now.timeIntervalSince(start) - pausedTotal - pausedNow)
+    }
+
+    func pause() { if pausedAt == nil { pausedAt = Date() } }
+
+    func resume() {
+        guard let p = pausedAt else { return }
+        pausedTotal += Date().timeIntervalSince(p)
+        pausedAt = nil
+    }
+}
+
 /// 화면·영역·창을 파일로 녹화한다 (ScreenCaptureKit의 SCRecordingOutput).
-/// 시스템 소리와 마이크를 함께 담고, 커서 기록은 CursorTracker가 따로 남긴다
+/// 시스템 소리와 마이크를 함께 담고, 커서 기록은 CursorTracker가 따로 남긴다.
+/// SCRecordingOutput에는 일시정지가 없어서, 일시정지하면 그때까지를 조각 파일로 끊고 계속하면 새 조각에 녹화한다.
+/// 멈추면 조각들을 다시 인코딩하지 않고(passthrough) 이어 붙여 recording.mov 하나로 만든다
 @available(macOS 26.0, *)
 @MainActor
 final class ScreenRecorder: NSObject, SCRecordingOutputDelegate {
@@ -14,13 +41,22 @@ final class ScreenRecorder: NSObject, SCRecordingOutputDelegate {
     }
 
     let folder: URL
+    let clock = RecordingClock()
     private let target: RecordTarget
     private let tracker: CursorTracker
     private var stream: SCStream?
     private var output: SCRecordingOutput?
-    private(set) var startedAt: Date?
+    private var segments: [URL] = []
+    /// 아직 파일 마무리가 안 끝난 조각 수
+    private var unfinished = 0
+    private var stopping = false
+    private var discarding = false
+    private var finalized = false
+    private var trackerStarted = false
 
-    /// 녹화가 끝나고 파일과 기록이 저장되면 폴더를 넘긴다
+    var isPaused: Bool { clock.isPaused }
+
+    /// 녹화가 끝나고 파일과 기록이 저장되면 폴더를 넘긴다 (버렸으면 CancellationError)
     var onFinished: ((Result<URL, Error>) -> Void)?
 
     init(target: RecordTarget, folder: URL) {
@@ -43,7 +79,7 @@ final class ScreenRecorder: NSObject, SCRecordingOutputDelegate {
             guard let display = content.displays.first(where: { $0.displayID == target.displayID }) else {
                 throw RecorderError.displayNotFound
             }
-            // Snapmark 자신의 창(편집기 등)은 녹화에서 뺀다
+            // Snapmark 자신의 창(녹화 테두리·막대, 편집기)은 녹화에서 뺀다
             let me = content.applications.filter { $0.bundleIdentifier == Bundle.main.bundleIdentifier }
             filter = SCContentFilter(display: display, excludingApplications: me, exceptingWindows: [])
             let scale = CGFloat(filter.pointPixelScale)
@@ -58,27 +94,70 @@ final class ScreenRecorder: NSObject, SCRecordingOutputDelegate {
         config.excludesCurrentProcessAudio = true
         config.captureMicrophone = microphone
 
-        let recordingConfig = SCRecordingOutputConfiguration()
-        recordingConfig.outputURL = RecordingStore.recordingURL(in: folder)
-        recordingConfig.outputFileType = .mov
-        recordingConfig.videoCodecType = .h264
-        let output = SCRecordingOutput(configuration: recordingConfig, delegate: self)
-
         let stream = SCStream(filter: filter, configuration: config, delegate: nil)
+        let output = makeSegmentOutput()
         try stream.addRecordingOutput(output)
         try await stream.startCapture()
         self.stream = stream
         self.output = output
     }
 
+    /// 다음 조각 파일로 녹화하는 출력
+    private func makeSegmentOutput() -> SCRecordingOutput {
+        let url = folder.appendingPathComponent("segment-\(segments.count + 1).mov")
+        segments.append(url)
+        unfinished += 1
+        let config = SCRecordingOutputConfiguration()
+        config.outputURL = url
+        config.outputFileType = .mov
+        config.videoCodecType = .h264
+        return SCRecordingOutput(configuration: config, delegate: self)
+    }
+
+    // MARK: - 일시정지 / 계속 / 멈추기
+
+    /// 지금 조각을 마무리하고 쉰다 (화면 캡처는 계속 켜 둔다)
+    func pause() {
+        guard !isPaused, !stopping, let stream, let output else { return }
+        clock.pause()
+        tracker.pause()
+        try? stream.removeRecordingOutput(output)
+        self.output = nil
+    }
+
+    /// 새 조각에 이어서 녹화한다
+    func resume() {
+        guard isPaused, !stopping, let stream else { return }
+        let output = makeSegmentOutput()
+        do {
+            try stream.addRecordingOutput(output)
+            self.output = output
+            clock.resume()
+        } catch {
+            unfinished -= 1
+            segments.removeLast()
+            report(.failure(error))
+        }
+    }
+
+    func togglePause() { isPaused ? resume() : pause() }
+
     func stop() {
+        guard !stopping else { return }
+        stopping = true
         tracker.stop()
-        guard let stream else { return }
-        Task { try? await stream.stopCapture() }
+        if let stream { Task { try? await stream.stopCapture() } }
+        finalizeIfDone()
+        // 안전장치: 조각 마무리 알림이 5초 안에 다 오지 않으면, 이미 쓰인 파일로 마무리한다
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(5))
+            guard let self, !self.finalized else { return }
+            self.unfinished = 0
+            self.finalizeIfDone()
+        }
     }
 
     /// 녹화를 버린다: 멈추고 폴더를 지운 뒤 CancellationError로 끝낸다
-    private var discarding = false
     func discard() {
         discarding = true
         stop()
@@ -91,30 +170,85 @@ final class ScreenRecorder: NSObject, SCRecordingOutputDelegate {
 
     nonisolated func recordingOutputDidStartRecording(_ recordingOutput: SCRecordingOutput) {
         Task { @MainActor in
-            self.startedAt = Date()
-            self.tracker.start()
+            if self.trackerStarted { self.tracker.resume() } else { self.tracker.start(); self.trackerStarted = true }
         }
     }
 
     nonisolated func recordingOutput(_ recordingOutput: SCRecordingOutput, didFailWithError error: Error) {
         Task { @MainActor in
             self.tracker.stop()
-            self.onFinished?(.failure(error))
-            self.onFinished = nil
+            self.report(.failure(error))
         }
     }
 
     nonisolated func recordingOutputDidFinishRecording(_ recordingOutput: SCRecordingOutput) {
         Task { @MainActor in
-            if self.discarding {
-                try? FileManager.default.removeItem(at: self.folder)
-                self.onFinished?(.failure(CancellationError()))
-            } else {
-                await self.saveSidecars()
-                self.onFinished?(.success(self.folder))
-            }
-            self.onFinished = nil
+            self.unfinished = max(0, self.unfinished - 1)
+            self.finalizeIfDone()
         }
+    }
+
+    // MARK: - 마무리
+
+    /// 멈추기를 눌렀고 모든 조각 파일이 마무리됐으면 하나로 합치고 저장한다
+    private func finalizeIfDone() {
+        guard stopping, unfinished == 0, !finalized else { return }
+        finalized = true
+        Task { @MainActor in
+            if discarding {
+                try? FileManager.default.removeItem(at: folder)
+                report(.failure(CancellationError()))
+                return
+            }
+            do {
+                try await mergeSegments()
+                await saveSidecars()
+                report(.success(folder))
+            } catch {
+                report(.failure(error))
+            }
+        }
+    }
+
+    private func report(_ result: Result<URL, Error>) {
+        onFinished?(result)
+        onFinished = nil
+    }
+
+    /// 조각들을 recording.mov 하나로 잇는다 (하나면 이름만 바꾼다)
+    private func mergeSegments() async throws {
+        let dest = RecordingStore.recordingURL(in: folder)
+        let files = segments.filter { FileManager.default.fileExists(atPath: $0.path) }
+        if files.count == 1 {
+            try FileManager.default.moveItem(at: files[0], to: dest)
+            return
+        }
+        let composition = AVMutableComposition()
+        var video: AVMutableCompositionTrack?
+        var audio: [AVMutableCompositionTrack] = []
+        var cursor = CMTime.zero
+        for url in files {
+            let asset = AVURLAsset(url: url)
+            let duration = try await asset.load(.duration)
+            guard duration > .zero else { continue }
+            let range = CMTimeRange(start: .zero, duration: duration)
+            if let track = try await asset.loadTracks(withMediaType: .video).first {
+                if video == nil { video = composition.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid) }
+                try video?.insertTimeRange(range, of: track, at: cursor)
+            }
+            for (k, track) in try await asset.loadTracks(withMediaType: .audio).enumerated() {
+                while audio.count <= k {
+                    audio.append(composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid)!)
+                }
+                try? audio[k].insertTimeRange(range, of: track, at: cursor)
+            }
+            cursor = cursor + duration
+        }
+        guard let session = AVAssetExportSession(asset: composition, presetName: AVAssetExportPresetPassthrough) else {
+            throw CocoaError(.fileWriteUnknown)
+        }
+        try await session.export(to: dest, as: .mov)
+        for url in files { try? FileManager.default.removeItem(at: url) }
     }
 
     /// 커서 기록과 첫 편집 상태(자동 확대 포함)를 저장한다

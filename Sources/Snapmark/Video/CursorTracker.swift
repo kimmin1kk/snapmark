@@ -10,12 +10,17 @@ final class CursorTracker {
     private var timer: Timer?
     private var monitor: Any?
     private var startTime: CFTimeInterval = 0
+    /// 일시정지한 시간 합계와 지금 쉬기 시작한 시각 (녹화 파일에서는 쉰 시간이 빠지므로 기록 시간에서도 뺀다)
+    private var pausedTotal: CFTimeInterval = 0
+    private var pausedAt: CFTimeInterval?
     private(set) var track = CursorTrack()
 
     init(target: RecordTarget) { self.target = target }
 
     func start() {
         startTime = CACurrentMediaTime()
+        pausedTotal = 0
+        pausedAt = nil
         track = CursorTrack()
         let timer = Timer(timeInterval: 1.0 / 60, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.sample(click: false) }
@@ -34,8 +39,19 @@ final class CursorTracker {
         monitor = nil
     }
 
+    func pause() {
+        if pausedAt == nil { pausedAt = CACurrentMediaTime() }
+    }
+
+    func resume() {
+        guard let p = pausedAt else { return }
+        pausedTotal += CACurrentMediaTime() - p
+        pausedAt = nil
+    }
+
     private func sample(click: Bool) {
-        let t = CACurrentMediaTime() - startTime
+        guard pausedAt == nil else { return }
+        let t = CACurrentMediaTime() - startTime - pausedTotal
         let p = normalized(NSEvent.mouseLocation)
         let s = CursorSample(t: t, x: p.x, y: p.y)
         if click { track.clicks.append(s) } else { track.samples.append(s) }

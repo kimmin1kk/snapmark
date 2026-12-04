@@ -73,7 +73,8 @@ On first launch, allow **Screen & System Audio Recording** in System Settings �
 
 - **Record, then polish.** <sub>macOS 26+</sub><br>
   <kbd>⌥</kbd> <kbd>⇧</kbd> <kbd>R</kbd> picks a window, an area or the whole screen the same way, and records it with system audio and your microphone.<br>
-  A 3-second countdown, a dashed red frame around what is being recorded, and a floating bar with the timer, **Stop** and **Discard** (none of it ends up in the video).<br>
+  A 3-second countdown, a dashed red frame around what is being recorded, and a floating bar with the timer, **Pause**, **Stop** and **Discard** (none of it ends up in the video).<br>
+  Pause and resume as often as you like with the bar, the menu or <kbd>⌥</kbd> <kbd>⇧</kbd> <kbd>P</kbd>; the pieces are joined into one recording without re-encoding, and cursor clicks stay in sync.<br>
   Stop with the bar, the menu bar timer or <kbd>⌥</kbd> <kbd>⇧</kbd> <kbd>R</kbd>; the editor opens right away.
 
 - **Auto zoom on clicks.**<br>
@@ -129,6 +130,7 @@ Press a tool key again to put the tool down; with no tool, dragging inside the s
 | Recording | | Editor | |
 |:--:|:--|:--:|:--|
 | <kbd>⌥</kbd> <kbd>⇧</kbd> <kbd>R</kbd> | Choose what to record / stop | <kbd>Space</kbd> | Play / pause |
+| <kbd>⌥</kbd> <kbd>⇧</kbd> <kbd>P</kbd> | Pause / resume recording | | |
 | click | Window under cursor | <kbd>S</kbd> | Split at playhead |
 | drag | Area | <kbd>Z</kbd> | Add zoom at playhead |
 | click empty space | Whole screen | <kbd>Esc</kbd> | Cancel | <kbd>T</kbd> | Add text at playhead |
@@ -157,7 +159,7 @@ Shortcuts are read by key position, so they work with any input source (for exam
 
 ## Troubleshooting
 
-- **<kbd>⌥</kbd> <kbd>A</kbd> or <kbd>⌥</kbd> <kbd>⇧</kbd> <kbd>R</kbd> does nothing.** Another app (iShot, for example) already owns the shortcut. Quit it or change its shortcut, then choose **단축키 다시 등록** (register shortcuts again) from the Snapmark menu.
+- **<kbd>⌥</kbd> <kbd>A</kbd>, <kbd>⌥</kbd> <kbd>⇧</kbd> <kbd>R</kbd> or <kbd>⌥</kbd> <kbd>⇧</kbd> <kbd>P</kbd> does nothing.** Another app (iShot, for example) already owns the shortcut. Quit it or change its shortcut, then choose **단축키 다시 등록** (register shortcuts again) from the Snapmark menu.
 - **Where are my recordings?** Each recording is a folder in `~/Movies/Snapmark` (change it under **저장 위치** in the menu; existing recordings stay where they are) with the raw `recording.mov`, `cursor.json` (cursor and clicks) and `project.json` (your edits). Exports land next to them. Reopen one with **녹화 열어서 편집…** in the menu.
 - **Screen recording is on in System Settings, but capture still fails.** The app was rebuilt with a different signature, and macOS keeps the permission tied to the old build. Run `scripts/setup-signing.sh` once so every build is signed with the same local certificate, rebuild, then run `tccutil reset ScreenCapture dev.snapmark.app`, reopen Snapmark and allow it again.
 - **Start at login.** Toggle **로그인 시 자동 실행** in the Snapmark menu.
@@ -184,7 +186,7 @@ Shortcuts are read by key position, so they work with any input source (for exam
 - [x] Media library, multitrack timeline (video, zoom, text, audio), reorder and snapping
 - [x] Output aspect ratios (16:9, 9:16, 1:1, 4:3)
 - [x] Text and captions, fades, per-clip volume, background music
-- [x] Recording frame, countdown, stop and discard bar
+- [x] Recording frame, countdown, pause, stop and discard bar
 - [ ] Transitions between clips
 - [ ] Smoother cursor (re-drawn cursor, size, click highlight)
 - [ ] Auto captions from speech
@@ -233,7 +235,7 @@ Sources/Snapmark/       the menu bar app
   Fonts.swift             text font list and remembered font
   SaveLocation.swift      screenshot and recording folders (default or chosen)
   Output.swift            clipboard and PNG
-  Video/ScreenRecorder.swift   ScreenCaptureKit recording to a file
+  Video/ScreenRecorder.swift   ScreenCaptureKit recording, pause as file segments joined on stop
   Video/CursorTracker.swift    cursor and clicks while recording
   Video/CompositionBuilder.swift  media → AVComposition, custom compositor (any canvas size), audio mix
   Video/Exporter.swift         MP4 and GIF
@@ -243,7 +245,7 @@ Sources/Snapmark/       the menu bar app
   Video/TimelineView.swift     multitrack timeline, trimming, reordering, snapping
   Video/InspectorView.swift    clip, text, audio, zoom and project settings, export
   Video/EditorWindow.swift     editor window and keys
-  Video/RecordingIndicator.swift  recording frame, countdown, stop and discard bar
+  Video/RecordingIndicator.swift  recording frame, countdown, pause, stop and discard bar
 ```
 
 <br>

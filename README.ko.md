@@ -73,7 +73,8 @@ scripts/bundle.sh --install     # Snapmark.app을 만들어 ~/Applications 에 �
 
 - **녹화하고 다듬기.** <sub>macOS 26 이상</sub><br>
   <kbd>⌥</kbd> <kbd>⇧</kbd> <kbd>R</kbd>로 스크린샷과 같은 방식으로 창·영역·화면 전체를 고르면, 시스템 소리와 마이크까지 함께 녹화합니다.<br>
-  3초 카운트다운 뒤 녹화 영역 둘레에 빨간 점선 테두리가 생기고, 타이머·**멈추기**·**버리기** 막대가 뜹니다 (영상에는 찍히지 않습니다).<br>
+  3초 카운트다운 뒤 녹화 영역 둘레에 빨간 점선 테두리가 생기고, 타이머·**일시정지**·**멈추기**·**버리기** 막대가 뜹니다 (영상에는 찍히지 않습니다).<br>
+  막대, 메뉴, <kbd>⌥</kbd> <kbd>⇧</kbd> <kbd>P</kbd>로 몇 번이든 쉬었다 이어 찍을 수 있고, 조각은 다시 인코딩하지 않고 한 파일로 이어지며 클릭 기록도 맞춰집니다.<br>
   막대, 메뉴 막대 타이머, <kbd>⌥</kbd> <kbd>⇧</kbd> <kbd>R</kbd> 중 무엇으로 멈춰도 편집기가 바로 열립니다.
 
 - **클릭하면 자동 확대.**<br>
@@ -129,6 +130,7 @@ scripts/bundle.sh --install     # Snapmark.app을 만들어 ~/Applications 에 �
 | 녹화 | | 편집기 | |
 |:--:|:--|:--:|:--|
 | <kbd>⌥</kbd> <kbd>⇧</kbd> <kbd>R</kbd> | 녹화할 곳 고르기 / 멈추기 | <kbd>Space</kbd> | 재생 / 일시 정지 |
+| <kbd>⌥</kbd> <kbd>⇧</kbd> <kbd>P</kbd> | 녹화 일시정지 / 계속 | | |
 | 클릭 | 커서 아래 창 | <kbd>S</kbd> | 재생 위치에서 나누기 |
 | 드래그 | 영역 | <kbd>Z</kbd> | 재생 위치에 확대 넣기 |
 | 빈 곳 클릭 | 화면 전체 | <kbd>Esc</kbd> | 취소 | <kbd>T</kbd> | 재생 위치에 텍스트 넣기 |
@@ -157,7 +159,7 @@ scripts/bundle.sh --install     # Snapmark.app을 만들어 ~/Applications 에 �
 
 ## 문제 해결
 
-- **<kbd>⌥</kbd> <kbd>A</kbd>나 <kbd>⌥</kbd> <kbd>⇧</kbd> <kbd>R</kbd>가 안 먹어요.** 다른 앱(예: iShot)이 단축키를 쥐고 있습니다. 그 앱을 끄거나 단축키를 바꾼 뒤, Snapmark 메뉴에서 **단축키 다시 등록**을 누르세요.
+- **<kbd>⌥</kbd> <kbd>A</kbd>, <kbd>⌥</kbd> <kbd>⇧</kbd> <kbd>R</kbd>, <kbd>⌥</kbd> <kbd>⇧</kbd> <kbd>P</kbd>가 안 먹어요.** 다른 앱(예: iShot)이 단축키를 쥐고 있습니다. 그 앱을 끄거나 단축키를 바꾼 뒤, Snapmark 메뉴에서 **단축키 다시 등록**을 누르세요.
 - **녹화는 어디 있나요?** 녹화마다 `~/Movies/Snapmark` 안에 폴더가 생기고(메뉴의 **저장 위치**에서 바꿀 수 있고, 이미 있는 녹화는 옮기지 않습니다), 원본 `recording.mov`, 커서·클릭 기록 `cursor.json`, 편집 상태 `project.json`이 들어 있습니다. 내보낸 파일은 그 옆에 저장됩니다. 메뉴의 **녹화 열어서 편집…**으로 다시 엽니다.
 - **설정에서 화면 기록을 켜 뒀는데 캡처가 안 돼요.** 다시 빌드하면서 서명이 바뀌어, macOS가 권한을 예전 빌드에 묶어 두고 있는 것입니다. `scripts/setup-signing.sh`를 한 번 실행해 모든 빌드를 같은 로컬 인증서로 서명하게 하고, 다시 빌드한 뒤 `tccutil reset ScreenCapture dev.snapmark.app`을 실행하고 Snapmark를 다시 열어 허용하세요.
 - **로그인할 때 자동 실행.** Snapmark 메뉴에서 켭니다.
@@ -184,7 +186,7 @@ scripts/bundle.sh --install     # Snapmark.app을 만들어 ~/Applications 에 �
 - [x] 미디어 라이브러리, 멀티트랙 타임라인(영상·확대·텍스트·오디오), 순서 바꾸기, 붙이기
 - [x] 화면 비율 (16:9, 9:16, 1:1, 4:3)
 - [x] 텍스트·자막, 페이드, 클립 볼륨, 배경음악
-- [x] 녹화 영역 테두리, 카운트다운, 멈추기·버리기 막대
+- [x] 녹화 영역 테두리, 카운트다운, 일시정지·멈추기·버리기 막대
 - [ ] 클립 사이 전환 효과
 - [ ] 더 부드러운 커서 (커서 다시 그리기, 크기, 클릭 표시)
 - [ ] 음성으로 자동 자막
@@ -232,7 +234,7 @@ Sources/Snapmark/       메뉴 막대 앱
   Fonts.swift             텍스트 서체 목록, 마지막 서체 기억
   SaveLocation.swift      스크린샷·녹화 저장 폴더 (기본 또는 직접 고른 곳)
   Output.swift            클립보드, PNG
-  Video/ScreenRecorder.swift   ScreenCaptureKit으로 파일 녹화
+  Video/ScreenRecorder.swift   ScreenCaptureKit 녹화, 일시정지는 조각 파일로 끊었다가 멈출 때 이어 붙임
   Video/CursorTracker.swift    녹화 중 커서·클릭 기록
   Video/CompositionBuilder.swift  미디어 → AVComposition, 직접 만든 합성기(아무 캔버스 크기), 오디오 믹스
   Video/Exporter.swift         MP4, GIF
@@ -242,7 +244,7 @@ Sources/Snapmark/       메뉴 막대 앱
   Video/TimelineView.swift     멀티트랙 타임라인, 다듬기, 순서 바꾸기, 붙이기
   Video/InspectorView.swift    클립·텍스트·오디오·확대·프로젝트 설정, 내보내기
   Video/EditorWindow.swift     편집기 창과 단축키
-  Video/RecordingIndicator.swift  녹화 영역 테두리, 카운트다운, 멈추기·버리기 막대
+  Video/RecordingIndicator.swift  녹화 영역 테두리, 카운트다운, 일시정지·멈추기·버리기 막대
 ```
 
 <br>

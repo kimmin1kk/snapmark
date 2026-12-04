@@ -8,6 +8,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var statusItem: NSStatusItem!
     private var hotKey: HotKey?
     private var recordHotKey: HotKey?
+    private var pauseHotKey: HotKey?
     private var session: CaptureSession?
     private var capturing = false
 
@@ -34,6 +35,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         recordHotKey = HotKey(keyCode: kVK_ANSI_R, modifiers: optionKey | shiftKey) { [weak self] in
             self?.toggleRecording()
+        }
+        pauseHotKey = HotKey(keyCode: kVK_ANSI_P, modifiers: optionKey | shiftKey) { [weak self] in
+            self?.togglePauseRecording()
         }
 
         let menu = NSMenu()
@@ -66,6 +70,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             stop.keyEquivalentModifierMask = [.option, .shift]
             stop.target = self
             menu.addItem(stop)
+            if #available(macOS 26.0, *), let r = recorder as? ScreenRecorder {
+                let pause = NSMenuItem(title: r.isPaused ? "녹화 계속" : "녹화 일시정지", action: #selector(togglePauseFromMenu), keyEquivalent: "p")
+                pause.keyEquivalentModifierMask = [.option, .shift]
+                pause.target = self
+                menu.addItem(pause)
+            }
             menu.addItem(.separator())
         }
 
@@ -87,8 +97,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
         }
 
-        if hotKey == nil || recordHotKey == nil {
-            let which = [hotKey == nil ? "⌥A" : nil, recordHotKey == nil ? "⌥⇧R" : nil].compactMap { $0 }.joined(separator: ", ")
+        if hotKey == nil || recordHotKey == nil || pauseHotKey == nil {
+            let which = [hotKey == nil ? "⌥A" : nil, recordHotKey == nil ? "⌥⇧R" : nil, pauseHotKey == nil ? "⌥⇧P" : nil]
+                .compactMap { $0 }.joined(separator: ", ")
             let warn = NSMenuItem(title: "\(which) 등록 실패: 다른 앱(iShot 등)이 쓰는 중", action: nil, keyEquivalent: "")
             warn.isEnabled = false
             menu.addItem(warn)
@@ -147,6 +158,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in self?.startCapture(mode: .screenshot) }
     }
 
+    @objc private func togglePauseFromMenu() { togglePauseRecording() }
+
+    func togglePauseRecording() {
+        guard #available(macOS 26.0, *), let r = recorder as? ScreenRecorder else { return }
+        r.togglePause()
+        (indicator as? RecordingIndicator)?.setPaused(r.isPaused)
+    }
+
     @objc private func toggleRecordingFromMenu() {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in self?.toggleRecording() }
     }
@@ -157,6 +176,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         if recordHotKey == nil {
             recordHotKey = HotKey(keyCode: kVK_ANSI_R, modifiers: optionKey | shiftKey) { [weak self] in self?.toggleRecording() }
+        }
+        if pauseHotKey == nil {
+            pauseHotKey = HotKey(keyCode: kVK_ANSI_P, modifiers: optionKey | shiftKey) { [weak self] in self?.togglePauseRecording() }
         }
     }
 
@@ -340,10 +362,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 }
                 indicator.onStop = { [weak r] in r?.stop() }
                 indicator.onCancel = { [weak r] in r?.discard() }
+                indicator.onTogglePause = { [weak self] in self?.togglePauseRecording() }
                 recorder = r
-                let start = Date()
-                showRecordingIcon(since: start)
-                indicator.showRecording(since: start)
+                showRecordingIcon(clock: r.clock)
+                indicator.showRecording(clock: r.clock)
                 try await r.start(microphone: mic)
             } catch {
                 recorder = nil
@@ -367,15 +389,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     /// 메뉴 막대 아이콘을 빨간 녹화 표시와 경과 시간으로 바꾼다. 아이콘을 누르면 메뉴에서 멈출 수 있다
-    private func showRecordingIcon(since start: Date) {
-        let icon = NSImage(systemSymbolName: "record.circle.fill", accessibilityDescription: "녹화 중")
-        icon?.isTemplate = true
-        statusItem.button?.image = icon
-        statusItem.button?.contentTintColor = .systemRed
-        statusItem.button?.imagePosition = .imageLeading
+    private func showRecordingIcon(clock: RecordingClock) {
         let update = { [weak self] in
-            let s = Int(Date().timeIntervalSince(start))
-            self?.statusItem.button?.title = String(format: " %d:%02d", s / 60, s % 60)
+            guard let self else { return }
+            let s = Int(clock.elapsed())
+            let icon = NSImage(systemSymbolName: clock.isPaused ? "pause.circle.fill" : "record.circle.fill", accessibilityDescription: "녹화 중")
+            icon?.isTemplate = true
+            self.statusItem.button?.image = icon
+            self.statusItem.button?.contentTintColor = clock.isPaused ? .systemYellow : .systemRed
+            self.statusItem.button?.imagePosition = .imageLeading
+            self.statusItem.button?.title = String(format: " %d:%02d", s / 60, s % 60)
         }
         update()
         recordTimer?.invalidate()
