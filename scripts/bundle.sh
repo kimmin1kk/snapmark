@@ -1,14 +1,19 @@
 #!/bin/zsh
 # Snapmark.app을 만든다.  사용법: scripts/bundle.sh [--install]
 #   --install  ~/Applications 로 복사하고 실행
+# 환경 변수
+#   SNAPMARK_VERSION=0.4.1   앱 버전 (배포 자동화가 태그에서 넣는다)
+#   UNIVERSAL=1              Apple Silicon + Intel 둘 다 담은 앱으로 빌드
 set -euo pipefail
 cd "${0:A:h}/.."
 
-VERSION="0.4.0"
+VERSION="${SNAPMARK_VERSION:-0.4.0}"
 APP="build/Snapmark.app"
 
-swift build -c release
-BIN="$(swift build -c release --show-bin-path)/Snapmark"
+ARCH_FLAGS=()
+[[ "${UNIVERSAL:-0}" == "1" ]] && ARCH_FLAGS=(--arch arm64 --arch x86_64)
+swift build -c release "${ARCH_FLAGS[@]}"
+BIN="$(swift build -c release "${ARCH_FLAGS[@]}" --show-bin-path)/Snapmark"
 
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
