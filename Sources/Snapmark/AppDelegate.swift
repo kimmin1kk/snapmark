@@ -116,6 +116,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             menu.addItem(movies)
         }
 
+        // 자주 쓰는 색을 바꿨을 때만 보인다 (메뉴는 항목을 자동으로 켜서 isEnabled로는 끌 수 없다)
+        if !PaletteMemory.isDefault {
+            let resetPalette = NSMenuItem(title: "자주 쓰는 색 기본값으로", action: #selector(resetPalette), keyEquivalent: "")
+            resetPalette.target = self
+            menu.addItem(resetPalette)
+        }
+
         let folder = NSMenuItem(title: "스크린샷 폴더 열기", action: #selector(openFolder), keyEquivalent: "")
         folder.target = self
         menu.addItem(folder)
@@ -148,6 +155,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func toggleMicrophone() { recordMicrophone.toggle() }
+
+    @objc private func resetPalette() { PaletteMemory.reset() }
 
     @objc private func openPrivacySettings() {
         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture") {

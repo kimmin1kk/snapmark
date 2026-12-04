@@ -42,3 +42,24 @@ enum SizeMemory {
         for (kind, v) in sizes { UserDefaults.standard.set(Double(v), forKey: key(kind)) }
     }
 }
+
+/// 자주 쓰는 색 6칸을 기억한다. 처음에는 기본 팔레트
+enum PaletteMemory {
+    private static let key = "palette"
+
+    static var colors: [RGBA] {
+        get {
+            guard let raw = UserDefaults.standard.array(forKey: key) as? [[Double]], raw.count == RGBA.palette.count,
+                  raw.allSatisfy({ $0.count == 3 })
+            else { return RGBA.palette }
+            return raw.map { RGBA(r: $0[0], g: $0[1], b: $0[2]) }
+        }
+        set {
+            UserDefaults.standard.set(newValue.map { [Double($0.r), Double($0.g), Double($0.b)] }, forKey: key)
+        }
+    }
+
+    static var isDefault: Bool { colors == RGBA.palette }
+
+    static func reset() { UserDefaults.standard.removeObject(forKey: key) }
+}

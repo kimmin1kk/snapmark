@@ -52,7 +52,8 @@ On first launch, allow **Screen & System Audio Recording** in System Settings �
   The toolbar sticks to your selection: rectangle, ellipse, arrow, line, mosaic, text.<br>
   One key per tool, <kbd>1</kbd>–<kbd>6</kbd> for preset colors, <kbd>⇧</kbd> snaps lines to 45° and shapes to squares.<br>
   Need another color? <kbd>C</kbd> opens the macOS color panel right next to the toolbar: wheel, sliders, your saved colors, and an eyedropper for the frozen screen.<br>
-  The last color you used is remembered for the next capture.
+  The last color you used is remembered for the next capture.<br>
+  Right-click any of the six preset swatches to change it from the color panel; your palette is kept for <kbd>1</kbd>–<kbd>6</kbd> and future captures (reset it from the menu).
 
 - **Text you can come back to.**<br>
   Click a text with the text tool (or double-click it with no tool) to edit it again; color, size and font changes apply while you type.<br>
@@ -105,9 +106,9 @@ On first launch, allow **Screen & System Audio Recording** in System Settings �
 | drag inside | Move selection | <kbd>L</kbd> | Line | <kbd>⌘</kbd> <kbd>S</kbd> | Save PNG |
 | <kbd>⇧</kbd> | Square / 45° | <kbd>M</kbd> | Mosaic | <kbd>⌘</kbd> <kbd>Z</kbd> | Undo |
 | | | <kbd>T</kbd> | Text (click a text to edit it) | <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>Z</kbd> | Redo |
-| | | <kbd>1</kbd>–<kbd>6</kbd> | Preset color | <kbd>Esc</kbd> | Cancel |
+| | | <kbd>1</kbd>–<kbd>6</kbd> | Preset color (right-click a swatch to change it) | <kbd>Esc</kbd> | Cancel |
 | | | <kbd>C</kbd> | Color panel | | |
-| | | <kbd>[</kbd> <kbd>]</kbd> | Size / strength | right-click | Cancel |
+| | | <kbd>[</kbd> <kbd>]</kbd> | Size / strength | right-click | Cancel (outside the swatches) |
 
 </div>
 
@@ -157,6 +158,7 @@ Shortcuts are read by key position, so they work with any input source (for exam
 - [x] Adjustable mosaic strength, stroke width and text size
 - [ ] Resize handles on the selection
 - [x] Edit text again, choose its font
+- [x] Editable preset colors
 - [ ] Select, move and delete annotations
 - [ ] Settings: shortcut and save folder
 - [ ] English UI (menus and tooltips are Korean for now)
@@ -208,7 +210,7 @@ Sources/Snapmark/       the menu bar app
   Capture.swift           ScreenCaptureKit display and window capture
   Overlay.swift           per-display overlay panels and the capture session
   OverlayView.swift       selection, drawing, toolbar, text input
-  ColorMemory.swift       color panel conversion, remembered color and sizes
+  ColorMemory.swift       color panel conversion, remembered color, sizes and palette
   Fonts.swift             text font list and remembered font
   Output.swift            clipboard and PNG
   Video/ScreenRecorder.swift   ScreenCaptureKit recording to a file

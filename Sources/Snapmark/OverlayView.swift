@@ -59,6 +59,10 @@ final class OverlayView: NSView, NSTextFieldDelegate {
     }
     /// 툴바에 붙는 서체 목록이 열려 있으면 true
     private var fontListOpen = false
+    /// 자주 쓰는 색 6칸. 칸을 오른쪽 클릭해 바꾸고, 바꾼 색은 기억한다
+    private var palette: [RGBA] = PaletteMemory.colors
+    /// 색상 패널로 바꾸고 있는 칸 (nil이면 패널은 지금 색만 바꾼다)
+    private var editingPaletteSlot: Int?
 
     /// 도구 종류별 크기 (선 굵기, 글자 크기, 모자이크 칸). 마지막 값을 기억한다
     private var sizes: [Sizes.Kind: CGFloat] = SizeMemory.load()
@@ -305,7 +309,13 @@ final class OverlayView: NSView, NSTextFieldDelegate {
         needsDisplay = true
     }
 
+    /// 오른쪽 클릭: 자주 쓰는 색 칸 위면 그 칸 바꾸기, 아니면 캡처 취소
     override func rightMouseDown(with event: NSEvent) {
+        if phase == .editing, case .color(let i)? = toolbarHit(point(event)) {
+            openColorPanel(slot: i)
+            needsDisplay = true
+            return
+        }
         session?.cancel()
     }
 
@@ -366,8 +376,9 @@ final class OverlayView: NSView, NSTextFieldDelegate {
             currentSize += currentStep
         } else if key == "c" {
             openColorPanel()
-        } else if let n = Int(key), (1...RGBA.palette.count).contains(n) {
-            color = RGBA.palette[n - 1]
+        } else if let n = Int(key), (1...palette.count).contains(n) {
+            editingPaletteSlot = nil
+            color = palette[n - 1]
         }
         needsDisplay = true
     }
@@ -399,7 +410,9 @@ final class OverlayView: NSView, NSTextFieldDelegate {
             commitText()
             fontListOpen = false
             tool = (tool == t) ? nil : t
-        case .color(let i): color = RGBA.palette[i]
+        case .color(let i):
+            editingPaletteSlot = nil
+            color = palette[i]
         case .picker: openColorPanel()
         case .undo:
             commitText()
@@ -680,7 +693,7 @@ final class OverlayView: NSView, NSTextFieldDelegate {
         guard phase == .editing, let sel = selection else { return nil }
         let groups: [[Item]] = [
             Tool.allCases.map { .tool($0) },
-            RGBA.palette.indices.map { .color($0) } + [.picker],
+            palette.indices.map { .color($0) } + [.picker],
             [.undo, .close, .save, .copy],
         ]
         var width = pad * 2
@@ -769,13 +782,20 @@ final class OverlayView: NSView, NSTextFieldDelegate {
                 drawSymbol(Self.toolSymbols[t]!, in: rect, tint: selected ? .controlAccentColor : NSColor(white: 0.2, alpha: 1))
             case .color(let i):
                 let dot = rect.insetBy(dx: 8, dy: 8)
-                NSColor(cgColor: RGBA.palette[i].cgColor)?.setFill()
+                NSColor(cgColor: palette[i].cgColor)?.setFill()
                 let path = NSBezierPath(ovalIn: dot)
                 path.fill()
                 NSColor.black.withAlphaComponent(0.2).setStroke()
                 path.lineWidth = 1
                 path.stroke()
-                if RGBA.palette[i] == color {
+                if editingPaletteSlot == i {
+                    // 색상 패널로 바꾸는 중인 칸: 강조색 점선 고리
+                    let ring = NSBezierPath(ovalIn: rect.insetBy(dx: 3, dy: 3))
+                    ring.lineWidth = 2
+                    ring.setLineDash([3, 2], count: 2, phase: 0)
+                    NSColor.controlAccentColor.setStroke()
+                    ring.stroke()
+                } else if palette[i] == color {
                     let ring = NSBezierPath(ovalIn: rect.insetBy(dx: 4, dy: 4))
                     ring.lineWidth = 2
                     NSColor(white: 0.25, alpha: 1).setStroke()
@@ -804,7 +824,8 @@ final class OverlayView: NSView, NSTextFieldDelegate {
     private func tip(for item: Item) -> String {
         switch item {
         case .tool(let t): return "\(Self.toolNames[t]!)  \(t.shortcut.uppercased())"
-        case .color(let i): return "색  \(i + 1)"
+        case .color(let i):
+            return editingPaletteSlot == i ? "색상 패널에서 고르면 이 칸이 바뀝니다" : "색  \(i + 1)  ·  오른쪽 클릭으로 바꾸기"
         case .picker: return "색 고르기 (색상환·스포이드)  C"
         case .undo: return "실행 취소  ⌘Z"
         case .close: return "취소  Esc"
@@ -827,7 +848,7 @@ final class OverlayView: NSView, NSTextFieldDelegate {
             NSColor(hue: CGFloat(i) / CGFloat(segments), saturation: 0.85, brightness: 0.95, alpha: 1).setStroke()
             path.stroke()
         }
-        let custom = !RGBA.palette.contains(color)
+        let custom = !palette.contains(color)
         if custom {
             NSColor(cgColor: color.cgColor)?.setFill()
             NSBezierPath(ovalIn: ring.insetBy(dx: 4.5, dy: 4.5)).fill()
@@ -841,7 +862,10 @@ final class OverlayView: NSView, NSTextFieldDelegate {
     // MARK: - 색상 패널
 
     /// macOS 기본 색상 패널. 오버레이보다 위에 띄운다
-    private func openColorPanel() {
+    /// slot을 주면 그 자주 쓰는 색 칸을 바꾸고, 없으면 지금 색만 바꾼다
+    private func openColorPanel(slot: Int? = nil) {
+        editingPaletteSlot = slot
+        if let slot { color = palette[slot] }
         let panel = NSColorPanel.shared
         panel.showsAlpha = false
         panel.color = NSColor(cgColor: color.cgColor) ?? .systemRed
@@ -882,6 +906,10 @@ final class OverlayView: NSView, NSTextFieldDelegate {
 
     @objc private func colorPanelChanged(_ sender: NSColorPanel) {
         guard let rgba = RGBA(sender.color) else { return }
+        if let slot = editingPaletteSlot, palette.indices.contains(slot) {
+            palette[slot] = rgba
+            PaletteMemory.colors = palette
+        }
         color = rgba
         needsDisplay = true
     }
