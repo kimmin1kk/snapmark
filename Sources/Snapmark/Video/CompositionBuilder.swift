@@ -121,9 +121,21 @@ enum CompositionBuilder {
             return x
         }
 
+        // 마이크 파일도 만드는 동안 붙잡아 둔다 (풀리면 트랙을 넣을 수 없다)
+        var openedMics: [UUID: AVURLAsset] = [:]
+        func micAsset(_ id: UUID, _ url: URL) -> AVURLAsset {
+            if let x = openedMics[id] { return x }
+            let x = AVURLAsset(url: url)
+            openedMics[id] = x
+            return x
+        }
+
         let video = composition.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid)!
         var clipAudio: [AVMutableCompositionTrack] = []
         var clipAudioRanges: [(track: Int, range: CMTimeRange, clip: Clip)] = []
+        // 녹화와 따로 녹음한 마이크: 트랙 하나에 클립 순서대로 (영상 클립과 같이 잘리고 빨라진다)
+        var micTrack: AVMutableCompositionTrack?
+        var micRanges: [(range: CMTimeRange, clip: Clip)] = []
 
         // 트랙마다 지금까지 채운 끝 시간. 빈 구간만 있는 트랙은 timeRange가 유효하지 않을 수 있어서
         // (이미지 클립이 맨 앞일 때) AVFoundation에 묻지 않고 직접 기록한다
@@ -161,6 +173,24 @@ enum CompositionBuilder {
                     }
                     pad(clipAudio[k], to: cursor)
                     if (try? clipAudio[k].insertTimeRange(range, of: track, at: cursor)) != nil { filled.append(clipAudio[k]) }
+                }
+                if let micURL = media.micURL(relativeTo: folder),
+                   let micSource = try? await micAsset(media.id, micURL).loadTracks(withMediaType: .audio).first,
+                   let micDuration = try? await micSource.load(.timeRange).end {
+                    // 마이크 파일이 영상보다 조금 짧을 수 있어 있는 만큼만 넣는다
+                    let micRange = CMTimeRange(start: range.start, end: min(range.end, micDuration))
+                    if micRange.duration > .zero {
+                        if micTrack == nil {
+                            micTrack = composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid)
+                        }
+                        if let micTrack {
+                            pad(micTrack, to: cursor)
+                            if (try? micTrack.insertTimeRange(micRange, of: micSource, at: cursor)) != nil {
+                                filled.append(micTrack)
+                                micRanges.append((CMTimeRange(start: cursor, duration: length), clip))
+                            }
+                        }
+                    }
                 }
                 if abs(clip.speed - 1) > 0.001 {
                     output = CMTimeMultiplyByFloat64(length, multiplier: 1 / clip.speed)
@@ -224,6 +254,16 @@ enum CompositionBuilder {
             let p = AVMutableAudioMixInputParameters(track: track)
             for item in clipAudioRanges where item.track == k {
                 applyVolume(p, range: item.range, volume: Float(item.clip.volume) * master,
+                            fadeIn: item.clip.fadeIn, fadeOut: item.clip.fadeOut)
+            }
+            params.append(p)
+        }
+        if let micTrack {
+            let p = AVMutableAudioMixInputParameters(track: micTrack)
+            for item in micRanges {
+                // 배속이 걸린 클립은 출력 길이로 줄여서 볼륨 구간을 맞춘다
+                let out = CMTimeRange(start: item.range.start, duration: time(item.clip.outputDuration))
+                applyVolume(p, range: out, volume: Float(item.clip.micVolume) * master,
                             fadeIn: item.clip.fadeIn, fadeOut: item.clip.fadeOut)
             }
             params.append(p)

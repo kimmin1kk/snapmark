@@ -69,11 +69,19 @@ public struct MediaAsset: Codable, Equatable, Identifiable {
     public var hasAudio: Bool
     /// Snapmark로 녹화한 파일 (커서 기록이 있어 자동 확대를 쓸 수 있다)
     public var isRecording: Bool
+    /// 녹화와 함께 따로 녹음한 마이크 파일 (프로젝트 폴더 기준 상대 경로이거나 절대 경로). 영상 클립과 같이 잘리고 빨라진다
+    public var micPath: String?
 
     public init(id: UUID = UUID(), kind: Kind, path: String, name: String, duration: Double = 0,
-                width: Double = 0, height: Double = 0, hasAudio: Bool = false, isRecording: Bool = false) {
+                width: Double = 0, height: Double = 0, hasAudio: Bool = false, isRecording: Bool = false,
+                micPath: String? = nil) {
         self.id = id; self.kind = kind; self.path = path; self.name = name; self.duration = duration
         self.width = width; self.height = height; self.hasAudio = hasAudio; self.isRecording = isRecording
+        self.micPath = micPath
+    }
+
+    public func micURL(relativeTo folder: URL) -> URL? {
+        micPath.map { $0.hasPrefix("/") ? URL(fileURLWithPath: $0) : folder.appendingPathComponent($0) }
     }
 
     public var size: CGSize { CGSize(width: width, height: height) }
@@ -93,21 +101,23 @@ public struct Clip: Codable, Equatable, Identifiable {
     public var end: Double
     public var speed: Double
     public var volume: Double
+    /// 따로 녹음한 마이크 볼륨 (녹화 클립에만 쓰인다). volume은 영상 파일에 든 소리(시스템 소리)
+    public var micVolume: Double
     /// 클립 앞뒤에서 배경으로 스며들고 나오는 시간 (초)
     public var fadeIn: Double
     public var fadeOut: Double
 
     public init(id: UUID = UUID(), assetID: UUID = VideoProject.recordingAssetID, start: Double, end: Double,
-                speed: Double = 1, volume: Double = 1, fadeIn: Double = 0, fadeOut: Double = 0) {
+                speed: Double = 1, volume: Double = 1, micVolume: Double = 1, fadeIn: Double = 0, fadeOut: Double = 0) {
         self.id = id; self.assetID = assetID; self.start = start; self.end = end
-        self.speed = speed; self.volume = volume; self.fadeIn = fadeIn; self.fadeOut = fadeOut
+        self.speed = speed; self.volume = volume; self.micVolume = micVolume; self.fadeIn = fadeIn; self.fadeOut = fadeOut
     }
 
     public var sourceDuration: Double { end - start }
     public var outputDuration: Double { sourceDuration / speed }
 
     // 예전(v0.3) project.json에는 assetID, volume, 페이드가 없다
-    private enum CodingKeys: String, CodingKey { case id, assetID, start, end, speed, volume, fadeIn, fadeOut }
+    private enum CodingKeys: String, CodingKey { case id, assetID, start, end, speed, volume, micVolume, fadeIn, fadeOut }
     public init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
         id = try c.decode(UUID.self, forKey: .id)
@@ -116,6 +126,7 @@ public struct Clip: Codable, Equatable, Identifiable {
         end = try c.decode(Double.self, forKey: .end)
         speed = try c.decodeIfPresent(Double.self, forKey: .speed) ?? 1
         volume = try c.decodeIfPresent(Double.self, forKey: .volume) ?? 1
+        micVolume = try c.decodeIfPresent(Double.self, forKey: .micVolume) ?? 1
         fadeIn = try c.decodeIfPresent(Double.self, forKey: .fadeIn) ?? 0
         fadeOut = try c.decodeIfPresent(Double.self, forKey: .fadeOut) ?? 0
     }

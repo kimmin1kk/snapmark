@@ -382,3 +382,17 @@ private let size = CGSize(width: 400, height: 300)
                        format: .RGBA8, colorSpace: CGColorSpace(name: CGColorSpace.sRGB))
     #expect(px[1] < 250)
 }
+
+// MARK: - 마이크 분리
+
+@Test func micFieldsDecodeWithDefaultsAndRoundTrip() throws {
+    let old = try JSONDecoder().decode(Clip.self, from: Data(#"{"id":"22222222-0000-0000-0000-000000000001","start":0,"end":2}"#.utf8))
+    #expect(old.micVolume == 1)
+    var project = VideoProject.recording(duration: 5, width: 100, height: 100, hasAudio: true)
+    #expect(project.assets[0].micPath == nil)
+    project.assets[0].micPath = "mic.m4a"
+    project.clips[0].micVolume = 0.4
+    let back = try JSONDecoder().decode(VideoProject.self, from: JSONEncoder().encode(project))
+    #expect(back.assets[0].micPath == "mic.m4a" && back.clips[0].micVolume == 0.4)
+    #expect(back.assets[0].micURL(relativeTo: URL(fileURLWithPath: "/tmp/rec"))?.path == "/tmp/rec/mic.m4a")
+}

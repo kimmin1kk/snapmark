@@ -94,7 +94,7 @@ Needs Xcode 26 or later. `UNIVERSAL=1` builds for Apple Silicon and Intel.
   Cropping, flipping, mosaic and window compositing are covered by tests.
 
 - **Record, then polish.** <sub>macOS 26+</sub><br>
-  <kbd>⌥</kbd> <kbd>⇧</kbd> <kbd>R</kbd> picks a window, an area or the whole screen the same way, and records it with system audio and your microphone.<br>
+  <kbd>⌥</kbd> <kbd>⇧</kbd> <kbd>R</kbd> picks a window, an area or the whole screen the same way, and records it with system audio and your microphone, kept separate so you can set their levels independently in the editor.<br>
   A 3-second countdown, a dashed red frame around what is being recorded, and a floating bar with the timer, **Pause**, **Stop** and **Discard** (none of it ends up in the video).<br>
   Pause and resume as often as you like with the bar, the menu or <kbd>⌥</kbd> <kbd>⇧</kbd> <kbd>P</kbd>; the pieces are joined into one recording without re-encoding, and cursor clicks stay in sync.<br>
   Stop with the bar, the menu bar timer or <kbd>⌥</kbd> <kbd>⇧</kbd> <kbd>R</kbd>; the editor opens right away.
@@ -204,7 +204,7 @@ Shortcuts are read by key position, so they work with any input source (for exam
 ## Troubleshooting
 
 - **<kbd>⌥</kbd> <kbd>A</kbd>, <kbd>⌥</kbd> <kbd>⇧</kbd> <kbd>R</kbd> or <kbd>⌥</kbd> <kbd>⇧</kbd> <kbd>P</kbd> does nothing.** Another app (iShot, for example) already owns the shortcut. Quit it or change its shortcut, then choose **Register Shortcuts Again** from the Snapmark menu.
-- **Where are my recordings?** Each recording is a folder in `~/Movies/Snapmark` (change it under **Save Location** in the menu; existing recordings stay where they are) with the raw `recording.mov`, `cursor.json` (cursor and clicks) and `project.json` (your edits). Exports land next to them. Reopen one with **Open Recording to Edit…** in the menu.
+- **Where are my recordings?** Each recording is a folder in `~/Movies/Snapmark` (change it under **Save Location** in the menu; existing recordings stay where they are) with the raw `recording.mov` (screen and system audio), `mic.m4a` (your microphone, when it was on), `cursor.json` (cursor and clicks) and `project.json` (your edits). Exports land next to them. Reopen one with **Open Recording to Edit…** in the menu.
 - **Screen recording is on in System Settings, but capture still fails.** The app was rebuilt with a different signature, and macOS keeps the permission tied to the old build. Run `scripts/setup-signing.sh` once so every build is signed with the same local certificate, rebuild, then run `tccutil reset ScreenCapture dev.snapmark.app`, reopen Snapmark and allow it again.
 - **Start at login.** Toggle **Open at Login** in the Snapmark menu.
 
@@ -238,7 +238,7 @@ Shortcuts are read by key position, so they work with any input source (for exam
 - [x] Click highlight (ripple)
 - [ ] Smoother cursor (re-drawn cursor, size)
 - [ ] Auto captions from speech
-- [ ] Separate mic and system audio volume
+- [x] Separate mic and system audio volume
 - [ ] Webcam overlay
 
 The video features take ideas from [Cap](https://github.com/CapSoftware/Cap). Cap is mostly AGPLv3, so Snapmark uses none of its code.

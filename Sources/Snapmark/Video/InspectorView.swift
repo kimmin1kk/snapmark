@@ -166,8 +166,14 @@ struct InspectorView: View {
                     ForEach([0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4, 8], id: \.self) { Text(String(format: "%g×", $0)).tag($0) }
                 }
                 Text(L("원본 \(timecode(clip.start)) – \(timecode(clip.end))", "Source \(timecode(clip.start)) – \(timecode(clip.end))")).font(.caption2).foregroundStyle(.secondary)
+                let hasMic = asset?.micPath != nil
                 if asset?.hasAudio == true {
-                    slider(L("클립 볼륨", "Clip volume"), value: clipBinding(clip.id, \.volume), range: 0...2, format: { "\(Int($0 * 100))%" })
+                    // 마이크를 따로 녹음한 녹화면 영상 파일의 소리는 시스템 소리
+                    slider(hasMic ? L("시스템 소리", "System audio") : L("클립 볼륨", "Clip volume"),
+                           value: clipBinding(clip.id, \.volume), range: 0...2, format: { "\(Int($0 * 100))%" })
+                }
+                if hasMic {
+                    slider(L("마이크", "Microphone"), value: clipBinding(clip.id, \.micVolume), range: 0...2, format: { "\(Int($0 * 100))%" })
                 }
             }
             slider(L("페이드 인", "Fade in"), value: clipBinding(clip.id, \.fadeIn), range: 0...3, format: { String(format: L("%.1f초", "%.1fs"), $0) })

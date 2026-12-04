@@ -29,7 +29,8 @@ final class RecordingClock {
 }
 
 /// 화면·영역·창을 파일로 녹화한다 (ScreenCaptureKit의 SCRecordingOutput).
-/// 시스템 소리와 마이크를 함께 담고, 커서 기록은 CursorTracker가 따로 남긴다.
+/// 영상 파일에는 시스템 소리를 담고, 마이크는 MicRecorder가 mic.m4a에, 커서 기록은 CursorTracker가 따로 남긴다
+/// (편집기에서 시스템 소리와 마이크 볼륨을 따로 조절하려고).
 /// SCRecordingOutput에는 일시정지가 없어서, 일시정지하면 그때까지를 조각 파일로 끊고 계속하면 새 조각에 녹화한다.
 /// 멈추면 조각들을 다시 인코딩하지 않고(passthrough) 이어 붙여 recording.mov 하나로 만든다
 @available(macOS 26.0, *)
@@ -44,6 +45,8 @@ final class ScreenRecorder: NSObject, SCRecordingOutputDelegate {
     let clock = RecordingClock()
     private let target: RecordTarget
     private let tracker: CursorTracker
+    /// 마이크를 켰고 권한이 있으면 있다
+    private var mic: MicRecorder?
     private var stream: SCStream?
     private var output: SCRecordingOutput?
     private var segments: [URL] = []
@@ -93,7 +96,12 @@ final class ScreenRecorder: NSObject, SCRecordingOutputDelegate {
         config.queueDepth = 6
         config.capturesAudio = true
         config.excludesCurrentProcessAudio = true
-        config.captureMicrophone = microphone
+        // 마이크는 영상 파일에 섞지 않고 따로 녹음한다
+        config.captureMicrophone = false
+        if microphone {
+            let recorder = MicRecorder(folder: folder)
+            if await recorder.prepare() { mic = recorder }
+        }
 
         let stream = SCStream(filter: filter, configuration: config, delegate: nil)
         let output = makeSegmentOutput()
@@ -122,6 +130,7 @@ final class ScreenRecorder: NSObject, SCRecordingOutputDelegate {
         guard !isPaused, !stopping, let stream, let output else { return }
         clock.pause()
         tracker.pause()
+        mic?.pause()
         try? stream.removeRecordingOutput(output)
         self.output = nil
     }
@@ -147,6 +156,7 @@ final class ScreenRecorder: NSObject, SCRecordingOutputDelegate {
         guard !stopping else { return }
         stopping = true
         tracker.stop()
+        mic?.stop()
         if let stream { Task { try? await stream.stopCapture() } }
         finalizeIfDone()
         // 안전장치: 조각 마무리 알림이 5초 안에 다 오지 않으면, 이미 쓰인 파일로 마무리한다
@@ -172,12 +182,15 @@ final class ScreenRecorder: NSObject, SCRecordingOutputDelegate {
     nonisolated func recordingOutputDidStartRecording(_ recordingOutput: SCRecordingOutput) {
         Task { @MainActor in
             if self.trackerStarted { self.tracker.resume() } else { self.tracker.start(); self.trackerStarted = true }
+            // 커서 기록과 같은 순간에 마이크도 시작·계속한다 (영상과 시간이 맞게)
+            self.mic?.record()
         }
     }
 
     nonisolated func recordingOutput(_ recordingOutput: SCRecordingOutput, didFailWithError error: Error) {
         Task { @MainActor in
             self.tracker.stop()
+            self.mic?.stop()
             self.report(.failure(error))
         }
     }
@@ -264,6 +277,7 @@ final class ScreenRecorder: NSObject, SCRecordingOutputDelegate {
         var project = VideoProject.recording(duration: duration, width: size.width, height: size.height, hasAudio: hasAudio,
                                              name: L("녹화", "Recording"))
         project.zooms = Zoom.autoSegments(from: tracker.track.clicks, duration: duration)
+        if let mic, mic.hasRecording { project.assets[0].micPath = MicRecorder.fileName }
         RecordingStore.save(project, to: RecordingStore.projectURL(in: folder))
     }
 }
