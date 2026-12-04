@@ -1,11 +1,8 @@
 import AppKit
 
 enum Output {
-    /// 저장 폴더: ~/Pictures/Snapmark
-    static var folder: URL {
-        FileManager.default.urls(for: .picturesDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Snapmark", isDirectory: true)
-    }
+    /// 저장 폴더: 기본 ~/Pictures/Snapmark, 메뉴의 저장 위치에서 바꿀 수 있다
+    static var folder: URL { SaveLocation.screenshots.url }
 
     /// Retina 배율을 해상도 정보(DPI)에 담아, 붙여 넣었을 때 화면에서 본 크기로 나오게 한다
     private static func rep(_ image: CGImage, scale: CGFloat) -> NSBitmapImageRep {

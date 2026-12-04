@@ -65,7 +65,7 @@ scripts/bundle.sh --install     # Snapmark.app을 만들어 ~/Applications 에 �
 
 - **키 하나로 끝.**<br>
   <kbd>↩</kbd>는 PNG와 TIFF로 클립보드에 복사합니다. Retina 배율을 기록해서 붙여 넣으면 화면에서 본 크기로 나옵니다.<br>
-  <kbd>⌘</kbd> <kbd>S</kbd>는 `~/Pictures/Snapmark`에 PNG로 저장합니다.
+  <kbd>⌘</kbd> <kbd>S</kbd>는 `~/Pictures/Snapmark`에 PNG로 저장합니다. 메뉴의 **저장 위치**에서 다른 폴더로 바꿀 수 있습니다.
 
 - **보이는 그대로 저장.**<br>
   오버레이와 저장 이미지를 같은 렌더러로 그립니다.<br>
@@ -145,7 +145,7 @@ scripts/bundle.sh --install     # Snapmark.app을 만들어 ~/Applications 에 �
 ## 문제 해결
 
 - **<kbd>⌥</kbd> <kbd>A</kbd>나 <kbd>⌥</kbd> <kbd>⇧</kbd> <kbd>R</kbd>가 안 먹어요.** 다른 앱(예: iShot)이 단축키를 쥐고 있습니다. 그 앱을 끄거나 단축키를 바꾼 뒤, Snapmark 메뉴에서 **단축키 다시 등록**을 누르세요.
-- **녹화는 어디 있나요?** 녹화마다 `~/Movies/Snapmark` 안에 폴더가 생기고, 원본 `recording.mov`, 커서·클릭 기록 `cursor.json`, 편집 상태 `project.json`이 들어 있습니다. 내보낸 파일은 그 옆에 저장됩니다. 메뉴의 **녹화 열어서 편집…**으로 다시 엽니다.
+- **녹화는 어디 있나요?** 녹화마다 `~/Movies/Snapmark` 안에 폴더가 생기고(메뉴의 **저장 위치**에서 바꿀 수 있고, 이미 있는 녹화는 옮기지 않습니다), 원본 `recording.mov`, 커서·클릭 기록 `cursor.json`, 편집 상태 `project.json`이 들어 있습니다. 내보낸 파일은 그 옆에 저장됩니다. 메뉴의 **녹화 열어서 편집…**으로 다시 엽니다.
 - **설정에서 화면 기록을 켜 뒀는데 캡처가 안 돼요.** 다시 빌드하면서 서명이 바뀌어, macOS가 권한을 예전 빌드에 묶어 두고 있는 것입니다. `scripts/setup-signing.sh`를 한 번 실행해 모든 빌드를 같은 로컬 인증서로 서명하게 하고, 다시 빌드한 뒤 `tccutil reset ScreenCapture dev.snapmark.app`을 실행하고 Snapmark를 다시 열어 허용하세요.
 - **로그인할 때 자동 실행.** Snapmark 메뉴에서 켭니다.
 
@@ -159,8 +159,9 @@ scripts/bundle.sh --install     # Snapmark.app을 만들어 ~/Applications 에 �
 - [ ] 선택 영역 크기 조절 핸들
 - [x] 텍스트 다시 고치기, 서체 고르기
 - [x] 자주 쓰는 색 바꾸기
+- [x] 스크린샷·녹화 저장 위치 고르기
 - [ ] 그린 주석 골라서 옮기기·지우기
-- [ ] 설정 화면: 단축키, 저장 폴더
+- [ ] 단축키 바꾸기
 - [ ] 영어 UI (지금 메뉴와 툴팁은 한국어)
 - [x] 화면 녹화 (시스템 소리, 마이크)
 - [x] 편집기: 나누기, 지우기, 양끝 다듬기, 클립별 속도, 실행 취소
@@ -211,6 +212,7 @@ Sources/Snapmark/       메뉴 막대 앱
   OverlayView.swift       영역 고르기, 그리기, 도구막대, 텍스트 입력
   ColorMemory.swift       색상 패널 색 변환, 마지막 색·크기·자주 쓰는 색 기억
   Fonts.swift             텍스트 서체 목록, 마지막 서체 기억
+  SaveLocation.swift      스크린샷·녹화 저장 폴더 (기본 또는 직접 고른 곳)
   Output.swift            클립보드, PNG
   Video/ScreenRecorder.swift   ScreenCaptureKit으로 파일 녹화
   Video/CursorTracker.swift    녹화 중 커서·클릭 기록

@@ -13,15 +13,13 @@ struct RecordTarget {
 }
 
 /// 녹화 폴더 하나 = 녹화 파일 + 커서 기록 + 편집 상태
-///   ~/Movies/Snapmark/Snapmark 2026-12-03 14.22.10/
+///   <녹화 저장 위치, 기본 ~/Movies/Snapmark>/Snapmark 2026-12-03 14.22.10/
 ///     recording.mov   원본 녹화
 ///     cursor.json     커서 위치와 클릭
 ///     project.json    자르기·확대·꾸미기
 enum RecordingStore {
-    static var root: URL {
-        FileManager.default.urls(for: .moviesDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Snapmark", isDirectory: true)
-    }
+    /// 녹화 폴더: 기본 ~/Movies/Snapmark, 메뉴의 저장 위치에서 바꿀 수 있다
+    static var root: URL { SaveLocation.recordings.url }
 
     static func newFolder() throws -> URL {
         let formatter = DateFormatter()

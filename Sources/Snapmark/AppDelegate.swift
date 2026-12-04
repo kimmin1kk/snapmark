@@ -123,6 +123,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             menu.addItem(resetPalette)
         }
 
+        menu.addItem(saveLocationMenu())
+
         let folder = NSMenuItem(title: "스크린샷 폴더 열기", action: #selector(openFolder), keyEquivalent: "")
         folder.target = self
         menu.addItem(folder)
@@ -157,6 +159,53 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func toggleMicrophone() { recordMicrophone.toggle() }
 
     @objc private func resetPalette() { PaletteMemory.reset() }
+
+    /// 저장 위치 하위 메뉴: 지금 경로(누르면 Finder), 바꾸기…, 바꿨으면 기본 위치로
+    private func saveLocationMenu() -> NSMenuItem {
+        let item = NSMenuItem(title: "저장 위치", action: nil, keyEquivalent: "")
+        let sub = NSMenu()
+        var locations: [SaveLocation] = [.screenshots]
+        if #available(macOS 26.0, *) { locations.append(.recordings) }
+        for (i, loc) in locations.enumerated() {
+            if i > 0 { sub.addItem(.separator()) }
+            let current = NSMenuItem(title: "\(loc.title): \(loc.displayPath)", action: #selector(revealSaveLocation(_:)), keyEquivalent: "")
+            current.target = self
+            current.representedObject = loc.title
+            current.toolTip = "Finder에서 열기"
+            sub.addItem(current)
+            let change = NSMenuItem(title: "\(loc.title) 저장 위치 바꾸기…", action: #selector(chooseSaveLocation(_:)), keyEquivalent: "")
+            change.target = self
+            change.representedObject = loc.title
+            sub.addItem(change)
+            if loc.isCustom {
+                let path = (loc.defaultURL.path as NSString).abbreviatingWithTildeInPath
+                let reset = NSMenuItem(title: "기본 위치로 (\(path))", action: #selector(resetSaveLocation(_:)), keyEquivalent: "")
+                reset.target = self
+                reset.representedObject = loc.title
+                sub.addItem(reset)
+            }
+        }
+        item.submenu = sub
+        return item
+    }
+
+    private func location(_ sender: NSMenuItem) -> SaveLocation? {
+        SaveLocation.allCases.first { $0.title == sender.representedObject as? String }
+    }
+
+    @objc private func revealSaveLocation(_ sender: NSMenuItem) {
+        if let loc = location(sender) { NSWorkspace.shared.open(loc.url) }
+    }
+
+    @objc private func chooseSaveLocation(_ sender: NSMenuItem) {
+        guard let loc = location(sender) else { return }
+        // 메뉴가 닫힌 뒤에 창을 띄운다
+        DispatchQueue.main.async { loc.choose() }
+    }
+
+    @objc private func resetSaveLocation(_ sender: NSMenuItem) {
+        location(sender)?.set(nil)
+    }
 
     @objc private func openPrivacySettings() {
         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture") {

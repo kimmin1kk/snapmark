@@ -65,7 +65,7 @@ On first launch, allow **Screen & System Audio Recording** in System Settings �
 
 - **One keystroke out.**<br>
   <kbd>↩</kbd> copies to the clipboard as PNG and TIFF, sized for Retina so it pastes at the size you saw.<br>
-  <kbd>⌘</kbd> <kbd>S</kbd> saves a PNG to `~/Pictures/Snapmark`.
+  <kbd>⌘</kbd> <kbd>S</kbd> saves a PNG to `~/Pictures/Snapmark`, or any folder you pick under **저장 위치** (save location) in the menu.
 
 - **What you see is what you save.**<br>
   The overlay and the exported image are drawn by the same renderer.<br>
@@ -145,7 +145,7 @@ Shortcuts are read by key position, so they work with any input source (for exam
 ## Troubleshooting
 
 - **<kbd>⌥</kbd> <kbd>A</kbd> or <kbd>⌥</kbd> <kbd>⇧</kbd> <kbd>R</kbd> does nothing.** Another app (iShot, for example) already owns the shortcut. Quit it or change its shortcut, then choose **단축키 다시 등록** (register shortcuts again) from the Snapmark menu.
-- **Where are my recordings?** Each recording is a folder in `~/Movies/Snapmark` with the raw `recording.mov`, `cursor.json` (cursor and clicks) and `project.json` (your edits). Exports land next to them. Reopen one with **녹화 열어서 편집…** in the menu.
+- **Where are my recordings?** Each recording is a folder in `~/Movies/Snapmark` (change it under **저장 위치** in the menu; existing recordings stay where they are) with the raw `recording.mov`, `cursor.json` (cursor and clicks) and `project.json` (your edits). Exports land next to them. Reopen one with **녹화 열어서 편집…** in the menu.
 - **Screen recording is on in System Settings, but capture still fails.** The app was rebuilt with a different signature, and macOS keeps the permission tied to the old build. Run `scripts/setup-signing.sh` once so every build is signed with the same local certificate, rebuild, then run `tccutil reset ScreenCapture dev.snapmark.app`, reopen Snapmark and allow it again.
 - **Start at login.** Toggle **로그인 시 자동 실행** in the Snapmark menu.
 
@@ -159,8 +159,9 @@ Shortcuts are read by key position, so they work with any input source (for exam
 - [ ] Resize handles on the selection
 - [x] Edit text again, choose its font
 - [x] Editable preset colors
+- [x] Choose where screenshots and recordings are saved
 - [ ] Select, move and delete annotations
-- [ ] Settings: shortcut and save folder
+- [ ] Settings: custom shortcuts
 - [ ] English UI (menus and tooltips are Korean for now)
 - [x] Screen recording with system audio and microphone
 - [x] Editor: split, delete, trim, per-clip speed, undo
@@ -212,6 +213,7 @@ Sources/Snapmark/       the menu bar app
   OverlayView.swift       selection, drawing, toolbar, text input
   ColorMemory.swift       color panel conversion, remembered color, sizes and palette
   Fonts.swift             text font list and remembered font
+  SaveLocation.swift      screenshot and recording folders (default or chosen)
   Output.swift            clipboard and PNG
   Video/ScreenRecorder.swift   ScreenCaptureKit recording to a file
   Video/CursorTracker.swift    cursor and clicks while recording
