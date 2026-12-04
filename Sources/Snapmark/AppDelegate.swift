@@ -51,6 +51,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if let folder = folderToOpen { openEditor(folder: folder) }
     }
 
+    /// 앱을 끌 때 열린 편집기의 편집 상태를 저장한다 (창 닫기를 거치지 않으므로)
+    func applicationWillTerminate(_ notification: Notification) {
+        if #available(macOS 26.0, *) {
+            for case let editor as EditorWindowController in editors { editor.model.saveNow() }
+        }
+    }
+
     private var isRecording: Bool { recorder != nil }
 
     private func setIdleIcon() {

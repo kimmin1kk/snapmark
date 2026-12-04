@@ -19,6 +19,8 @@ struct InspectorView: View {
                         if let clip = model.project.audioClips.first(where: { $0.id == id }) { audioSection(clip) }
                     case .zoom(let id):
                         if model.project.zooms.contains(where: { $0.id == id }) { zoomSection(id) }
+                    case .asset(let id):
+                        if let asset = model.project.asset(id) { assetSection(asset) }
                     case nil:
                         projectSection
                     }
@@ -154,7 +156,7 @@ struct InspectorView: View {
     // MARK: 텍스트
 
     private func textSection(_ id: UUID) -> some View {
-        let text = model.project.texts.first { $0.id == id }!
+        let text = model.project.texts.first { $0.id == id } ?? TextOverlay(text: "", at: 0)
         return VStack(alignment: .leading, spacing: 12) {
             header("텍스트", "textformat")
             TextField("내용", text: textBinding(id, \.text), axis: .vertical)
@@ -243,7 +245,7 @@ struct InspectorView: View {
     // MARK: 확대
 
     private func zoomSection(_ id: UUID) -> some View {
-        let zoom = model.project.zooms.first { $0.id == id }!
+        let zoom = model.project.zooms.first { $0.id == id } ?? ZoomSegment(start: 0, end: 1)
         let hasCursor = model.cursors[zoom.assetID]?.samples.isEmpty == false
         return VStack(alignment: .leading, spacing: 12) {
             header(zoom.isAuto ? "자동 확대" : "확대", "plus.magnifyingglass")
@@ -265,6 +267,35 @@ struct InspectorView: View {
                 Button(role: .destructive) { model.deleteSelection() } label: { Label("삭제", systemImage: "trash") }
             }
             .controlSize(.small)
+        }
+    }
+
+    // MARK: 라이브러리 미디어
+
+    private func assetSection(_ asset: MediaAsset) -> some View {
+        let used = model.project.usageCount(of: asset.id)
+        return VStack(alignment: .leading, spacing: 12) {
+            header("미디어", asset.kind == .audio ? "music.note" : (asset.kind == .image ? "photo" : "film"))
+            Text(asset.name).font(.callout.bold())
+            Group {
+                switch asset.kind {
+                case .image: Text("이미지 · \(Int(asset.width)) × \(Int(asset.height))")
+                case .video: Text("영상 · \(timecode(asset.duration)) · \(Int(asset.width)) × \(Int(asset.height))\(asset.hasAudio ? " · 소리 있음" : "")")
+                case .audio: Text("오디오 · \(timecode(asset.duration))")
+                }
+            }
+            .font(.caption).foregroundStyle(.secondary)
+            Text(used > 0 ? "타임라인에서 \(used)곳에 쓰는 중" : "타임라인에서 쓰지 않음").font(.caption2).foregroundStyle(.secondary)
+            HStack {
+                Button(asset.kind == .audio ? "오디오 트랙에 넣기" : "타임라인 끝에 넣기") { model.addToTimeline(asset.id) }
+                Button("Finder에서 보기") { model.revealAsset(asset.id) }
+            }
+            .controlSize(.small)
+            HStack {
+                Spacer()
+                Button(role: .destructive) { model.deleteSelection() } label: { Label("라이브러리에서 지우기  ⌫", systemImage: "trash") }
+                    .controlSize(.small)
+            }
         }
     }
 
@@ -356,8 +387,9 @@ struct InspectorView: View {
                 set: { v in model.editContinuously { p in if let i = p.audioClips.firstIndex(where: { $0.id == id }) { p.audioClips[i][keyPath: key] = v } } })
     }
 
+    // 지운 직후에도 설정 패널이 한 번 더 읽을 수 있어서, 없으면 기본값을 돌려준다 (강제로 꺼내면 앱이 죽는다)
     private func textBinding<T>(_ id: UUID, _ key: WritableKeyPath<TextOverlay, T>) -> Binding<T> {
-        Binding(get: { model.project.texts.first { $0.id == id }![keyPath: key] },
+        Binding(get: { (model.project.texts.first { $0.id == id } ?? TextOverlay(text: "", at: 0))[keyPath: key] },
                 set: { v in model.editContinuously { p in if let i = p.texts.firstIndex(where: { $0.id == id }) { p.texts[i][keyPath: key] = v } } })
     }
 
@@ -373,7 +405,7 @@ struct InspectorView: View {
 
     private func zoomBinding<T>(_ id: UUID, _ key: WritableKeyPath<ZoomSegment, T>) -> Binding<T> {
         Binding(
-            get: { model.project.zooms.first { $0.id == id }![keyPath: key] },
+            get: { (model.project.zooms.first { $0.id == id } ?? ZoomSegment(start: 0, end: 1))[keyPath: key] },
             set: { v in model.editContinuously { p in
                 if let i = p.zooms.firstIndex(where: { $0.id == id }) {
                     p.zooms[i][keyPath: key] = v

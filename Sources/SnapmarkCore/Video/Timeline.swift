@@ -231,6 +231,37 @@ extension VideoProject {
         audioClips[i].end = max(min(s, limit), audioClips[i].start + Self.minimumClip)
     }
 
+    // MARK: - 확대 구간
+
+    /// 확대 구간이 쓰는 미디어에서 확대가 갈 수 있는 끝 (이미지는 그 클립 길이)
+    private func zoomLimit(for zoom: ZoomSegment, clip: Clip) -> Double {
+        guard let a = asset(zoom.assetID), a.kind != .image else { return clip.end }
+        return a.duration
+    }
+
+    /// 확대 구간을 출력 시간 t에서 시작하도록 옮긴다. 그 자리가 같은 미디어의 클립이어야 옮겨진다
+    public mutating func moveZoom(_ id: UUID, toOutputStart t: Double) {
+        guard let i = zooms.firstIndex(where: { $0.id == id }), let loc = locate(atOutput: max(0, t)),
+              loc.clip.assetID == zooms[i].assetID else { return }
+        let length = zooms[i].end - zooms[i].start
+        let start = min(loc.sourceTime, max(0, zoomLimit(for: zooms[i], clip: loc.clip) - length))
+        zooms[i].start = start
+        zooms[i].end = start + length
+        zooms[i].isAuto = false
+    }
+
+    /// 확대 구간의 앞끝(start=true)이나 뒤끝을 출력 시간 t로 옮긴다 (같은 미디어 위에서만, 최소 0.3초)
+    public mutating func resizeZoom(_ id: UUID, start: Bool, toOutput t: Double) {
+        guard let i = zooms.firstIndex(where: { $0.id == id }), let loc = locate(atOutput: max(0, t)),
+              loc.clip.assetID == zooms[i].assetID else { return }
+        if start {
+            zooms[i].start = max(0, min(loc.sourceTime, zooms[i].end - 0.3))
+        } else {
+            zooms[i].end = min(max(loc.sourceTime, zooms[i].start + 0.3), zoomLimit(for: zooms[i], clip: loc.clip))
+        }
+        zooms[i].isAuto = false
+    }
+
     /// 출력 시간 t에 보이는 텍스트들 (나중에 넣은 것이 위)
     public func texts(atOutput t: Double) -> [TextOverlay] {
         texts.filter { t >= $0.at && t < $0.end }

@@ -89,7 +89,9 @@ On first launch, allow **Screen & System Audio Recording** in System Settings �
   Video, zoom, text and audio tracks with filmstrip thumbnails; zoom the timeline in and out, and it follows the playhead while playing.<br>
   Drag clips to reorder, drag edges to trim, split with <kbd>S</kbd>, delete with <kbd>⌫</kbd>. Text and audio snap to the playhead and clip edges.<br>
   Drag an edge past the end of the media to slow the clip down, or hold <kbd>⌥</kbd> while dragging to change its speed without cutting.<br>
-  Every button shows its shortcut on hover, and a shortcut strip under the player can be toggled with the ⌨ button.
+  Every button shows its shortcut on hover, and a shortcut strip under the player can be toggled with the ⌨ button.<br>
+  Zooms move and resize on their track like text and audio. Click a library item and press <kbd>⌫</kbd> to remove it (with a confirmation when it is in use).<br>
+  Edits are saved as you go, so closing or quitting never loses work.
 
 - **Pace, fade and mix.**<br>
   Per-clip speed from 0.25× to 8× (the voice keeps its pitch), fade in and out, per-clip volume, and background music with its own volume and fades.

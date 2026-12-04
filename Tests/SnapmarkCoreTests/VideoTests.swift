@@ -167,6 +167,23 @@ private func recording(_ duration: Double = 10) -> VideoProject {
 
 // MARK: - 확대
 
+@Test func zoomsCanBeMovedAndResizedOnTheTimeline() {
+    var p = recording(10)
+    p.split(atOutput: 5)
+    p.setSpeed(2, for: p.clips[1].id)                          // 원본 5~10초가 출력 5~7.5초
+    p.zooms = [ZoomSegment(start: 1, end: 3, scale: 2, isAuto: true)]
+    let id = p.zooms[0].id
+    p.moveZoom(id, toOutputStart: 6)                           // 출력 6초 = 원본 7초
+    #expect(abs(p.zooms[0].start - 7) < 1e-9 && abs(p.zooms[0].end - 9) < 1e-9)
+    #expect(!p.zooms[0].isAuto)
+    p.moveZoom(id, toOutputStart: 7.4)                         // 원본 9.8초부터면 넘치니 끝(10초)에 맞춘다
+    #expect(abs(p.zooms[0].end - 10) < 1e-9 && abs(p.zooms[0].start - 8) < 1e-9)
+    p.resizeZoom(id, start: true, toOutput: 6.5)               // 앞끝을 출력 6.5초(원본 8초)로
+    #expect(abs(p.zooms[0].start - 8) < 1e-9)
+    p.resizeZoom(id, start: false, toOutput: 5.0)              // 뒤끝이 앞끝보다 앞으로 가면 최소 길이만 남긴다
+    #expect(abs(p.zooms[0].end - 8.3) < 1e-9)
+}
+
 @Test func nearbyClicksBecomeOneZoom() {
     let clicks = [CursorSample(t: 2, x: 0.2, y: 0.3), CursorSample(t: 3, x: 0.25, y: 0.3), CursorSample(t: 9, x: 0.8, y: 0.8)]
     let z = Zoom.autoSegments(from: clicks, duration: 20)

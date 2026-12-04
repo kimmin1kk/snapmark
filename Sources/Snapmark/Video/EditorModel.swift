@@ -7,6 +7,8 @@ import UniformTypeIdentifiers
 /// 타임라인에서 고른 것
 enum EditorSelection: Equatable {
     case clip(UUID), audio(UUID), text(UUID), zoom(UUID)
+    /// 라이브러리의 미디어
+    case asset(UUID)
 }
 
 /// 편집기 상태: 미디어 라이브러리, 편집 내용, 재생, 선택, 실행 취소, 저장, 내보내기
@@ -38,6 +40,9 @@ final class EditorModel {
     var posters: [UUID: CGImage] = [:]
     var filmstrips: [UUID: [CGImage]] = [:]
     var cursors: [UUID: CursorTrack] = [:]
+
+    /// 타임라인에서 쓰는 미디어를 지우려 할 때 확인받을 미디어
+    var pendingAssetRemoval: UUID?
 
     var exportFormat: ExportFormat = .h264
     var exportResolution: ExportResolution = .original
@@ -179,8 +184,9 @@ final class EditorModel {
     }
 
     func removeAsset(_ id: UUID) {
-        edit { $0.removeAsset(id) }
         selection = nil
+        pendingAssetRemoval = nil
+        edit { $0.removeAsset(id) }
     }
 
     func revealAsset(_ id: UUID) {
@@ -232,6 +238,8 @@ final class EditorModel {
         if undoStack.count > 200 { undoStack.removeFirst() }
         redoStack.removeAll()
         project = p
+        // 한 번에 끝나는 편집은 바로 저장한다 (혹시 꺼져도 직전 편집까지 남게)
+        saveNow()
     }
 
     /// 드래그처럼 이어지는 편집: 시작할 때 한 번만 실행 취소 지점을 남기고, 그 뒤에는 바로 바꾼다
@@ -263,14 +271,22 @@ final class EditorModel {
     }
 
     func deleteSelection() {
-        guard let selection else { return }
-        switch selection {
+        guard let current = selection else { return }
+        // 선택을 먼저 풀어야 설정 패널이 지워진 것을 읽으려 하지 않는다
+        selection = nil
+        switch current {
         case .clip(let id): edit { $0.deleteClip(id) }
         case .audio(let id): edit { $0.audioClips.removeAll { $0.id == id } }
         case .text(let id): edit { $0.texts.removeAll { $0.id == id } }
         case .zoom(let id): edit { $0.zooms.removeAll { $0.id == id } }
+        case .asset(let id):
+            if project.usageCount(of: id) > 0 {
+                selection = current
+                pendingAssetRemoval = id // 라이브러리가 확인 창을 띄운다
+            } else {
+                removeAsset(id)
+            }
         }
-        self.selection = nil
     }
 
     /// 재생 위치에 텍스트를 넣고 고른다

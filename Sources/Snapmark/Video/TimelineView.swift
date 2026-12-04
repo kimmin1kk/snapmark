@@ -232,7 +232,7 @@ struct TimelineView: View {
         .overlay(alignment: .leading) {
             // 끌어서 다듬기. 원본 처음을 넘겨 늘리면 느려지고, ⌥를 누르면 자르지 않고 속도만 바꾼다
             trimHandle { delta, first in
-                if first { clipOrigin = clip; model.beginContinuousEdit() }
+                if first || clipOrigin == nil { clipOrigin = clip; model.beginContinuousEdit() }
                 guard let origin = clipOrigin else { return }
                 let stretch = NSEvent.modifierFlags.contains(.option)
                 model.editContinuously { $0.resizeStart(of: origin, byOutput: delta, stretch: stretch) }
@@ -240,7 +240,7 @@ struct TimelineView: View {
         }
         .overlay(alignment: .trailing) {
             trimHandle { delta, first in
-                if first { clipOrigin = clip; model.beginContinuousEdit() }
+                if first || clipOrigin == nil { clipOrigin = clip; model.beginContinuousEdit() }
                 guard let origin = clipOrigin else { return }
                 let stretch = NSEvent.modifierFlags.contains(.option)
                 model.editContinuously { $0.resizeEnd(of: origin, byOutput: delta, stretch: stretch) }
@@ -340,31 +340,26 @@ struct TimelineView: View {
 
     private func zoomLane(width: CGFloat) -> some View {
         ZStack(alignment: .topLeading) {
-            laneBackground(width: width, height: zoomHeight, lane: nil, hint: nil)
+            laneBackground(width: width, height: zoomHeight, lane: nil,
+                           hint: model.project.zooms.isEmpty ? "Z를 눌러 재생 위치에 확대 넣기" : nil)
             ForEach(model.project.zooms) { zoom in
                 let x0 = model.project.outputTimeClamped(atSource: zoom.start, asset: zoom.assetID)
                 let x1 = model.project.outputTimeClamped(atSource: zoom.end, asset: zoom.assetID)
                 if x1 - x0 > 0.01 {
-                    let selected = model.selection == .zoom(zoom.id)
-                    let zw = max(CGFloat(x1 - x0) * pps - 2, 6)
-                    HStack(spacing: 3) {
-                        Image(systemName: zoom.followsCursor ? "cursorarrow.motionlines" : "plus.magnifyingglass")
-                        if zw > 48 { Text(String(format: "%.1f×", zoom.scale)) }
-                    }
-                    .font(.system(size: 9, weight: .bold))
-                    .foregroundStyle(.white)
-                    .opacity(zw > 18 ? 1 : 0)
-                    .frame(width: zw, height: zoomHeight)
-                    .background(Capsule().fill(Color(red: 0.42, green: 0.27, blue: 0.96).opacity(zoom.isAuto ? 0.6 : 0.95)))
-                    .overlay(Capsule().strokeBorder(selected ? Color.white : (hovered == zoom.id ? Color.white.opacity(0.6) : Color.clear), lineWidth: 2))
-                    .onHover { hovered = $0 ? zoom.id : (hovered == zoom.id ? nil : hovered) }
-                    .pointerStyle(.link)
-                    .offset(x: x(x0) + 1)
-                    .onTapGesture {
-                        model.selection = .zoom(zoom.id)
-                        model.seek(to: x0 + 0.01)
-                    }
-                    .help(zoom.isAuto ? "클릭 자동 확대" : "직접 넣은 확대")
+                    // 끌어서 옮기고 양끝으로 길이를 바꾼다 (같은 미디어 클립 위에서만, 재생 위치·클립 경계에 붙는다)
+                    timedItem(id: zoom.id, at: x0, duration: x1 - x0, height: zoomHeight,
+                              color: Color(red: 0.42, green: 0.27, blue: 0.96).opacity(zoom.isAuto ? 0.7 : 1),
+                              selected: model.selection == .zoom(zoom.id),
+                              icon: zoom.followsCursor ? "cursorarrow.motionlines" : "plus.magnifyingglass",
+                              title: String(format: "%.1f×", zoom.scale),
+                              select: {
+                                  model.selection = .zoom(zoom.id)
+                                  model.seek(to: x0 + 0.01)
+                              },
+                              move: { newAt in model.editContinuously { $0.moveZoom(zoom.id, toOutputStart: newAt) } },
+                              trimStart: { newAt in model.editContinuously { $0.resizeZoom(zoom.id, start: true, toOutput: newAt) } },
+                              trimEnd: { newEnd in model.editContinuously { $0.resizeZoom(zoom.id, start: false, toOutput: newEnd - 0.001) } })
+                        .help(zoom.isAuto ? "클릭 자동 확대 · 끌어서 옮기기, 양끝으로 길이 바꾸기" : "확대 · 끌어서 옮기기, 양끝으로 길이 바꾸기")
                 }
             }
         }
@@ -449,14 +444,14 @@ struct TimelineView: View {
         .pointerStyle(.grabIdle)
         .overlay(alignment: .leading) {
             trimHandle { delta, first in
-                if first { dragOrigin = at; model.beginContinuousEdit() }
-                trimStart(snap(dragOrigin! + delta))
+                if first || dragOrigin == nil { dragOrigin = at; model.beginContinuousEdit() }
+                trimStart(snap((dragOrigin ?? at) + delta))
             }
         }
         .overlay(alignment: .trailing) {
             trimHandle { delta, first in
-                if first { dragOrigin = at + duration; model.beginContinuousEdit() }
-                trimEnd(snap(dragOrigin! + delta))
+                if first || dragOrigin == nil { dragOrigin = at + duration; model.beginContinuousEdit() }
+                trimEnd(snap((dragOrigin ?? at + duration) + delta))
             }
         }
         .offset(x: x(at) + 1)
@@ -465,7 +460,7 @@ struct TimelineView: View {
             DragGesture(minimumDistance: 4)
                 .onChanged { v in
                     if dragOrigin == nil { dragOrigin = at; model.beginContinuousEdit(); select() }
-                    let raw = dragOrigin! + Double(v.translation.width / pps)
+                    let raw = (dragOrigin ?? at) + Double(v.translation.width / pps)
                     // 시작이나 끝 중 가까운 쪽을 붙인다
                     let snappedStart = snap(raw)
                     let snappedEnd = snap(raw + duration) - duration

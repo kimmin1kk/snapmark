@@ -5,7 +5,6 @@ import SwiftUI
 @available(macOS 26.0, *)
 struct LibraryView: View {
     @Bindable var model: EditorModel
-    @State private var pendingRemoval: MediaAsset?
     @State private var dropTargeted = false
     @State private var hoveredAsset: UUID?
 
@@ -35,7 +34,7 @@ struct LibraryView: View {
                     }
                     .padding(12)
                 }
-                Text("두 번 누르면 타임라인 끝에 넣고, 끌어서 원하는 자리에 놓을 수 있어요. Finder에서 파일을 끌어와도 됩니다.")
+                Text("두 번 누르면 타임라인 끝에 넣고, 끌어서 원하는 자리에 놓을 수 있어요. 한 번 누르고 ⌫로 지웁니다. Finder에서 파일을 끌어와도 됩니다.")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, 14)
@@ -49,8 +48,9 @@ struct LibraryView: View {
             Task { await model.importFiles(files) }
             return true
         } isTargeted: { dropTargeted = $0 }
-        .confirmationDialog("라이브러리에서 지울까요?", isPresented: Binding(get: { pendingRemoval != nil }, set: { if !$0 { pendingRemoval = nil } }),
-                            presenting: pendingRemoval) { asset in
+        .confirmationDialog("라이브러리에서 지울까요?",
+                            isPresented: Binding(get: { model.pendingAssetRemoval != nil }, set: { if !$0 { model.pendingAssetRemoval = nil } }),
+                            presenting: model.pendingAssetRemoval.flatMap { model.project.asset($0) }) { asset in
             Button("지우기 (타임라인에서 \(model.project.usageCount(of: asset.id))곳도 함께)", role: .destructive) {
                 model.removeAsset(asset.id)
             }
@@ -110,10 +110,12 @@ struct LibraryView: View {
         }
         .padding(4)
         .background(RoundedRectangle(cornerRadius: 9).fill(hoveredAsset == asset.id ? Color.primary.opacity(0.08) : .clear))
+        .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(model.selection == .asset(asset.id) ? Color.accentColor : .clear, lineWidth: 2))
         .contentShape(Rectangle())
         .onHover { hoveredAsset = $0 ? asset.id : (hoveredAsset == asset.id ? nil : hoveredAsset) }
         .pointerStyle(.grabIdle)
         .onTapGesture(count: 2) { model.addToTimeline(asset.id) }
+        .onTapGesture { model.selection = .asset(asset.id) }
         .draggable(AssetDrag.url(asset.id)) {
             Label(asset.name, systemImage: icon(asset)).padding(6).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
         }
@@ -125,7 +127,8 @@ struct LibraryView: View {
             Button("Finder에서 보기") { model.revealAsset(asset.id) }
             Divider()
             Button("라이브러리에서 지우기", role: .destructive) {
-                if model.project.usageCount(of: asset.id) > 0 { pendingRemoval = asset } else { model.removeAsset(asset.id) }
+                model.selection = .asset(asset.id)
+                model.deleteSelection()
             }
         }
         .help(asset.name)
