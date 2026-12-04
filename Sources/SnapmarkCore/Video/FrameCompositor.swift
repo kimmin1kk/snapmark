@@ -38,6 +38,13 @@ public enum FrameCompositor {
                 content = applyBlur(region, to: content, size: contentSize)
             }
 
+            // 0.5 클릭 표시 (영상 내용 위에 그려서 확대하면 같이 커지고 따라간다)
+            if let clicks = inputs.cursors[asset.id]?.clicks {
+                for r in project.clickEffect.ripples(atSource: loc.sourceTime, clicks: clicks) {
+                    content = drawRipple(at: r.point, progress: r.progress, effect: project.clickEffect, over: content, size: contentSize)
+                }
+            }
+
             // 1. 확대 (그 미디어의 확대 구간만)
             let zooms = project.zooms.filter { $0.assetID == asset.id }
             let zoom = Zoom.state(atSource: loc.sourceTime, zooms: zooms, cursor: inputs.cursors[asset.id])
@@ -92,6 +99,39 @@ public enum FrameCompositor {
     }
 
     // MARK: - 조각
+
+    /// 클릭 파동 하나: 퍼지며 옅어지는 고리 + 가운데 옅은 점
+    static func drawRipple(at point: CGPoint, progress p: Double, effect: ClickEffect, over img: CIImage, size: CGSize) -> CIImage {
+        let maxR = max(4, effect.size * min(size.width, size.height))
+        let eased = 1 - pow(1 - p, 3)
+        let radius = maxR * (0.3 + 0.7 * eased)
+        let width = max(1.5, maxR * 0.16 * (1 - 0.5 * p))
+        let alpha = 0.9 * pow(1 - p, 1.5)
+        let side = Int((maxR + width) * 2 + 4)
+        guard side > 0, let ctx = CGContext(data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: 0,
+                                            space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return img }
+        let c = CGFloat(side) / 2
+        let rgba = effect.color
+        ctx.setFillColor(CGColor(srgbRed: rgba.r, green: rgba.g, blue: rgba.b, alpha: 0.35 * (1 - p)))
+        let dot = maxR * 0.3
+        ctx.fillEllipse(in: CGRect(x: c - dot, y: c - dot, width: dot * 2, height: dot * 2))
+        let ring = CGRect(x: c - radius, y: c - radius, width: radius * 2, height: radius * 2)
+        // 밝은 바탕에서도 보이게 고리 밑에 옅은 어두운 테두리
+        ctx.setStrokeColor(CGColor(srgbRed: 0, green: 0, blue: 0, alpha: 0.3 * alpha))
+        ctx.setLineWidth(width + 2)
+        ctx.strokeEllipse(in: ring)
+        ctx.setStrokeColor(CGColor(srgbRed: rgba.r, green: rgba.g, blue: rgba.b, alpha: alpha))
+        ctx.setLineWidth(width)
+        ctx.strokeEllipse(in: CGRect(x: c - radius, y: c - radius, width: radius * 2, height: radius * 2))
+        guard let cg = ctx.makeImage() else { return img }
+        // 클릭 좌표는 y 아래 비율, Core Image는 y 위
+        let x = point.x * size.width, y = (1 - point.y) * size.height
+        return CIImage(cgImage: cg)
+            .transformed(by: CGAffineTransform(translationX: x - c, y: y - c))
+            .composited(over: img)
+            .cropped(to: img.extent)
+    }
 
     /// 영상 내용의 한 영역을 모자이크(픽셀)나 흐림으로 가린다
     static func applyBlur(_ region: BlurRegion, to img: CIImage, size: CGSize) -> CIImage {

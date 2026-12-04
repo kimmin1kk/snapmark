@@ -66,6 +66,8 @@ struct InspectorView: View {
             Divider()
             autoZoomSection
             Divider()
+            clickEffectSection
+            Divider()
             VStack(alignment: .leading, spacing: 8) {
                 Label(L("전체 소리", "Master audio"), systemImage: "speaker.wave.2").font(.subheadline.bold())
                 Toggle(L("음소거", "Mute"), isOn: Binding(get: { model.project.muted }, set: { v in model.edit { $0.muted = v } }))
@@ -120,6 +122,30 @@ struct InspectorView: View {
                 Button(L("모두 지우기", "Remove all")) { model.removeAutoZooms() }.disabled(autos == 0)
             }
             .controlSize(.small)
+        }
+    }
+
+    private var clickEffectSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label(L("클릭 표시", "Click highlight"), systemImage: "hand.tap").font(.subheadline.bold())
+            HStack {
+                Toggle(L("클릭한 곳에 파동", "Ripple where you clicked"),
+                       isOn: Binding(get: { model.project.clickEffect.enabled }, set: { v in model.edit { $0.clickEffect.enabled = v } }))
+                Spacer()
+                ColorPicker("", selection: Binding(
+                    get: { color(model.project.clickEffect.color) },
+                    set: { c in if let rgba = RGBA(NSColor(c)) { model.editContinuously { $0.clickEffect.color = rgba } } }
+                ), supportsOpacity: false)
+                .labelsHidden()
+                .disabled(!model.project.clickEffect.enabled)
+            }
+            slider(L("크기", "Size"), value: Binding(get: { model.project.clickEffect.size },
+                                                     set: { v in model.editContinuously { $0.clickEffect.size = v } }),
+                   range: ClickEffect.sizeRange, format: { "\(Int($0 * 1000) / 10)%" })
+                .disabled(!model.project.clickEffect.enabled)
+            if model.recordingCursor?.clicks.isEmpty ?? true {
+                Text(L("녹화 클릭 기록이 있는 영상에만 보입니다.", "Shows only on recordings with recorded clicks.")).font(.caption).foregroundStyle(.secondary)
+            }
         }
     }
 

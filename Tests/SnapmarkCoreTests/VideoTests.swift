@@ -350,3 +350,35 @@ private let size = CGSize(width: 400, height: 300)
     p.remove(.blur(p.blurs[1]))
     #expect(p.blurs.count == 1)
 }
+
+// MARK: - 클릭 표시
+
+@Test func ripplesShowOnlyRightAfterAClick() {
+    let clicks = [CursorSample(t: 1, x: 0.3, y: 0.4), CursorSample(t: 3, x: 0.7, y: 0.6)]
+    let on = ClickEffect.on
+    #expect(on.ripples(atSource: 0.9, clicks: clicks).isEmpty)
+    let r = on.ripples(atSource: 1.25, clicks: clicks)
+    #expect(r.count == 1 && r[0].point == CGPoint(x: 0.3, y: 0.4) && abs(r[0].progress - 0.5) < 1e-9)
+    #expect(on.ripples(atSource: 1 + ClickEffect.duration, clicks: clicks).isEmpty)
+    #expect(ClickEffect().ripples(atSource: 1.25, clicks: clicks).isEmpty) // 꺼져 있으면 없음
+}
+
+@Test func clickEffectIsOnForNewRecordingsAndOffForOldProjects() throws {
+    #expect(VideoProject.recording(duration: 5, width: 100, height: 100, hasAudio: false).clickEffect.enabled)
+    let old = try JSONDecoder().decode(VideoProject.self, from: Data(#"{"assets":[],"clips":[]}"#.utf8))
+    #expect(!old.clickEffect.enabled)
+    let partial = try JSONDecoder().decode(VideoProject.self, from: Data(#"{"clickEffect":{"enabled":true}}"#.utf8))
+    #expect(partial.clickEffect.enabled && partial.clickEffect.size == ClickEffect().size)
+}
+
+@Test func rippleIsDrawnAtTheClick() {
+    let size = CGSize(width: 200, height: 100)
+    let base = CIImage(color: CIColor(red: 1, green: 1, blue: 1)).cropped(to: CGRect(origin: .zero, size: size))
+    let drawn = FrameCompositor.drawRipple(at: CGPoint(x: 0.5, y: 0.5), progress: 0.1, effect: .on, over: base, size: size)
+    #expect(drawn.extent == base.extent)
+    // 가운데 근처 픽셀이 흰색이 아니어야 한다
+    var px = [UInt8](repeating: 0, count: 4)
+    CIContext().render(drawn, toBitmap: &px, rowBytes: 4, bounds: CGRect(x: 100, y: 50, width: 1, height: 1),
+                       format: .RGBA8, colorSpace: CGColorSpace(name: CGColorSpace.sRGB))
+    #expect(px[1] < 250)
+}

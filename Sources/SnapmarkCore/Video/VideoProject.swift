@@ -302,6 +302,42 @@ public enum AspectRatio: String, Codable, CaseIterable, Identifiable {
 
 // MARK: - 프로젝트
 
+/// 녹화 중 클릭한 곳에 퍼지는 파동 표시
+public struct ClickEffect: Codable, Equatable {
+    public var enabled: Bool
+    public var color: RGBA
+    /// 파동이 가장 클 때 반지름, 영상 짧은 변 대비 (0.01...0.1)
+    public var size: Double
+
+    public static let duration = 0.5
+    public static let sizeRange = 0.01...0.1
+
+    public init(enabled: Bool = false, color: RGBA = RGBA(r: 1.0, g: 0.47, b: 0.36), size: Double = 0.035) {
+        self.enabled = enabled; self.color = color; self.size = size
+    }
+
+    /// 새 녹화의 기본값 (켜짐)
+    public static let on = ClickEffect(enabled: true)
+
+    private enum CodingKeys: String, CodingKey { case enabled, color, size }
+    public init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        let base = ClickEffect()
+        enabled = try c.decodeIfPresent(Bool.self, forKey: .enabled) ?? base.enabled
+        color = try c.decodeIfPresent(RGBA.self, forKey: .color) ?? base.color
+        size = try c.decodeIfPresent(Double.self, forKey: .size) ?? base.size
+    }
+
+    /// 소스 시간 t에 보이는 파동들: (클릭 위치, 진행 0...1)
+    public func ripples(atSource t: Double, clicks: [CursorSample]) -> [(point: CGPoint, progress: Double)] {
+        guard enabled else { return [] }
+        return clicks.compactMap { c in
+            let p = (t - c.t) / Self.duration
+            return (0..<1).contains(p) ? (CGPoint(x: c.x, y: c.y), p) : nil
+        }
+    }
+}
+
 /// 편집 상태 전체. 녹화 폴더의 project.json으로 저장된다
 public struct VideoProject: Codable, Equatable {
     /// 녹화 파일(recording.mov)의 고정 ID. 예전 project.json을 열 때도 이 ID로 이어 준다
@@ -318,19 +354,22 @@ public struct VideoProject: Codable, Equatable {
     public var aspect: AspectRatio
     public var volume: Double
     public var muted: Bool
+    /// 클릭 표시 (녹화 클릭 기록이 있는 영상에만 보인다)
+    public var clickEffect: ClickEffect
 
     public init(assets: [MediaAsset] = [], clips: [Clip] = [], audioClips: [AudioClip] = [], texts: [TextOverlay] = [],
                 blurs: [BlurRegion] = [], zooms: [ZoomSegment] = [], look: Look = Look(), aspect: AspectRatio = .original,
-                volume: Double = 1, muted: Bool = false) {
+                volume: Double = 1, muted: Bool = false, clickEffect: ClickEffect = ClickEffect()) {
         self.assets = assets; self.clips = clips; self.audioClips = audioClips; self.texts = texts; self.blurs = blurs
         self.zooms = zooms; self.look = look; self.aspect = aspect; self.volume = volume; self.muted = muted
+        self.clickEffect = clickEffect
     }
 
     /// 녹화 하나로 시작하는 새 프로젝트
     public static func recording(duration: Double, width: Double, height: Double, hasAudio: Bool, name: String = "Recording") -> VideoProject {
         let asset = MediaAsset(id: recordingAssetID, kind: .video, path: "recording.mov", name: name,
                                duration: duration, width: width, height: height, hasAudio: hasAudio, isRecording: true)
-        return VideoProject(assets: [asset], clips: [Clip(assetID: asset.id, start: 0, end: duration)])
+        return VideoProject(assets: [asset], clips: [Clip(assetID: asset.id, start: 0, end: duration)], clickEffect: .on)
     }
 
     public func asset(_ id: UUID) -> MediaAsset? { assets.first { $0.id == id } }
@@ -344,7 +383,7 @@ public struct VideoProject: Codable, Equatable {
         aspect.canvasSize(for: primaryAsset?.size ?? CGSize(width: 1920, height: 1080))
     }
 
-    private enum CodingKeys: String, CodingKey { case assets, clips, audioClips, texts, blurs, zooms, look, aspect, volume, muted, sourceDuration }
+    private enum CodingKeys: String, CodingKey { case assets, clips, audioClips, texts, blurs, zooms, look, aspect, volume, muted, clickEffect, sourceDuration }
     public init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
         assets = try c.decodeIfPresent([MediaAsset].self, forKey: .assets) ?? []
@@ -357,6 +396,7 @@ public struct VideoProject: Codable, Equatable {
         aspect = try c.decodeIfPresent(AspectRatio.self, forKey: .aspect) ?? .original
         volume = try c.decodeIfPresent(Double.self, forKey: .volume) ?? 1
         muted = try c.decodeIfPresent(Bool.self, forKey: .muted) ?? false
+        clickEffect = try c.decodeIfPresent(ClickEffect.self, forKey: .clickEffect) ?? ClickEffect()
         // 예전(v0.3) 형식: 녹화 하나 + sourceDuration. 녹화 자산을 만들어 이어 준다 (크기는 앱이 파일을 읽어 채운다)
         if assets.isEmpty, let duration = try c.decodeIfPresent(Double.self, forKey: .sourceDuration) {
             assets = [MediaAsset(id: Self.recordingAssetID, kind: .video, path: "recording.mov", name: "녹화",
@@ -376,5 +416,6 @@ public struct VideoProject: Codable, Equatable {
         try c.encode(aspect, forKey: .aspect)
         try c.encode(volume, forKey: .volume)
         try c.encode(muted, forKey: .muted)
+        try c.encode(clickEffect, forKey: .clickEffect)
     }
 }

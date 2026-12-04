@@ -113,6 +113,7 @@ Snapmark --export ~/Desktop/episode1 --format mp4 --resolution 1080p   # mp4 | h
 - 시간 단위는 초입니다. `clips`는 영상 트랙에서 차례로 재생되고, `start`/`end`는 미디어 안의 시간입니다(이미지는 `end`가 보여 줄 길이). `speed`는 0.25–8.
 - `audioClips[].at`, `texts[].at`, `blurs[].at`은 결과 영상 안의 시간입니다.
 - 위치와 크기는 비율입니다. `texts[].position`은 캔버스 위 글자 가운데(`[0.5, 0.85]`는 아래 가운데), `size`는 캔버스 높이 대비, `blurs[].rect`는 영상 내용 기준 `[[x, y], [너비, 높이]]`, `zooms[]`는 미디어 자체 시간에 `scale`과 `center`.
+- `clickEffect`는 `{ "enabled": true, "color": { "r": 1, "g": 0.47, "b": 0.36, "a": 1 }, "size": 0.035 }`: 녹화 클릭 기록이 있는 곳에 파동을 그립니다 (`size`는 영상 짧은 변 대비). 새 녹화는 켜져 있고, 손으로 쓴 프로젝트는 기본이 꺼짐입니다.
 - `look.background`는 `{ "none": {} }`, `{ "gradient": { "_0": 0…7 } }`, `{ "solid": { "_0": { "r": 1, "g": 1, "b": 1, "a": 1 } } }` 중 하나.
 
 결과는 위와 같은 프레임 명령으로 확인합니다.

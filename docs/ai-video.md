@@ -134,6 +134,7 @@ Rules that keep a hand-written project valid:
 - Times are seconds. `clips` play in order on the video track; `start`/`end` are times inside the media (for an image, `end` is how long it shows). `speed` runs from 0.25 to 8.
 - `audioClips[].at`, `texts[].at` and `blurs[].at` are times in the final video.
 - Positions and sizes are fractions: `texts[].position` is the text's center on the canvas (`[0.5, 0.85]` is bottom center), `size` is a fraction of the canvas height, `blurs[].rect` is `[[x, y], [width, height]]` of the video content, `zooms[]` use the media's own time with `scale` and `center`.
+- `clickEffect` is `{ "enabled": true, "color": { "r": 1, "g": 0.47, "b": 0.36, "a": 1 }, "size": 0.035 }`: a ripple at each recorded click (recordings only; `size` is a fraction of the video's short side). New recordings have it on; hand-written projects default to off.
 - `look.background` is `{ "none": {} }`, `{ "gradient": { "_0": 0…7 } }` or `{ "solid": { "_0": { "r": 1, "g": 1, "b": 1, "a": 1 } } }`.
 
 Review the result with the same frame commands as above.

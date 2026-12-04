@@ -101,7 +101,8 @@ Needs Xcode 26 or later. `UNIVERSAL=1` builds for Apple Silicon and Intel.
 
 - **Auto zoom on clicks.**<br>
   Every click is recorded, so the editor zooms in where you clicked and the camera follows your cursor smoothly.<br>
-  Add your own zooms with <kbd>Z</kbd>, change the scale and length, or pin a zoom to a fixed spot.
+  Add your own zooms with <kbd>Z</kbd>, change the scale and length, or pin a zoom to a fixed spot.<br>
+  Each click also shows a ripple, so viewers see what was clicked; change its color and size, or turn it off, under **Click highlight**.
 
 - **Backgrounds that make it look finished.**<br>
   Eight gradients or any solid color, with padding, rounded corners and a soft shadow around the recording.
