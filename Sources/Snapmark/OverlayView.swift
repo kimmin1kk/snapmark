@@ -41,7 +41,7 @@ final class OverlayView: NSView, NSTextFieldDelegate {
     private var redoStack: [Annotation] = []
     private var tool: Tool?
     /// 지금 색. 마지막에 고른 색을 다음 캡처에도 쓴다
-    private var color: RGBA = ColorMemory.last { didSet { ColorMemory.last = color } }
+    private var color: RGBA = ColorMemory.last { didSet { ColorMemory.last = color; syncTextField() } }
     private var drag: Drag = .none
     private var draft: Annotation?
     private var textField: NSTextField?
@@ -49,6 +49,16 @@ final class OverlayView: NSView, NSTextFieldDelegate {
     // 입력을 시작할 때의 글자 크기와 색 (입력 중에 바꿔도 칸과 결과가 어긋나지 않게)
     private var textFontSize: CGFloat = 20
     private var textColor: RGBA = .red
+    private var textFontName: String?
+    /// 이미 적은 텍스트를 고치는 중이면 그 주석의 원래 자리와 내용 (취소하면 되돌린다)
+    private var editingTextIndex: Int?
+    private var editingTextOriginal: Annotation?
+    /// 텍스트 서체. 마지막에 고른 서체를 다음 캡처에도 쓴다
+    private var fontName: String? = FontMemory.last {
+        didSet { FontMemory.last = fontName; syncTextField() }
+    }
+    /// 툴바에 붙는 서체 목록이 열려 있으면 true
+    private var fontListOpen = false
 
     /// 도구 종류별 크기 (선 굵기, 글자 크기, 모자이크 칸). 마지막 값을 기억한다
     private var sizes: [Sizes.Kind: CGFloat] = SizeMemory.load()
@@ -70,6 +80,7 @@ final class OverlayView: NSView, NSTextFieldDelegate {
             sizes[kind] = Sizes.range(for: kind).clamp(newValue)
             SizeMemory.save(sizes)
             needsDisplay = true
+            if kind == .text { syncTextField() }
         }
     }
 
@@ -138,18 +149,41 @@ final class OverlayView: NSView, NSTextFieldDelegate {
     override func mouseDown(with event: NSEvent) {
         guard isActive else { return }
         let p = point(event)
-        commitText()
+
+        // 서체 목록이 열려 있으면 고르거나 닫기만 한다
+        if fontListOpen {
+            if let list = fontListLayout(), list.frame.contains(p) {
+                if let row = list.rows.first(where: { $0.1.contains(p) }) {
+                    if let choice = row.0 { fontName = choice.name } else { openFontPanel() }
+                }
+            }
+            fontListOpen = false
+            refocusText()
+            needsDisplay = true
+            return
+        }
+
+        // 툴바·슬라이더 줄을 누를 때는 쓰던 글자를 닫지 않는다 (색·크기·서체를 바로 반영하려고)
+        let onToolbar = phase == .editing && (toolbarLayout()?.block.contains(p) ?? false)
+        if !onToolbar { commitText() }
 
         if phase == .editing, let item = toolbarHit(p) {
             perform(item)
+            refocusText()
             return
         }
         // 크기 슬라이더 줄: 손잡이·트랙을 누르면 바로 그 값으로, 끌면 따라간다. 줄의 나머지는 클릭을 먹는다
         if phase == .editing, let layout = toolbarLayout(), let strip = layout.strip, strip.contains(p) {
+            if let button = layout.fontButton, button.contains(p) {
+                fontListOpen.toggle()
+                needsDisplay = true
+                return
+            }
             if let track = layout.track, track.insetBy(dx: -8, dy: -10).contains(p) {
                 drag = .slider
                 setSlider(x: p.x, track: track)
             }
+            refocusText()
             return
         }
 
@@ -160,6 +194,13 @@ final class OverlayView: NSView, NSTextFieldDelegate {
 
         case .editing:
             guard let sel = selection else { return }
+            // 이미 적은 텍스트: 텍스트 도구로 클릭하거나, 도구 없이 더블클릭하면 다시 고친다
+            if let i = textAnnotationIndex(at: p), tool == .text || (tool == nil && event.clickCount == 2) {
+                drag = .none
+                beginText(editing: i)
+                needsDisplay = true
+                return
+            }
             if event.clickCount == 2, tool == nil, sel.contains(p) {
                 finish(.copy)
                 return
@@ -253,8 +294,10 @@ final class OverlayView: NSView, NSTextFieldDelegate {
                 annotations.append(d)
                 redoStack.removeAll()
             }
-        case .move, .slider:
+        case .move:
             break
+        case .slider:
+            refocusText()
         }
         drag = .none
         draft = nil
@@ -301,7 +344,12 @@ final class OverlayView: NSView, NSTextFieldDelegate {
     override func keyDown(with event: NSEvent) {
         switch Int(event.keyCode) {
         case 53: // Esc
-            session?.cancel()
+            if fontListOpen {
+                fontListOpen = false
+                needsDisplay = true
+            } else {
+                session?.cancel()
+            }
             return
         case 36, 76: // Return, Enter
             if phase == .editing { finish(.copy) }
@@ -347,10 +395,15 @@ final class OverlayView: NSView, NSTextFieldDelegate {
 
     private func perform(_ item: Item) {
         switch item {
-        case .tool(let t): tool = (tool == t) ? nil : t
+        case .tool(let t):
+            commitText()
+            fontListOpen = false
+            tool = (tool == t) ? nil : t
         case .color(let i): color = RGBA.palette[i]
         case .picker: openColorPanel()
-        case .undo: undo()
+        case .undo:
+            commitText()
+            undo()
         case .save: finish(.save)
         case .copy: finish(.copy)
         case .close: session?.cancel()
@@ -388,24 +441,51 @@ final class OverlayView: NSView, NSTextFieldDelegate {
 
     // MARK: - 텍스트
 
-    private func beginText(at p: CGPoint) {
-        let field = NSTextField(string: "")
+    /// 새 텍스트(existing이 nil) 또는 이미 있는 텍스트를 입력 칸으로 연다
+    private func beginText(at p: CGPoint, existing: Annotation? = nil) {
+        textOrigin = p
+        textFontSize = existing?.fontSize ?? fontSize
+        textColor = existing?.color ?? color
+        textFontName = existing == nil ? fontName : existing?.fontName
+
+        var string = ""
+        if let existing, case .text(let s, _) = existing.shape { string = s }
+        let field = NSTextField(string: string)
         field.isBordered = false
         field.drawsBackground = false
         field.focusRingType = .none
-        field.font = Renderer.font(size: fontSize) as NSFont
-        field.textColor = NSColor(cgColor: color.cgColor)
+        field.font = Renderer.font(size: textFontSize, name: textFontName) as NSFont
+        field.textColor = NSColor(cgColor: textColor.cgColor)
         field.delegate = self
         field.cell?.isScrollable = true
         field.cell?.wraps = false
         // NSTextField는 글자를 왼쪽으로 2pt 들여 그린다. 저장 이미지와 위치를 맞추려고 그만큼 당긴다
-        field.frame = CGRect(x: p.x - 2, y: p.y, width: 60, height: Renderer.lineHeight(fontSize: fontSize) + 2)
+        field.frame = CGRect(x: p.x - 2, y: p.y, width: 60,
+                             height: Renderer.lineHeight(fontSize: textFontSize, fontName: textFontName) + 2)
         addSubview(field)
-        window?.makeFirstResponder(field)
         textField = field
-        textOrigin = p
-        textFontSize = fontSize
-        textColor = color
+        resizeTextField()
+        window?.makeFirstResponder(field)
+        moveCaretToEnd()
+    }
+
+    /// 이미 적은 텍스트를 다시 고친다. 도구·색·크기·서체를 그 글자에 맞춰서, 툴바로 바로 바꿀 수 있게 한다
+    private func beginText(editing index: Int) {
+        let a = annotations[index]
+        guard case .text(_, let origin) = a.shape else { return }
+        annotations.remove(at: index)
+        editingTextIndex = index
+        editingTextOriginal = a
+        tool = .text
+        color = a.color
+        sizes[.text] = a.fontSize
+        fontName = a.fontName
+        beginText(at: origin, existing: a)
+    }
+
+    /// 화면 위에서 p에 있는 텍스트 주석 (겹치면 위에 그려진 것)
+    private func textAnnotationIndex(at p: CGPoint) -> Int? {
+        annotations.indices.reversed().first { annotations[$0].textBounds?.insetBy(dx: -4, dy: -4).contains(p) == true }
     }
 
     private func commitText() {
@@ -414,11 +494,15 @@ final class OverlayView: NSView, NSTextFieldDelegate {
         let text = field.stringValue
         field.delegate = nil
         field.removeFromSuperview()
-        let a = Annotation(shape: .text(text, origin: textOrigin), color: textColor, lineWidth: lineWidth, fontSize: textFontSize)
+        let a = Annotation(shape: .text(text, origin: textOrigin), color: textColor, lineWidth: lineWidth,
+                           fontSize: textFontSize, fontName: textFontName)
         if a.isMeaningful {
-            annotations.append(a)
+            // 고치던 글자는 원래 자리(그리는 순서)에 되돌려 놓는다
+            if let i = editingTextIndex { annotations.insert(a, at: min(i, annotations.count)) } else { annotations.append(a) }
             redoStack.removeAll()
         }
+        editingTextIndex = nil
+        editingTextOriginal = nil
         window?.makeFirstResponder(self)
         needsDisplay = true
     }
@@ -427,13 +511,49 @@ final class OverlayView: NSView, NSTextFieldDelegate {
         textField?.delegate = nil
         textField?.removeFromSuperview()
         textField = nil
+        // 고치던 글자였으면 원래대로 되돌린다
+        if let original = editingTextOriginal, let i = editingTextIndex {
+            annotations.insert(original, at: min(i, annotations.count))
+        }
+        editingTextIndex = nil
+        editingTextOriginal = nil
         window?.makeFirstResponder(self)
+        needsDisplay = true
+    }
+
+    /// 입력 중에 색·크기·서체를 바꾸면 입력 칸에 바로 반영한다
+    private func syncTextField() {
+        guard let field = textField else { return }
+        textColor = color
+        textFontSize = fontSize
+        textFontName = fontName
+        field.font = Renderer.font(size: textFontSize, name: textFontName) as NSFont
+        field.textColor = NSColor(cgColor: textColor.cgColor)
+        field.frame.size.height = Renderer.lineHeight(fontSize: textFontSize, fontName: textFontName) + 2
+        resizeTextField()
+        needsDisplay = true
+    }
+
+    /// 툴바를 눌러 입력 칸에서 포커스가 빠졌으면 돌려준다 (안 그러면 글자가 단축키로 먹힌다)
+    private func refocusText() {
+        guard let field = textField, window?.firstResponder !== field.currentEditor() else { return }
+        window?.makeFirstResponder(field)
+        moveCaretToEnd()
+    }
+
+    private func moveCaretToEnd() {
+        guard let field = textField else { return }
+        field.currentEditor()?.selectedRange = NSRange(location: field.stringValue.utf16.count, length: 0)
+    }
+
+    private func resizeTextField() {
+        guard let field = textField, let sel = selection else { return }
+        let width = (Renderer.textBounds(field.stringValue, origin: .zero, fontSize: textFontSize, fontName: textFontName).width + 14).rounded(.up)
+        field.frame.size.width = min(max(60, width), max(60, sel.maxX - field.frame.minX))
     }
 
     func controlTextDidChange(_ obj: Notification) {
-        guard let field = textField, let sel = selection else { return }
-        let width = (field.attributedStringValue.size().width + 12).rounded(.up)
-        field.frame.size.width = min(max(60, width), max(60, sel.maxX - field.frame.minX))
+        resizeTextField()
     }
 
     func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
@@ -473,12 +593,85 @@ final class OverlayView: NSView, NSTextFieldDelegate {
         var track: CGRect?
         /// 버튼 줄과 슬라이더 줄을 합친 덩어리 (색상 패널을 여기에 붙인다)
         var block: CGRect
+        /// 텍스트 도구일 때 슬라이더 줄 오른쪽의 서체 버튼
+        var fontButton: CGRect?
         /// 덩어리가 선택 영역 아래에 있으면 true, 위면 false
         var below: Bool
     }
 
     private let stripHeight: CGFloat = 34
     private let stripWidth: CGFloat = 320
+    private let fontButtonWidth: CGFloat = 150
+
+    // MARK: - 서체 목록 (툴바에 붙어서 뜬다)
+
+    private struct FontListLayout {
+        var frame: CGRect
+        /// nil이면 "모든 서체…" 줄
+        var rows: [(FontChoice?, CGRect)]
+    }
+
+    private func fontListLayout() -> FontListLayout? {
+        guard fontListOpen, let layout = toolbarLayout(), let button = layout.fontButton else { return nil }
+        let choices = FontChoice.available(including: fontName)
+        let rowHeight: CGFloat = 30, width: CGFloat = 240
+        let height = CGFloat(choices.count + 1) * rowHeight + 10
+        var x = button.maxX - width
+        x = min(max(x, 6), bounds.width - width - 6)
+        var y = layout.below ? layout.block.maxY + 6 : layout.block.minY - 6 - height
+        if y + height > bounds.maxY - 4 { y = layout.block.minY - 6 - height }
+        if y < 4 { y = min(layout.block.maxY + 6, bounds.maxY - height - 4) }
+        let frame = CGRect(x: x, y: y, width: width, height: height)
+        var rows: [(FontChoice?, CGRect)] = []
+        for (i, c) in (choices.map { Optional($0) } + [nil]).enumerated() {
+            rows.append((c, CGRect(x: frame.minX + 5, y: frame.minY + 5 + CGFloat(i) * rowHeight, width: width - 10, height: rowHeight)))
+        }
+        return FontListLayout(frame: frame, rows: rows)
+    }
+
+    private func drawFontList() {
+        guard let list = fontListLayout() else { return }
+        let mouse = window.map { convert($0.mouseLocationOutsideOfEventStream, from: nil) }
+        drawPanelBackground(list.frame)
+        for (choice, rect) in list.rows {
+            if let mouse, rect.contains(mouse) {
+                NSColor.black.withAlphaComponent(0.07).setFill()
+                NSBezierPath(roundedRect: rect, xRadius: 6, yRadius: 6).fill()
+            }
+            let font: NSFont = choice?.font(size: 15) ?? NSFont.systemFont(ofSize: 13)
+            let title = (choice?.title ?? "모든 서체…") as NSString
+            let attrs: [NSAttributedString.Key: Any] = [
+                .font: font,
+                .foregroundColor: choice == nil ? NSColor(white: 0.4, alpha: 1) : NSColor(white: 0.15, alpha: 1),
+            ]
+            let size = title.size(withAttributes: attrs)
+            title.draw(at: CGPoint(x: rect.minX + 28, y: rect.midY - size.height / 2), withAttributes: attrs)
+            if let choice, choice.name == fontName {
+                drawSymbol("checkmark", in: CGRect(x: rect.minX + 2, y: rect.minY, width: 24, height: rect.height), tint: .controlAccentColor)
+            }
+        }
+    }
+
+    /// macOS 서체 패널 (목록에 없는 서체). 툴바 옆에 붙여 오버레이보다 위에 띄운다
+    private func openFontPanel() {
+        let manager = NSFontManager.shared
+        manager.target = self
+        manager.setSelectedFont(Renderer.font(size: fontSize, name: fontName) as NSFont, isMultiple: false)
+        let panel = NSFontPanel.shared
+        panel.level = NSWindow.Level(rawValue: NSWindow.Level.screenSaver.rawValue + 1)
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        positionColorPanel(panel)
+        panel.orderFrontRegardless()
+        panel.makeKey()
+    }
+
+    /// 서체 패널에서 고른 서체 (크기는 툴바 슬라이더를 따른다)
+    @objc func changeFont(_ sender: NSFontManager?) {
+        guard let manager = sender else { return }
+        let current = Renderer.font(size: fontSize, name: fontName) as NSFont
+        fontName = manager.convert(current).fontName
+        needsDisplay = true
+    }
     private let stripGap: CGFloat = 4
 
     /// 도구막대 안의 항목과 위치. 선택 영역 아래 오른쪽에 붙이고, 자리가 없으면 위, 그것도 없으면 안쪽.
@@ -521,15 +714,22 @@ final class OverlayView: NSView, NSTextFieldDelegate {
 
         var strip: CGRect?
         var track: CGRect?
+        var fontButton: CGRect?
         if hasStrip {
+            let isText = tool == .text
+            let w = isText ? stripWidth + fontButtonWidth + 8 : stripWidth
             let sy = below ? frame.maxY + stripGap : y
-            let sx = min(max(frame.maxX - stripWidth, 6), bounds.width - stripWidth - 6)
-            let r = CGRect(x: sx, y: sy, width: stripWidth, height: stripHeight)
+            let sx = min(max(frame.maxX - w, 6), bounds.width - w - 6)
+            let r = CGRect(x: sx, y: sy, width: w, height: stripHeight)
             strip = r
-            track = CGRect(x: r.minX + 108, y: r.midY - 2, width: r.width - 108 - 52, height: 4)
+            let right = isText ? fontButtonWidth + 8 : 0
+            track = CGRect(x: r.minX + 108, y: r.midY - 2, width: r.width - 108 - 52 - right, height: 4)
+            if isText {
+                fontButton = CGRect(x: r.maxX - 6 - fontButtonWidth, y: r.minY + 4, width: fontButtonWidth, height: r.height - 8)
+            }
         }
         let block = strip.map { frame.union($0) } ?? frame
-        return ToolbarLayout(frame: frame, items: items, strip: strip, track: track, block: block, below: below)
+        return ToolbarLayout(frame: frame, items: items, strip: strip, track: track, block: block, fontButton: fontButton, below: below)
     }
 
     private func setSlider(x: CGFloat, track: CGRect) {
@@ -547,7 +747,7 @@ final class OverlayView: NSView, NSTextFieldDelegate {
         let mouse = window.map { convert($0.mouseLocationOutsideOfEventStream, from: nil) }
 
         drawPanelBackground(layout.frame)
-        if let strip = layout.strip, let track = layout.track { drawSizeStrip(strip, track: track) }
+        if let strip = layout.strip, let track = layout.track { drawSizeStrip(strip, track: track, fontButton: layout.fontButton) }
 
         for (item, rect) in layout.items {
             let hovered = mouse.map { rect.contains($0) } ?? false
@@ -642,7 +842,6 @@ final class OverlayView: NSView, NSTextFieldDelegate {
 
     /// macOS 기본 색상 패널. 오버레이보다 위에 띄운다
     private func openColorPanel() {
-        commitText()
         let panel = NSColorPanel.shared
         panel.showsAlpha = false
         panel.color = NSColor(cgColor: color.cgColor) ?? .systemRed
@@ -700,7 +899,7 @@ final class OverlayView: NSView, NSTextFieldDelegate {
     }
 
     /// 크기 슬라이더 줄: [이름] ──●── [값]
-    private func drawSizeStrip(_ strip: CGRect, track: CGRect) {
+    private func drawSizeStrip(_ strip: CGRect, track: CGRect, fontButton: CGRect?) {
         drawPanelBackground(strip)
         let kind = Sizes.kind(for: tool)
         let range = Sizes.range(for: kind)
@@ -746,7 +945,27 @@ final class OverlayView: NSView, NSTextFieldDelegate {
         ]
         let text = "\(Int(value))" as NSString
         let size = text.size(withAttributes: valueAttrs)
-        text.draw(at: CGPoint(x: strip.maxX - 14 - size.width, y: strip.midY - size.height / 2), withAttributes: valueAttrs)
+        let valueRight = (fontButton?.minX ?? strip.maxX) - (fontButton == nil ? 14 : 10)
+        text.draw(at: CGPoint(x: valueRight - size.width, y: strip.midY - size.height / 2), withAttributes: valueAttrs)
+
+        // 서체 버튼: 지금 서체 이름을 그 서체로 보여 준다
+        if let button = fontButton {
+            NSColor.black.withAlphaComponent(fontListOpen ? 0.1 : 0.05).setFill()
+            NSBezierPath(roundedRect: button, xRadius: 6, yRadius: 6).fill()
+            let title = FontChoice.title(for: fontName) as NSString
+            let attrs: [NSAttributedString.Key: Any] = [
+                .font: FontChoice(name: fontName, title: "").font(size: 13),
+                .foregroundColor: NSColor(white: 0.15, alpha: 1),
+            ]
+            let ts = title.size(withAttributes: attrs)
+            let maxWidth = button.width - 30
+            NSGraphicsContext.saveGraphicsState()
+            NSBezierPath(rect: CGRect(x: button.minX + 8, y: button.minY, width: maxWidth, height: button.height)).addClip()
+            title.draw(at: CGPoint(x: button.minX + 8, y: button.midY - ts.height / 2), withAttributes: attrs)
+            NSGraphicsContext.restoreGraphicsState()
+            drawSymbol("chevron.down", in: CGRect(x: button.maxX - 22, y: button.minY, width: 18, height: button.height),
+                       tint: NSColor(white: 0.35, alpha: 1))
+        }
     }
 
     private func drawSymbol(_ name: String, in rect: CGRect, tint: NSColor) {
@@ -811,6 +1030,7 @@ final class OverlayView: NSView, NSTextFieldDelegate {
         drawSizeLabel(for: focus)
         drawToolbar()
         if session?.mode == .record, phase != .editing { drawRecordHint() }
+        drawFontList()
     }
 
     /// 녹화 모드 안내 (화면 위쪽 가운데)

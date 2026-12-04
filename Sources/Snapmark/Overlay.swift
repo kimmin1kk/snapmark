@@ -117,6 +117,8 @@ final class CaptureSession {
         if colorPanel.isVisible { colorPanel.orderOut(nil) }
         colorPanel.setTarget(nil)
         colorPanel.setAction(nil)
+        if NSFontPanel.shared.isVisible { NSFontPanel.shared.orderOut(nil) }
+        NSFontManager.shared.target = nil
         for panel in panels { panel.orderOut(nil) }
         panels.removeAll()
         views.removeAll()

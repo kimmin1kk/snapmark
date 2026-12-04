@@ -54,6 +54,10 @@ On first launch, allow **Screen & System Audio Recording** in System Settings �
   Need another color? <kbd>C</kbd> opens the macOS color panel right next to the toolbar: wheel, sliders, your saved colors, and an eyedropper for the frozen screen.<br>
   The last color you used is remembered for the next capture.
 
+- **Text you can come back to.**<br>
+  Click a text with the text tool (or double-click it with no tool) to edit it again; color, size and font changes apply while you type.<br>
+  Pick a font from the list attached to the toolbar: the system font, Apple SD Gothic Neo, Nanum Gothic, Nanum Myeongjo, Nanum Pen, Helvetica Neue, Avenir Next and more, each shown in its own face. **All fonts…** opens the macOS font panel for anything else.
+
 - **Mosaic you can dial.**<br>
   Pick a tool and a slider attaches to the toolbar: mosaic strength (3–48), stroke width (1–20) or text size (10–72).<br>
   Drag it, or nudge with <kbd>[</kbd> <kbd>]</kbd> and the scroll wheel. Each value is remembered for the next capture.
@@ -100,7 +104,7 @@ On first launch, allow **Screen & System Audio Recording** in System Settings �
 | drag | Area | <kbd>A</kbd> | Arrow | double-click | Copy |
 | drag inside | Move selection | <kbd>L</kbd> | Line | <kbd>⌘</kbd> <kbd>S</kbd> | Save PNG |
 | <kbd>⇧</kbd> | Square / 45° | <kbd>M</kbd> | Mosaic | <kbd>⌘</kbd> <kbd>Z</kbd> | Undo |
-| | | <kbd>T</kbd> | Text | <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>Z</kbd> | Redo |
+| | | <kbd>T</kbd> | Text (click a text to edit it) | <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>Z</kbd> | Redo |
 | | | <kbd>1</kbd>–<kbd>6</kbd> | Preset color | <kbd>Esc</kbd> | Cancel |
 | | | <kbd>C</kbd> | Color panel | | |
 | | | <kbd>[</kbd> <kbd>]</kbd> | Size / strength | right-click | Cancel |
@@ -152,6 +156,7 @@ Shortcuts are read by key position, so they work with any input source (for exam
 - [x] Rectangle, ellipse, arrow, line, mosaic, text
 - [x] Adjustable mosaic strength, stroke width and text size
 - [ ] Resize handles on the selection
+- [x] Edit text again, choose its font
 - [ ] Select, move and delete annotations
 - [ ] Settings: shortcut and save folder
 - [ ] English UI (menus and tooltips are Korean for now)
@@ -204,6 +209,7 @@ Sources/Snapmark/       the menu bar app
   Overlay.swift           per-display overlay panels and the capture session
   OverlayView.swift       selection, drawing, toolbar, text input
   ColorMemory.swift       color panel conversion, remembered color and sizes
+  Fonts.swift             text font list and remembered font
   Output.swift            clipboard and PNG
   Video/ScreenRecorder.swift   ScreenCaptureKit recording to a file
   Video/CursorTracker.swift    cursor and clicks while recording

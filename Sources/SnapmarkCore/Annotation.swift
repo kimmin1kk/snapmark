@@ -101,14 +101,24 @@ public struct Annotation: Equatable {
     public var color: RGBA
     public var lineWidth: CGFloat
     public var fontSize: CGFloat
+    /// 텍스트 서체의 PostScript 이름. nil이면 시스템 서체(굵게)
+    public var fontName: String?
     public var mosaicBlock: CGFloat
 
-    public init(shape: Shape, color: RGBA = .red, lineWidth: CGFloat = 3, fontSize: CGFloat = 20, mosaicBlock: CGFloat = 10) {
+    public init(shape: Shape, color: RGBA = .red, lineWidth: CGFloat = 3, fontSize: CGFloat = 20,
+                fontName: String? = nil, mosaicBlock: CGFloat = 10) {
         self.shape = shape
         self.color = color
         self.lineWidth = lineWidth
         self.fontSize = fontSize
+        self.fontName = fontName
         self.mosaicBlock = mosaicBlock
+    }
+
+    /// 텍스트 주석이 차지하는 사각형 (다시 고치려고 클릭했는지 확인할 때 쓴다). 텍스트가 아니면 nil
+    public var textBounds: CGRect? {
+        guard case .text(let s, let origin) = shape else { return nil }
+        return Renderer.textBounds(s, origin: origin, fontSize: fontSize, fontName: fontName)
     }
 
     /// 드래그 중인 도구로 만든 주석. 텍스트는 드래그로 만들지 않으므로 nil

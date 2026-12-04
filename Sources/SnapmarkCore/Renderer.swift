@@ -63,7 +63,7 @@ public enum Renderer {
             ctx.interpolationQuality = .none
             drawUpright(small, in: r, ctx: ctx)
         case .text(let s, let origin):
-            drawText(s, origin: origin, color: a.color, fontSize: a.fontSize, ctx: ctx)
+            drawText(s, origin: origin, color: a.color, fontSize: a.fontSize, fontName: a.fontName, ctx: ctx)
         }
     }
 
@@ -89,25 +89,44 @@ public enum Renderer {
 
     // MARK: - 텍스트
 
-    public static func font(size: CGFloat) -> CTFont {
+    /// name이 nil이거나 없는 서체면 시스템 서체(굵게)
+    public static func font(size: CGFloat, name: String? = nil) -> CTFont {
+        if let name {
+            let f = CTFontCreateWithName(name as CFString, size, nil)
+            // 없는 이름을 주면 CoreText가 다른 서체로 바꿔 주므로, 실제로 그 서체인지 확인한다
+            if (CTFontCopyPostScriptName(f) as String) == name { return f }
+        }
         let base = CTFontCreateUIFontForLanguage(.system, size, nil) ?? CTFontCreateWithName("Helvetica" as CFString, size, nil)
         return CTFontCreateCopyWithSymbolicTraits(base, size, nil, .traitBold, .traitBold) ?? base
     }
 
     /// 줄 높이 (오버레이의 입력 칸 크기와 맞추는 데도 쓴다)
-    public static func lineHeight(fontSize: CGFloat) -> CGFloat {
-        let f = font(size: fontSize)
+    public static func lineHeight(fontSize: CGFloat, fontName: String? = nil) -> CGFloat {
+        let f = font(size: fontSize, name: fontName)
         return ceil(CTFontGetAscent(f) + CTFontGetDescent(f) + CTFontGetLeading(f))
     }
 
-    public static func drawText(_ string: String, origin: CGPoint, color: RGBA, fontSize: CGFloat, ctx: CGContext) {
-        let f = font(size: fontSize)
+    /// 텍스트가 차지하는 사각형 (origin은 글자 상자의 왼쪽 위, y 아래)
+    public static func textBounds(_ string: String, origin: CGPoint, fontSize: CGFloat, fontName: String? = nil) -> CGRect {
+        let f = font(size: fontSize, name: fontName)
+        let attributes: [NSAttributedString.Key: Any] = [NSAttributedString.Key(kCTFontAttributeName as String): f]
+        let lines = string.components(separatedBy: "\n")
+        var width: CGFloat = 0
+        for line in lines {
+            let ctLine = CTLineCreateWithAttributedString(NSAttributedString(string: line, attributes: attributes) as CFAttributedString)
+            width = max(width, CGFloat(CTLineGetTypographicBounds(ctLine, nil, nil, nil)))
+        }
+        return CGRect(x: origin.x, y: origin.y, width: ceil(width), height: lineHeight(fontSize: fontSize, fontName: fontName) * CGFloat(lines.count))
+    }
+
+    public static func drawText(_ string: String, origin: CGPoint, color: RGBA, fontSize: CGFloat, fontName: String? = nil, ctx: CGContext) {
+        let f = font(size: fontSize, name: fontName)
         let attributes: [NSAttributedString.Key: Any] = [
             NSAttributedString.Key(kCTFontAttributeName as String): f,
             NSAttributedString.Key(kCTForegroundColorAttributeName as String): color.cgColor,
         ]
         let ascent = CTFontGetAscent(f)
-        let step = lineHeight(fontSize: fontSize)
+        let step = lineHeight(fontSize: fontSize, fontName: fontName)
 
         ctx.saveGState()
         // y 아래 컨텍스트에서 글자가 뒤집히지 않도록 글자 행렬만 다시 뒤집는다

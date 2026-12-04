@@ -1,4 +1,5 @@
 import CoreGraphics
+import CoreText
 import Testing
 @testable import SnapmarkCore
 
@@ -205,6 +206,27 @@ let white: Pixel = (255, 255, 255)
     }
     #expect(inside > 30)   // 글자가 그려졌다
     #expect(below == 0)    // 엉뚱한 자리(뒤집힌 자리)에는 없다
+}
+
+@Test func textBoundsCoverTheTextAndGrowWithIt() {
+    let short = Annotation(shape: .text("Hi", origin: CGPoint(x: 10, y: 20)), fontSize: 20).textBounds!
+    let long = Annotation(shape: .text("Hello there", origin: CGPoint(x: 10, y: 20)), fontSize: 20).textBounds!
+    #expect(short.minX == 10 && short.minY == 20)
+    #expect(long.width > short.width)
+    let twoLines = Annotation(shape: .text("a\nb", origin: .zero), fontSize: 20).textBounds!
+    #expect(twoLines.height > short.height * 1.5)
+    #expect(Annotation(shape: .rectangle(.zero)).textBounds == nil)
+}
+
+@Test func chosenFontIsUsedAndMissingFontFallsBack() {
+    let mono = Renderer.font(size: 20, name: "Menlo-Bold")
+    #expect((CTFontCopyPostScriptName(mono) as String) == "Menlo-Bold")
+    let missing = Renderer.font(size: 20, name: "No-Such-Font-123")
+    #expect((CTFontCopyPostScriptName(missing) as String) != "No-Such-Font-123")
+    // 같은 글자라도 고정폭 서체는 폭이 다르다
+    let a = Renderer.textBounds("iiii", origin: .zero, fontSize: 20, fontName: "Menlo-Bold").width
+    let b = Renderer.textBounds("iiii", origin: .zero, fontSize: 20).width
+    #expect(a != b)
 }
 
 @Test func tinyAnnotationsAreDropped() {

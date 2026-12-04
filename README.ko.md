@@ -54,6 +54,10 @@ scripts/bundle.sh --install     # Snapmark.app을 만들어 ~/Applications 에 �
   다른 색이 필요하면 <kbd>C</kbd>로 툴바 바로 옆에 macOS 색상 패널을 엽니다. 색상환, 슬라이더, 저장해 둔 색, 멈춘 화면에서 색을 찍는 스포이드를 쓸 수 있습니다.<br>
   마지막에 쓴 색은 다음 캡처에도 그대로 남습니다.
 
+- **나중에 다시 고치는 텍스트.**<br>
+  텍스트 도구로 적힌 글자를 클릭하거나, 도구 없이 더블클릭하면 다시 편집합니다. 입력하는 동안 색·크기·서체를 바꾸면 바로 반영됩니다.<br>
+  서체는 툴바에 붙어서 뜨는 목록에서 고릅니다: 시스템 서체, Apple SD 산돌고딕 Neo, 나눔고딕, 나눔명조, 나눔손글씨 펜, Helvetica Neue, Avenir Next 등을 각 서체 모양으로 보여 줍니다. **모든 서체…**로 macOS 서체 패널을 열면 다른 서체도 쓸 수 있습니다.
+
 - **세기를 고르는 모자이크.**<br>
   도구를 고르면 툴바에 슬라이더가 붙습니다: 모자이크 세기(3–48), 선 굵기(1–20), 글자 크기(10–72).<br>
   끌어서 바꾸거나 <kbd>[</kbd> <kbd>]</kbd>, 스크롤로 조금씩 바꿉니다. 값은 다음 캡처에도 남습니다.
@@ -100,7 +104,7 @@ scripts/bundle.sh --install     # Snapmark.app을 만들어 ~/Applications 에 �
 | 드래그 | 영역 | <kbd>A</kbd> | 화살표 | 더블클릭 | 복사 |
 | 안쪽 드래그 | 영역 옮기기 | <kbd>L</kbd> | 선 | <kbd>⌘</kbd> <kbd>S</kbd> | PNG 저장 |
 | <kbd>⇧</kbd> | 정사각 / 45° | <kbd>M</kbd> | 모자이크 | <kbd>⌘</kbd> <kbd>Z</kbd> | 실행 취소 |
-| | | <kbd>T</kbd> | 텍스트 | <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>Z</kbd> | 다시 실행 |
+| | | <kbd>T</kbd> | 텍스트 (적힌 글자 클릭 = 다시 고치기) | <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>Z</kbd> | 다시 실행 |
 | | | <kbd>1</kbd>–<kbd>6</kbd> | 기본 색 | <kbd>Esc</kbd> | 취소 |
 | | | <kbd>C</kbd> | 색상 패널 | | |
 | | | <kbd>[</kbd> <kbd>]</kbd> | 크기 / 세기 | 오른쪽 클릭 | 취소 |
@@ -152,6 +156,7 @@ scripts/bundle.sh --install     # Snapmark.app을 만들어 ~/Applications 에 �
 - [x] 사각형, 원, 화살표, 선, 모자이크, 텍스트
 - [x] 모자이크 세기, 선 굵기, 글자 크기 조절
 - [ ] 선택 영역 크기 조절 핸들
+- [x] 텍스트 다시 고치기, 서체 고르기
 - [ ] 그린 주석 골라서 옮기기·지우기
 - [ ] 설정 화면: 단축키, 저장 폴더
 - [ ] 영어 UI (지금 메뉴와 툴팁은 한국어)
@@ -203,6 +208,7 @@ Sources/Snapmark/       메뉴 막대 앱
   Overlay.swift           화면별 오버레이와 캡처 세션
   OverlayView.swift       영역 고르기, 그리기, 도구막대, 텍스트 입력
   ColorMemory.swift       색상 패널 색 변환, 마지막 색·크기 기억
+  Fonts.swift             텍스트 서체 목록, 마지막 서체 기억
   Output.swift            클립보드, PNG
   Video/ScreenRecorder.swift   ScreenCaptureKit으로 파일 녹화
   Video/CursorTracker.swift    녹화 중 커서·클릭 기록
