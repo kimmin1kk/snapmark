@@ -152,6 +152,8 @@ Needs Xcode 26 or later. `UNIVERSAL=1` builds for Apple Silicon and Intel.
 | drag | Area | <kbd>A</kbd> | Arrow | double-click | Copy |
 | drag inside | Move selection | <kbd>L</kbd> | Line | <kbd>⌘</kbd> <kbd>S</kbd> | Save PNG |
 | <kbd>⇧</kbd> | Square / 45° | <kbd>M</kbd> | Mosaic | <kbd>⌘</kbd> <kbd>Z</kbd> | Undo |
+| edge dots | Resize selection | <kbd>V</kbd> | Select (no tool) | | |
+| | | <kbd>⌫</kbd> | Delete the selected shape | | |
 | | | <kbd>T</kbd> | Text (click a text to edit it) | <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>Z</kbd> | Redo |
 | | | <kbd>1</kbd>–<kbd>6</kbd> | Preset color (right-click a swatch to change it) | <kbd>Esc</kbd> | Cancel |
 | | | <kbd>C</kbd> | Color panel | | |
@@ -159,7 +161,7 @@ Needs Xcode 26 or later. `UNIVERSAL=1` builds for Apple Silicon and Intel.
 
 </div>
 
-Press a tool key again to put the tool down; with no tool, dragging inside the selection moves it.
+Press a tool key again (or <kbd>V</kbd>) to put the tool down. With no tool, click a shape you drew to select it: drag to move it, change its color or size from the toolbar, number keys, <kbd>[</kbd> <kbd>]</kbd> or scrolling, and press <kbd>⌫</kbd> to delete it. Dragging elsewhere inside the selection moves the selection. Undo covers all of these.
 
 <div align="center">
 
@@ -211,11 +213,11 @@ Shortcuts are read by key position, so they work with any input source (for exam
 - [x] Window and area capture, window isolation
 - [x] Rectangle, ellipse, arrow, line, mosaic, text
 - [x] Adjustable mosaic strength, stroke width and text size
-- [ ] Resize handles on the selection
+- [x] Resize handles on the selection
 - [x] Edit text again, choose its font
 - [x] Editable preset colors
 - [x] Choose where screenshots and recordings are saved
-- [ ] Select, move and delete annotations
+- [x] Select, move, recolor, resize and delete annotations
 - [ ] Settings: custom shortcuts
 - [x] English and Korean UI (follows the system, or pick one under **Language** in the menu)
 - [x] Screen recording with system audio and microphone

@@ -149,3 +149,100 @@ public struct Annotation: Equatable {
         }
     }
 }
+
+// MARK: - 고르기·옮기기 (이미 그린 주석을 다시 다룰 때)
+
+extension Annotation {
+    /// 화면에서 이 주석이 차지하는 사각형 (선택 테두리와 판정에 쓴다)
+    public var bounds: CGRect {
+        switch shape {
+        case .rectangle(let r), .ellipse(let r), .mosaic(let r):
+            return r
+        case .arrow(let a, let b), .line(let a, let b):
+            return Geometry.rect(from: a, to: b)
+        case .text:
+            return textBounds ?? .zero
+        }
+    }
+
+    /// p를 누르면 이 주석을 고른 걸로 볼지. 선 도형은 선 근처만, 모자이크·텍스트는 안쪽 전체
+    public func hitTest(_ p: CGPoint, tolerance: CGFloat = 6) -> Bool {
+        let slack = max(tolerance, lineWidth / 2 + 3)
+        switch shape {
+        case .mosaic, .text:
+            return bounds.insetBy(dx: -tolerance, dy: -tolerance).contains(p)
+        case .rectangle(let r):
+            let outer = r.insetBy(dx: -slack, dy: -slack)
+            let inner = r.insetBy(dx: slack, dy: slack)
+            return outer.contains(p) && !(inner.width > 0 && inner.height > 0 && inner.contains(p))
+        case .ellipse(let r):
+            guard r.width > 0, r.height > 0 else { return false }
+            // 정규화한 거리로 테두리 근처인지 본다
+            let rx = r.width / 2, ry = r.height / 2
+            let dx = (p.x - r.midX) / rx, dy = (p.y - r.midY) / ry
+            let d = (dx * dx + dy * dy).squareRoot()
+            return abs(d - 1) * min(rx, ry) <= slack
+        case .arrow(let a, let b), .line(let a, let b):
+            return Geometry.distance(from: p, toSegment: a, b) <= slack
+        }
+    }
+
+    /// 주석 전체를 옮긴다
+    public func offsetBy(dx: CGFloat, dy: CGFloat) -> Annotation {
+        var copy = self
+        func move(_ q: CGPoint) -> CGPoint { CGPoint(x: q.x + dx, y: q.y + dy) }
+        switch shape {
+        case .rectangle(let r): copy.shape = .rectangle(r.offsetBy(dx: dx, dy: dy))
+        case .ellipse(let r): copy.shape = .ellipse(r.offsetBy(dx: dx, dy: dy))
+        case .mosaic(let r): copy.shape = .mosaic(r.offsetBy(dx: dx, dy: dy))
+        case .arrow(let a, let b): copy.shape = .arrow(from: move(a), to: move(b))
+        case .line(let a, let b): copy.shape = .line(from: move(a), to: move(b))
+        case .text(let s, let o): copy.shape = .text(s, origin: move(o))
+        }
+        return copy
+    }
+
+    /// 이 주석에 맞는 크기 종류 (선 굵기·글자 크기·모자이크 세기)
+    public var sizeKind: Sizes.Kind {
+        switch shape {
+        case .text: return .text
+        case .mosaic: return .mosaic
+        default: return .stroke
+        }
+    }
+
+    /// 이 주석의 크기 값
+    public var size: CGFloat {
+        get {
+            switch sizeKind {
+            case .text: return fontSize
+            case .mosaic: return mosaicBlock
+            case .stroke: return lineWidth
+            }
+        }
+        set {
+            switch sizeKind {
+            case .text: fontSize = newValue
+            case .mosaic: mosaicBlock = newValue
+            case .stroke: lineWidth = newValue
+            }
+        }
+    }
+
+    /// 그린 도구 (선택하면 툴바에 이 도구를 켜 보여 준다)
+    public var tool: Tool {
+        switch shape {
+        case .rectangle: return .rectangle
+        case .ellipse: return .ellipse
+        case .arrow: return .arrow
+        case .line: return .line
+        case .mosaic: return .mosaic
+        case .text: return .text
+        }
+    }
+}
+
+/// p에서 위에 그려진 주석부터 찾아, 고를 주석의 번호를 돌려준다
+public func annotationIndex(at p: CGPoint, in annotations: [Annotation]) -> Int? {
+    annotations.indices.reversed().first { annotations[$0].hitTest(p) }
+}

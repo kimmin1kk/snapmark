@@ -5,6 +5,49 @@ import CoreGraphics
 /// - CGWindowList와 CGDisplayBounds는 전역 CG 좌표(주 화면 왼쪽 위 원점, y 아래)라서 디스플레이 원점만 빼면 된다.
 /// - 캡처 이미지는 픽셀 단위다. 포인트 × 배율(scale) = 픽셀.
 public enum Geometry {
+    /// 점 p와 선분 a–b 사이의 가장 짧은 거리
+    public static func distance(from p: CGPoint, toSegment a: CGPoint, _ b: CGPoint) -> CGFloat {
+        let vx = b.x - a.x, vy = b.y - a.y
+        let len2 = vx * vx + vy * vy
+        guard len2 > 0 else { return hypot(p.x - a.x, p.y - a.y) }
+        let t = min(max(((p.x - a.x) * vx + (p.y - a.y) * vy) / len2, 0), 1)
+        return hypot(p.x - (a.x + t * vx), p.y - (a.y + t * vy))
+    }
+
+    /// 사각형 테두리의 손잡이 8개 (모서리 4개, 변 가운데 4개)
+    public enum Handle: CaseIterable {
+        case topLeft, top, topRight, right, bottomRight, bottom, bottomLeft, left
+    }
+
+    public static func handlePoint(_ h: Handle, of r: CGRect) -> CGPoint {
+        switch h {
+        case .topLeft: return CGPoint(x: r.minX, y: r.minY)
+        case .top: return CGPoint(x: r.midX, y: r.minY)
+        case .topRight: return CGPoint(x: r.maxX, y: r.minY)
+        case .right: return CGPoint(x: r.maxX, y: r.midY)
+        case .bottomRight: return CGPoint(x: r.maxX, y: r.maxY)
+        case .bottom: return CGPoint(x: r.midX, y: r.maxY)
+        case .bottomLeft: return CGPoint(x: r.minX, y: r.maxY)
+        case .left: return CGPoint(x: r.minX, y: r.midY)
+        }
+    }
+
+    /// 손잡이를 p로 끌었을 때의 새 사각형 (y 아래 좌표). 반대쪽 변은 그대로, 최소 크기를 지킨다
+    public static func resize(_ r: CGRect, handle h: Handle, to p: CGPoint, minSize: CGFloat = 8) -> CGRect {
+        var minX = r.minX, maxX = r.maxX, minY = r.minY, maxY = r.maxY
+        switch h {
+        case .topLeft, .left, .bottomLeft: minX = min(p.x, maxX - minSize)
+        case .topRight, .right, .bottomRight: maxX = max(p.x, minX + minSize)
+        default: break
+        }
+        switch h {
+        case .topLeft, .top, .topRight: minY = min(p.y, maxY - minSize)
+        case .bottomLeft, .bottom, .bottomRight: maxY = max(p.y, minY + minSize)
+        default: break
+        }
+        return CGRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY)
+    }
+
     /// 두 점으로 정규화된 사각형 (드래그 방향과 상관없이 width, height가 양수)
     public static func rect(from a: CGPoint, to b: CGPoint) -> CGRect {
         CGRect(x: min(a.x, b.x), y: min(a.y, b.y), width: abs(a.x - b.x), height: abs(a.y - b.y))

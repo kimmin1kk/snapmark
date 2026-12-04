@@ -234,3 +234,55 @@ let white: Pixel = (255, 255, 255)
     #expect(Annotation.make(tool: .arrow, from: .zero, to: CGPoint(x: 30, y: 0), color: .red)?.isMeaningful == true)
     #expect(Annotation.make(tool: .text, from: .zero, to: .zero, color: .red) == nil)
 }
+
+// MARK: - 주석 고르기·옮기기
+
+@Test func lineHitTestIsNearTheSegmentOnly() {
+    let a = Annotation(shape: .arrow(from: CGPoint(x: 0, y: 0), to: CGPoint(x: 100, y: 0)), lineWidth: 3)
+    #expect(a.hitTest(CGPoint(x: 50, y: 4)))
+    #expect(!a.hitTest(CGPoint(x: 50, y: 20)))
+    #expect(!a.hitTest(CGPoint(x: 130, y: 0)))
+}
+
+@Test func rectangleHitTestIsTheBorderNotTheInside() {
+    let a = Annotation(shape: .rectangle(CGRect(x: 0, y: 0, width: 100, height: 80)), lineWidth: 3)
+    #expect(a.hitTest(CGPoint(x: 2, y: 40)))
+    #expect(!a.hitTest(CGPoint(x: 50, y: 40)))
+    let m = Annotation(shape: .mosaic(CGRect(x: 0, y: 0, width: 100, height: 80)))
+    #expect(m.hitTest(CGPoint(x: 50, y: 40)))
+}
+
+@Test func ellipseHitTestFollowsTheOutline() {
+    let a = Annotation(shape: .ellipse(CGRect(x: 0, y: 0, width: 100, height: 50)), lineWidth: 3)
+    #expect(a.hitTest(CGPoint(x: 50, y: 1)))
+    #expect(!a.hitTest(CGPoint(x: 50, y: 25)))
+    #expect(!a.hitTest(CGPoint(x: 2, y: 2)))
+}
+
+@Test func topmostAnnotationWins() {
+    let r = CGRect(x: 0, y: 0, width: 100, height: 100)
+    let list = [Annotation(shape: .mosaic(r)), Annotation(shape: .mosaic(r))]
+    #expect(annotationIndex(at: CGPoint(x: 50, y: 50), in: list) == 1)
+    #expect(annotationIndex(at: CGPoint(x: 300, y: 50), in: list) == nil)
+}
+
+@Test func offsetMovesEveryShape() {
+    let moved = Annotation(shape: .line(from: CGPoint(x: 1, y: 2), to: CGPoint(x: 3, y: 4))).offsetBy(dx: 10, dy: 20)
+    #expect(moved.shape == .line(from: CGPoint(x: 11, y: 22), to: CGPoint(x: 13, y: 24)))
+    let text = Annotation(shape: .text("hi", origin: CGPoint(x: 5, y: 5))).offsetBy(dx: -5, dy: 0)
+    #expect(text.shape == .text("hi", origin: CGPoint(x: 0, y: 5)))
+}
+
+@Test func sizeMapsToTheRightProperty() {
+    var a = Annotation(shape: .mosaic(CGRect(x: 0, y: 0, width: 10, height: 10)), lineWidth: 3, mosaicBlock: 10)
+    a.size = 24
+    #expect(a.mosaicBlock == 24 && a.lineWidth == 3)
+}
+
+@Test func handleResizeKeepsTheOppositeEdge() {
+    let r = CGRect(x: 10, y: 10, width: 100, height: 50)
+    #expect(Geometry.resize(r, handle: .bottomRight, to: CGPoint(x: 210, y: 110)) == CGRect(x: 10, y: 10, width: 200, height: 100))
+    #expect(Geometry.resize(r, handle: .left, to: CGPoint(x: 0, y: 999)) == CGRect(x: 0, y: 10, width: 110, height: 50))
+    // 반대쪽을 넘어가지 않고 최소 크기에서 멈춘다
+    #expect(Geometry.resize(r, handle: .top, to: CGPoint(x: 0, y: 500)).height == 8)
+}
