@@ -1,0 +1,118 @@
+# Changelog
+
+Each release on GitHub uses its section below as release notes. A tag without a section here fails to release.
+GitHub 릴리스 노트는 아래 각 버전 항목에서 가져옵니다. 여기에 항목이 없는 태그는 배포되지 않습니다.
+
+## v0.8.0
+
+**Change the global shortcuts.**
+
+- **Change Shortcuts…** in the menu bar menu lets you set your own keys for capture (⌥A), record (⌥⇧R) and pause (⌥⇧P), for example when another capture app already uses ⌥A.
+- Click a field and press the new combination. It needs ⌘, ⌥ or ⌃ (F-keys can stand alone). If it clashes with another Snapmark shortcut, or another app already holds it, the window says so and keeps the old one.
+- Menus, warnings and the recording bar show your shortcuts. Storyboards keep working with the default names.
+
+**한국어**
+
+- 메뉴 막대 메뉴의 **단축키 바꾸기…**에서 캡처(⌥A), 녹화(⌥⇧R), 일시정지(⌥⇧P) 단축키를 바꿀 수 있습니다. 다른 캡처 앱이 ⌥A를 쓰고 있을 때 쓰세요.
+- 칸을 누르고 새 조합을 누르면 됩니다. ⌘·⌥·⌃ 중 하나가 필요하고, F키는 혼자도 됩니다. Snapmark의 다른 단축키나 다른 앱과 겹치면 창에서 알려 주고 원래 단축키를 그대로 둡니다.
+- 메뉴, 경고, 녹화 막대가 바꾼 단축키를 보여 줍니다. 콘티는 기본 이름 그대로 동작합니다.
+
+## v0.7.1
+
+**See your version and check for updates.**
+
+- The menu bar menu shows the installed version, and **Check for Updates…** opens the latest release in your browser. Snapmark itself still makes no network requests.
+- The README explains how to update (Homebrew: `brew upgrade --cask snapmark`).
+
+**한국어**
+
+- 메뉴 막대 메뉴에 설치된 버전이 보이고, **업데이트 확인…**을 누르면 브라우저로 최신 릴리스가 열립니다. 앱 자체는 여전히 인터넷에 접속하지 않습니다.
+- README에 업데이트 방법을 적었습니다 (Homebrew: `brew upgrade --cask snapmark`).
+
+## v0.7.0
+
+**Auto captions, crossfades, a separate mic track, and reworking shapes after you draw them.**
+
+Video
+- **Auto captions**: transcribes your speech on this Mac and lays it out as captions that follow your cuts and speed changes. Edit them like any text. Needs Speech Recognition permission; macOS downloads the language model the first time.
+- **Crossfades** between clips, picture and sound, up to 2 s (**Crossfade from previous** on a clip).
+- **Microphone recorded separately** from system audio, with its own volume per clip. Cuts and speed changes keep it in sync.
+- **Stitch several recordings**: drop another Snapmark recording folder into the library and it keeps its clicks (auto zoom, click highlight) and microphone.
+- **Click highlight**: a ripple where you clicked. Color, size and on/off under **Click highlight**.
+- Exported MP4s start playing before they finish downloading on the web and in messengers.
+
+Screenshots
+- **Select shapes you drew**: with no tool (press the tool key again or V), click a shape to move it, change its color or size, or delete it with ⌫. Undo covers all of it.
+- **Resize the selection** with the eight handles on its border.
+- **Pen** (P) for freehand strokes, smoothed so hand jitter doesn't show.
+
+**한국어**
+
+영상
+- **자동 자막**: 말한 내용을 이 맥에서 받아써 자막으로 깔아 줍니다. 자르기·배속에 맞춰지고 텍스트처럼 고칠 수 있습니다. 음성 인식 권한이 필요하고, 언어를 처음 쓸 때 macOS가 모델을 내려받습니다.
+- 클립 사이 **크로스페이드** (화면과 소리, 최대 2초, 클립의 **앞 클립에서 넘어오기**).
+- **마이크를 시스템 소리와 따로 녹음**해서 클립마다 볼륨을 따로 조절합니다. 자르고 배속해도 맞춰집니다.
+- **녹화 여러 개 이어 붙이기**: 다른 Snapmark 녹화 폴더를 라이브러리에 넣으면 클릭 기록(자동 확대, 클릭 표시)과 마이크가 따라옵니다.
+- **클릭 표시**: 클릭한 곳에 파동이 퍼집니다. **클릭 표시**에서 색·크기·끄기.
+- 내보낸 MP4가 웹과 메신저에서 다 받기 전에 재생을 시작합니다.
+
+스크린샷
+- **그린 도형 고르기**: 도구를 풀고(도구 키를 다시 누르거나 V) 도형을 클릭하면 옮기고, 색·크기를 바꾸고, ⌫로 지웁니다. 실행 취소도 모두 됩니다.
+- 선택 영역 테두리의 손잡이 8개로 **영역 크기 바꾸기**.
+- 자유롭게 그리는 **펜**(P). 손떨림이 보이지 않게 다듬습니다.
+
+## v0.6.0
+
+**English and Korean UI, and videos made by an AI agent.**
+
+- The app speaks English or Korean: follows the system, or pick one under **Language** in the menu.
+- **Make videos with an AI agent**: a storyboard runner records a scripted demo while driving the mouse and keyboard, then captions, zooms and exports it; or an agent writes `project.json` and renders it with `Snapmark --export`. See `docs/ai-video.md`. The README demo was made this way.
+- Fixed a crash when an image was the first clip on the video track.
+
+**한국어**
+
+- 앱 화면이 영어와 한국어를 지원합니다. 시스템 언어를 따르거나 메뉴의 **언어**에서 고릅니다.
+- **AI 에이전트로 영상 만들기**: 콘티 실행기가 마우스·키보드를 움직이며 녹화하고 자막·확대를 입혀 내보내거나, 에이전트가 `project.json`을 써서 `Snapmark --export`로 렌더링합니다. `docs/ai-video.ko.md` 참고. README 데모도 이렇게 만들었습니다.
+- 영상 트랙 맨 앞에 이미지를 두면 앱이 꺼지던 문제를 고쳤습니다.
+
+## v0.5.0
+
+**Timeline basics.**
+
+- Zoom the timeline down to single frames (pinch, ⌘ + scroll, ⌘+/−), click or drag anywhere empty to move the playhead.
+- Blocks snap to the playhead and to each other, with a guide line and a trackpad tick.
+- Drag captions on the preview to place them anywhere.
+- Install with Homebrew or the release zip.
+
+**한국어**
+
+- 타임라인을 프레임 단위까지 확대하고(핀치, ⌘ + 스크롤, ⌘+/−), 빈 곳을 클릭하거나 끌어 재생 위치를 옮깁니다.
+- 블록이 재생 위치와 다른 블록에 붙고, 안내선과 트랙패드 진동으로 알려 줍니다.
+- 미리보기에서 자막을 끌어 원하는 곳에 놓습니다.
+- Homebrew나 릴리스 zip으로 설치합니다.
+
+## v0.4.0
+
+**First release: screenshots and screen recording with an editor.**
+
+Screenshots (macOS 14+)
+- ⌥A: drag an area, or click a window to capture just that window.
+- Rectangle, ellipse, arrow, line, mosaic and text, with any color, editable presets, sizes and fonts; edit placed text again.
+- ↩ to copy, ⌘S to save; choose where files go.
+
+Recording and editing (macOS 26+)
+- ⌥⇧R records a window, an area or the whole screen with system audio and microphone; pause and resume.
+- Editor with a media library and multitrack timeline: split, trim, reorder, speed, fades, text, music, mosaic regions, copy and paste.
+- Auto zoom on clicks, backgrounds, padding, rounded corners and shadows, 16:9 / 9:16 / 1:1 / 4:3, export to MP4, HEVC or GIF.
+
+**한국어**
+
+스크린샷 (macOS 14 이상)
+- ⌥A: 영역을 끌거나 창을 클릭하면 그 창만 찍습니다.
+- 사각형, 원, 화살표, 선, 모자이크, 텍스트. 원하는 색, 바꿀 수 있는 자주 쓰는 색, 크기, 서체. 적은 텍스트 다시 고치기.
+- ↩ 복사, ⌘S 저장, 저장 위치 고르기.
+
+녹화와 편집 (macOS 26 이상)
+- ⌥⇧R로 창·영역·화면 전체를 시스템 소리, 마이크와 함께 녹화하고 일시정지·계속합니다.
+- 미디어 라이브러리와 멀티트랙 타임라인 편집기: 나누기, 자르기, 순서 바꾸기, 속도, 페이드, 텍스트, 음악, 모자이크, 복사·붙여넣기.
+- 클릭 자동 확대, 배경·여백·둥근 모서리·그림자, 16:9·9:16·1:1·4:3, MP4·HEVC·GIF 내보내기.

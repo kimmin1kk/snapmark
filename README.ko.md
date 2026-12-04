@@ -220,6 +220,8 @@ Xcode 26 이상이 필요합니다. `UNIVERSAL=1`을 주면 Apple Silicon과 Int
 
 ## 로드맵
 
+릴리스마다 바뀐 점: [CHANGELOG.md](CHANGELOG.md).
+
 - [x] 창·영역 캡처, 겹친 창 빼고 찍기
 - [x] 사각형, 원, 화살표, 선, 펜, 모자이크, 텍스트
 - [x] 모자이크 세기, 선 굵기, 글자 크기 조절

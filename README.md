@@ -220,6 +220,8 @@ Shortcuts are read by key position, so they work with any input source (for exam
 
 ## Roadmap
 
+What changed in each release: [CHANGELOG.md](CHANGELOG.md).
+
 - [x] Window and area capture, window isolation
 - [x] Rectangle, ellipse, arrow, line, pen, mosaic, text
 - [x] Adjustable mosaic strength, stroke width and text size
