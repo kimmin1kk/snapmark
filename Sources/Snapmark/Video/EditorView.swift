@@ -17,6 +17,7 @@ struct EditorView: View {
             VStack(spacing: 0) {
                 PlayerView(player: model.player)
                     .background(Color(white: 0.12))
+                    .overlay { TextOverlayEditor(model: model) }
                     .overlay { BlurRegionEditor(model: model) }
                 TransportBar(model: model)
                 if showShortcuts { ShortcutHints() }
@@ -47,6 +48,8 @@ struct PlayerView: NSViewRepresentable {
         v.player = player
         v.controlsStyle = .none
         v.videoGravity = .resizeAspect
+        // 영상 속 글자 인식(라이브 텍스트) 버튼이 미리보기 위에 떠서 편집을 가리므로 끈다
+        v.allowsVideoFrameAnalysis = false
         return v
     }
 

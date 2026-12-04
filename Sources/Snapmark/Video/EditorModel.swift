@@ -416,8 +416,12 @@ final class EditorModel {
 
     func step(_ seconds: Double) { seek(to: playhead + seconds) }
 
+    /// 타임라인 확대 범위 (1초당 픽셀). 가장 크게 하면 60fps 한 프레임이 40px쯤
+    static let minPPS = 4.0
+    static let maxPPS = 2400.0
+
     func zoomTimeline(by factor: Double) {
-        pixelsPerSecond = min(max(pixelsPerSecond * factor, 4), 600)
+        pixelsPerSecond = min(max(pixelsPerSecond * factor, Self.minPPS), Self.maxPPS)
     }
 
     // MARK: - 미리보기 다시 만들기

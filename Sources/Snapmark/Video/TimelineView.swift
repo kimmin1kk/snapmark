@@ -15,6 +15,13 @@ struct TimelineView: View {
     @State private var movingClip: UUID?
     @State private var moveOffset: CGFloat = 0
     @State private var targetedLane: Lane?
+    /// 붙이기: 지금 붙은 시간 (노란 안내선), 클립 순서 바꾸기에서 들어갈 자리 (파란 선)
+    @State private var snapGuide: Double?
+    @State private var insertMarker: Double?
+    /// 마우스를 올린 시간 (회색 선)
+    @State private var hoverTime: Double?
+    @State private var pinchBase: Double?
+    @AppStorage("editor.snapping") private var snapping = true
 
     // 스크롤 따라가기
     @State private var scroll = ScrollPosition(edge: .leading)
@@ -52,6 +59,12 @@ struct TimelineView: View {
                     .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.x } action: { _, v in visibleX = v }
                     .onAppear { visibleWidth = geo.size.width; fit(width: geo.size.width) }
                     .onChange(of: geo.size.width) { _, w in visibleWidth = w }
+                    // 확대·축소할 때 마우스(없으면 재생 위치)가 화면에서 같은 자리에 남게 스크롤을 맞춘다
+                    .onChange(of: model.pixelsPerSecond) { old, new in
+                        let anchor = hoverTime ?? model.playhead
+                        let onScreen = lead + CGFloat(anchor * old) - visibleX
+                        scroll.scrollTo(x: max(0, lead + CGFloat(anchor * new) - onScreen))
+                    }
                 }
             }
         }
@@ -64,11 +77,20 @@ struct TimelineView: View {
     private var toolbar: some View {
         HStack(spacing: 8) {
             Text("타임라인").font(.caption.bold()).foregroundStyle(.secondary)
+            if let hoverTime {
+                Text(fineTimecode(hoverTime)).font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
+            }
             Spacer()
+            Toggle(isOn: $snapping) {
+                Label("붙이기", systemImage: "arrow.left.and.right.righttriangle.left.righttriangle.right")
+            }
+            .toggleStyle(.button)
+            .help("끌 때 재생 위치·다른 블록 경계에 붙기")
+            Divider().frame(height: 14)
             Button { model.zoomTimeline(by: 1 / 1.5) } label: { Image(systemName: "minus.magnifyingglass") }
-                .help("타임라인 축소  ⌘−")
+                .help("타임라인 축소  ⌘−  (핀치·⌘스크롤도 됨)")
             Slider(value: Binding(get: { log(model.pixelsPerSecond) }, set: { model.pixelsPerSecond = exp($0) }),
-                   in: log(4)...log(600))
+                   in: log(EditorModel.minPPS)...log(EditorModel.maxPPS))
                 .frame(width: 140)
                 .controlSize(.mini)
             Button { model.zoomTimeline(by: 1.5) } label: { Image(systemName: "plus.magnifyingglass") }
@@ -84,7 +106,7 @@ struct TimelineView: View {
 
     private func fit(width: CGFloat) {
         let d = max(model.project.outputDuration, 1)
-        model.pixelsPerSecond = Double(max(4, min(600, (width - lead * 2 - 20) / CGFloat(d))))
+        model.pixelsPerSecond = Double(max(EditorModel.minPPS, min(600, (width - lead * 2 - 20) / CGFloat(d))))
     }
 
     /// 재생 중 재생 위치가 화면 밖으로 나가면 따라간다
@@ -126,6 +148,11 @@ struct TimelineView: View {
     private func lanes(minWidth: CGFloat) -> some View {
         let width = max(minWidth, x(model.project.outputDuration) + 160)
         return ZStack(alignment: .topLeading) {
+            // 맨 아래: 블록이 없는 곳(트랙 사이 틈 포함)을 누르거나 끌면 재생 위치가 따라온다
+            Color.clear
+                .contentShape(Rectangle())
+                .gesture(scrubGesture)
+
             VStack(alignment: .leading, spacing: gap) {
                 ruler(width: width)
                 videoLane(width: width)
@@ -136,27 +163,69 @@ struct TimelineView: View {
             }
             .padding(.top, 6)
 
-            // 재생 위치
+            // 마우스를 올린 시간 (회색)
+            if let hoverTime {
+                Rectangle().fill(Color.primary.opacity(0.25)).frame(width: 1).frame(maxHeight: .infinity)
+                    .offset(x: x(hoverTime)).allowsHitTesting(false)
+            }
+            // 클립을 끌 때 들어갈 자리 (파랑)
+            if let insertMarker {
+                RoundedRectangle(cornerRadius: 2).fill(Color.accentColor).frame(width: 4, height: videoHeight + 8)
+                    .offset(x: x(insertMarker) - 2, y: 6 + rulerHeight + gap - 4).allowsHitTesting(false)
+            }
+            // 붙은 자리 (노랑)
+            if let snapGuide {
+                Rectangle().fill(Color.yellow).frame(width: 2).frame(maxHeight: .infinity)
+                    .shadow(color: .yellow.opacity(0.8), radius: 4)
+                    .offset(x: x(snapGuide) - 1).allowsHitTesting(false)
+            }
+
+            // 재생 위치: 빨간 선, 머리는 끌 수 있다
             Rectangle()
                 .fill(Color.red)
                 .frame(width: 2)
                 .frame(maxHeight: .infinity)
                 .offset(x: x(model.playhead) - 1)
                 .allowsHitTesting(false)
-            Path { p in
-                let px = x(model.playhead)
-                p.move(to: CGPoint(x: px - 6, y: 2)); p.addLine(to: CGPoint(x: px + 6, y: 2)); p.addLine(to: CGPoint(x: px, y: 10))
-            }
-            .fill(Color.red)
-            .allowsHitTesting(false)
+            PlayheadHead()
+                .frame(width: 16, height: 14)
+                .contentShape(Rectangle())
+                .offset(x: x(model.playhead) - 8, y: 0)
+                .pointerStyle(.columnResize)
+                .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .named("lanes"))
+                    .onChanged { v in model.seek(to: t(v.location.x)) })
+                .help("끌어서 재생 위치 옮기기")
         }
         .frame(width: width, alignment: .topLeading)
         .frame(maxHeight: .infinity, alignment: .top)
+        .coordinateSpace(.named("lanes"))
+        .onContinuousHover(coordinateSpace: .named("lanes")) { phase in
+            switch phase {
+            case .active(let p): hoverTime = min(t(p.x), max(model.project.outputDuration, 0))
+            case .ended: hoverTime = nil
+            }
+        }
+        // 트랙패드 핀치로 확대·축소
+        .simultaneousGesture(MagnifyGesture()
+            .onChanged { v in
+                if pinchBase == nil { pinchBase = model.pixelsPerSecond }
+                model.pixelsPerSecond = min(max((pinchBase ?? 60) * v.magnification, EditorModel.minPPS), EditorModel.maxPPS)
+            }
+            .onEnded { _ in pinchBase = nil })
+    }
+
+    /// 빈 곳을 누르면 고른 것을 풀고, 끌면 재생 위치가 따라온다
+    private var scrubGesture: some Gesture {
+        DragGesture(minimumDistance: 0, coordinateSpace: .named("lanes"))
+            .onChanged { v in
+                if v.translation == .zero { model.selection = nil }
+                model.seek(to: t(v.location.x))
+            }
     }
 
     /// 눈금: 라벨 사이가 70px 이상이 되도록 간격을 고른다. 누르거나 끌면 그 시간으로 간다
     private func ruler(width: CGFloat) -> some View {
-        let steps: [Double] = [0.1, 0.25, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600]
+        let steps: [Double] = [1.0 / 60, 1.0 / 30, 0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600]
         let step = steps.first { $0 * Double(pps) >= 70 } ?? 1200
         let end = t(width)
         return Canvas { ctx, size in
@@ -164,14 +233,14 @@ struct TimelineView: View {
             while tick <= end {
                 let px = x(tick)
                 ctx.fill(Path(CGRect(x: px, y: size.height - 6, width: 1, height: 6)), with: .color(.secondary.opacity(0.6)))
-                ctx.draw(Text(timecode(tick)).font(.system(size: 9, design: .monospaced)).foregroundColor(.secondary),
+                ctx.draw(Text(step < 0.1 ? fineTimecode(tick) : timecode(tick)).font(.system(size: 9, design: .monospaced)).foregroundColor(.secondary),
                          at: CGPoint(x: px + 2, y: 2), anchor: .topLeading)
                 tick += step
             }
         }
         .frame(width: width, height: rulerHeight)
         .contentShape(Rectangle())
-        .gesture(DragGesture(minimumDistance: 0).onChanged { v in model.seek(to: t(v.location.x)) })
+        .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .named("lanes")).onChanged { v in model.seek(to: t(v.location.x)) })
     }
 
     /// 빈 곳을 누르면 고른 것을 풀고 그 시간으로 간다
@@ -185,10 +254,7 @@ struct TimelineView: View {
         }
         .frame(width: width, height: height)
         .contentShape(Rectangle())
-        .onTapGesture { location in
-            model.selection = nil
-            model.seek(to: t(location.x))
-        }
+        .gesture(scrubGesture)
     }
 
     // MARK: 영상 트랙
@@ -246,7 +312,10 @@ struct TimelineView: View {
                 if first || clipOrigin == nil { clipOrigin = clip; model.beginContinuousEdit() }
                 guard let origin = clipOrigin else { return }
                 let stretch = NSEvent.modifierFlags.contains(.option)
-                model.editContinuously { $0.resizeEnd(of: origin, byOutput: delta, stretch: stretch) }
+                // 뒤끝이 재생 위치·다른 블록 경계에 가까우면 붙인다
+                let originalEnd = start + origin.outputDuration
+                let snappedEnd = snap(originalEnd + delta, exclude: clip.id)
+                model.editContinuously { $0.resizeEnd(of: origin, byOutput: snappedEnd - originalEnd, stretch: stretch) }
             }
         }
         .onHover { hovered = $0 ? clip.id : (hovered == clip.id ? nil : hovered) }
@@ -265,12 +334,19 @@ struct TimelineView: View {
                     movingClip = clip.id
                     moveOffset = v.translation.width
                     model.selection = .clip(clip.id)
+                    let center = start + clip.outputDuration / 2 + Double(v.translation.width / pps)
+                    let index = model.project.insertionIndex(atOutput: center)
+                    let boundaries = model.project.outputStarts + [model.project.videoDuration]
+                    let marker = boundaries[min(index, boundaries.count - 1)]
+                    if marker != insertMarker { Snap.feedback() }
+                    insertMarker = marker
                 }
                 .onEnded { v in
                     let center = start + clip.outputDuration / 2 + Double(v.translation.width / pps)
                     model.edit { $0.moveClip(clip.id, to: $0.insertionIndex(atOutput: center)) }
                     movingClip = nil
                     moveOffset = 0
+                    insertMarker = nil
                 }
         )
         .help("끌어서 순서 바꾸기 · 양끝을 끌어 다듬기 (끝을 더 늘리면 느려짐, ⌥ 누르고 끌면 속도만 바꾸기)")
@@ -335,6 +411,7 @@ struct TimelineView: View {
                         handleDragging = false
                         dragOrigin = nil
                         clipOrigin = nil
+                        snapGuide = nil
                     }
             )
     }
@@ -481,13 +558,13 @@ struct TimelineView: View {
         .overlay(alignment: .leading) {
             trimHandle { delta, first in
                 if first || dragOrigin == nil { dragOrigin = at; model.beginContinuousEdit() }
-                trimStart(snap((dragOrigin ?? at) + delta))
+                trimStart(snap((dragOrigin ?? at) + delta, exclude: id))
             }
         }
         .overlay(alignment: .trailing) {
             trimHandle { delta, first in
                 if first || dragOrigin == nil { dragOrigin = at + duration; model.beginContinuousEdit() }
-                trimEnd(snap((dragOrigin ?? at + duration) + delta))
+                trimEnd(snap((dragOrigin ?? at + duration) + delta, exclude: id))
             }
         }
         .offset(x: x(at) + 1)
@@ -498,23 +575,57 @@ struct TimelineView: View {
                     if dragOrigin == nil { dragOrigin = at; model.beginContinuousEdit(); select() }
                     let raw = (dragOrigin ?? at) + Double(v.translation.width / pps)
                     // 시작이나 끝 중 가까운 쪽을 붙인다
-                    let snappedStart = snap(raw)
-                    let snappedEnd = snap(raw + duration) - duration
-                    move(abs(snappedStart - raw) <= abs(snappedEnd - raw) ? snappedStart : snappedEnd)
+                    let snappedStart = snap(raw, exclude: id, show: false)
+                    let snappedEnd = snap(raw + duration, exclude: id, show: false) - duration
+                    let useStart = abs(snappedStart - raw) <= abs(snappedEnd - raw)
+                    let value = useStart ? snappedStart : snappedEnd
+                    // 붙었으면 붙은 쪽 경계에 안내선
+                    let edge = useStart ? value : value + duration
+                    showSnap(abs(value - raw) > 1e-9 ? edge : nil)
+                    move(value)
                 }
-                .onEnded { _ in dragOrigin = nil }
+                .onEnded { _ in dragOrigin = nil; snapGuide = nil }
         )
     }
 
-    /// 재생 위치·클립 경계·텍스트 끝에 8px 안이면 붙인다
-    private func snap(_ value: Double) -> Double {
+    /// 붙을 수 있는 시간들: 0, 재생 위치, 클립 경계, 텍스트·가리기·오디오·확대의 양끝 (exclude 항목은 뺀다)
+    private func snapPoints(exclude: UUID?) -> [Double] {
+        let p = model.project
         var points = [0, model.playhead]
         var acc = 0.0
-        for c in model.project.clips { acc += c.outputDuration; points.append(acc) }
-        points += model.project.texts.flatMap { [$0.at, $0.end] }
+        for c in p.clips {
+            if c.id != exclude { points.append(acc); points.append(acc + c.outputDuration) }
+            acc += c.outputDuration
+        }
+        for x in p.texts where x.id != exclude { points += [x.at, x.end] }
+        for b in p.blurs where b.id != exclude { points += [b.at, b.end] }
+        for a in p.audioClips where a.id != exclude { points += [a.at, a.outputEnd] }
+        for z in p.zooms where z.id != exclude {
+            points += [p.outputTimeClamped(atSource: z.start, asset: z.assetID), p.outputTimeClamped(atSource: z.end, asset: z.assetID)]
+        }
+        return points
+    }
+
+    /// 화면에서 8px 안에 붙을 곳이 있으면 거기로 옮긴다. show면 노란 안내선과 진동으로 알린다
+    private func snap(_ value: Double, exclude: UUID? = nil, show: Bool = true) -> Double {
+        guard snapping else {
+            if show { showSnap(nil) }
+            return max(0, value)
+        }
         let threshold = Double(8 / pps)
-        let best = points.min { abs($0 - value) < abs($1 - value) } ?? value
-        return abs(best - value) <= threshold ? best : max(0, value)
+        let best = snapPoints(exclude: exclude).min { abs($0 - value) < abs($1 - value) }
+        if let best, abs(best - value) <= threshold {
+            if show { showSnap(best) }
+            return best
+        }
+        if show { showSnap(nil) }
+        return max(0, value)
+    }
+
+    /// 안내선을 바꾸고, 새로 붙는 순간에만 트랙패드를 딸깍 울린다
+    private func showSnap(_ t: Double?) {
+        if let t, snapGuide.map({ abs($0 - t) > 1e-9 }) ?? true { Snap.feedback() }
+        snapGuide = t
     }
 
     // MARK: 끌어다 놓기
@@ -559,4 +670,31 @@ private struct HandleShape: View {
         .onHover { hovering = $0 }
         .animation(.easeOut(duration: 0.1), value: hovering)
     }
+}
+
+/// 붙이기 알림: 트랙패드 진동 (진동이 없는 기기에서는 아무 일도 없다)
+enum Snap {
+    static func feedback() {
+        NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+    }
+}
+
+/// 재생 위치 머리 (아래로 뾰족한 빨간 오각형)
+private struct PlayheadHead: View {
+    var body: some View {
+        Canvas { ctx, size in
+            var p = Path()
+            p.move(to: CGPoint(x: 1, y: 0)); p.addLine(to: CGPoint(x: size.width - 1, y: 0))
+            p.addLine(to: CGPoint(x: size.width - 1, y: size.height * 0.55)); p.addLine(to: CGPoint(x: size.width / 2, y: size.height))
+            p.addLine(to: CGPoint(x: 1, y: size.height * 0.55)); p.closeSubpath()
+            ctx.fill(p, with: .color(.red))
+        }
+    }
+}
+
+/// 많이 확대했을 때 쓰는 0.01초 단위 시간
+func fineTimecode(_ t: Double) -> String {
+    let t = max(0, t.isFinite ? t : 0)
+    let m = Int(t) / 60, s = Int(t) % 60, c = Int((t - floor(t)) * 100)
+    return String(format: "%d:%02d.%02d", m, s, c)
 }

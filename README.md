@@ -103,7 +103,9 @@ Needs Xcode 26 or later. `UNIVERSAL=1` builds for Apple Silicon and Intel.
 - **A media library and a multitrack timeline.**<br>
   Bring in videos, images and music with <kbd>⌘</kbd> <kbd>I</kbd> or by dropping files from Finder, then drag them onto the video or audio track, or double-click to append.<br>
   Video, zoom, text and audio tracks with filmstrip thumbnails; zoom the timeline in and out, and it follows the playhead while playing.<br>
-  Drag clips to reorder, drag edges to trim, split with <kbd>S</kbd>, delete with <kbd>⌫</kbd>. Text and audio snap to the playhead and clip edges.<br>
+  Drag clips to reorder (a blue marker shows where it lands), drag edges to trim, split with <kbd>S</kbd>, delete with <kbd>⌫</kbd>.<br>
+  Click or drag anywhere empty to move the playhead, or drag its red head. Pinch, <kbd>⌘</kbd>/<kbd>⌥</kbd> + scroll or <kbd>⌘</kbd> <kbd>+</kbd>/<kbd>−</kbd> zooms down to single frames, around the mouse.<br>
+  Blocks snap to the playhead and to every other block's edges; a yellow guide and a trackpad tick tell you it clicked into place (toggle with **붙이기**).<br>
   Drag an edge past the end of the media to slow the clip down, or hold <kbd>⌥</kbd> while dragging to change its speed without cutting.<br>
   Every button shows its shortcut on hover, and a shortcut strip under the player can be toggled with the ⌨ button.<br>
   Zooms move and resize on their track like text and audio. Click a library item and press <kbd>⌫</kbd> to remove it (with a confirmation when it is in use).<br>
@@ -116,7 +118,7 @@ Needs Xcode 26 or later. `UNIVERSAL=1` builds for Apple Silicon and Intel.
 
 - **Copy, paste, duplicate.** <kbd>⌘</kbd> <kbd>C</kbd> / <kbd>⌘</kbd> <kbd>X</kbd> / <kbd>⌘</kbd> <kbd>V</kbd> at the playhead and <kbd>⌘</kbd> <kbd>D</kbd> right after, for clips, text, audio, zooms and mosaics, even between editor windows.
 
-- **Text and captions.** Press <kbd>T</kbd>: pick the font, size, color and position (nine presets or free), with an optional box behind it for readable captions.
+- **Text and captions.** Press <kbd>T</kbd>, then drag the text anywhere on the preview (it snaps to the center). Pick the font, size and color, with an optional box behind it for readable captions.
 
 - **Any shape.** Original, 16:9, 9:16 for Shorts and Reels, 1:1 or 4:3; the recording is fitted onto the background.
 
@@ -164,7 +166,8 @@ Press a tool key again to put the tool down; with no tool, dragging inside the s
 | | | <kbd>⌫</kbd> | Delete the selected item (or library media) |
 | | | <kbd>←</kbd> <kbd>→</kbd> | One frame (hold <kbd>⇧</kbd> for one second) |
 | | | <kbd>⌘</kbd> <kbd>I</kbd> | Import media |
-| | | <kbd>⌘</kbd> <kbd>+</kbd> / <kbd>⌘</kbd> <kbd>−</kbd> | Zoom the timeline |
+| | | <kbd>⌘</kbd> <kbd>+</kbd> / <kbd>⌘</kbd> <kbd>−</kbd> | Zoom the timeline (also pinch or ⌘ + scroll) |
+| | | <kbd>Esc</kbd> | Clear the selection |
 | | | <kbd>⌘</kbd> <kbd>Z</kbd> / <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>Z</kbd> | Undo / redo |
 | | | <kbd>⌘</kbd> <kbd>E</kbd> | Export |
 
@@ -216,6 +219,7 @@ Shortcuts are read by key position, so they work with any input source (for exam
 - [x] Recording frame, countdown, pause, stop and discard bar
 - [x] Stretch clips to change speed, hover shortcuts, shortcut strip
 - [x] Mosaic and blur regions, copy / paste / duplicate
+- [x] Frame-level timeline zoom, scrubbing, snapping guides, drag text on the preview
 - [ ] Transitions between clips
 - [ ] Smoother cursor (re-drawn cursor, size, click highlight)
 - [ ] Auto captions from speech
@@ -279,6 +283,7 @@ Sources/Snapmark/       the menu bar app
   Video/InspectorView.swift    clip, text, audio, zoom and project settings, export
   Video/EditorWindow.swift     editor window and keys
   Video/BlurRegionEditor.swift  drag and resize mosaic regions on the preview
+  Video/TextOverlayEditor.swift drag text on the preview, center snapping
   Video/RecordingIndicator.swift  recording frame, countdown, pause, stop and discard bar
 ```
 

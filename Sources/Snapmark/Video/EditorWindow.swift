@@ -8,6 +8,7 @@ import SwiftUI
 final class EditorWindowController: NSWindowController, NSWindowDelegate {
     let model: EditorModel
     private var keyMonitor: Any?
+    private var scrollMonitor: Any?
     var onClose: (() -> Void)?
 
     init(folder: URL) {
@@ -39,6 +40,8 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
     func windowWillClose(_ notification: Notification) {
         if let keyMonitor { NSEvent.removeMonitor(keyMonitor) }
         keyMonitor = nil
+        if let scrollMonitor { NSEvent.removeMonitor(scrollMonitor) }
+        scrollMonitor = nil
         model.close()
         onClose?()
     }
@@ -49,6 +52,14 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
             // 글자 입력 칸(색 고르기 등)에 포커스가 있으면 건드리지 않는다
             if window.firstResponder is NSText { return event }
             return self.handle(event) ? nil : event
+        }
+        // ⌘ 또는 ⌥ + 스크롤 = 타임라인 확대·축소
+        scrollMonitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
+            guard let self, event.window === self.window,
+                  !event.modifierFlags.intersection([.command, .option]).isEmpty else { return event }
+            let delta = event.hasPreciseScrollingDeltas ? event.scrollingDeltaY : event.scrollingDeltaY * 8
+            self.model.zoomTimeline(by: exp(Double(delta) * 0.01))
+            return nil
         }
     }
 
@@ -64,6 +75,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
         case kVK_LeftArrow: model.step(shift ? -1 : -1.0 / 30); return true
         case kVK_RightArrow: model.step(shift ? 1 : 1.0 / 30); return true
         case kVK_Home: model.seek(to: 0); return true
+        case kVK_Escape: model.selection = nil; return true
         case kVK_End: model.seek(to: model.project.outputDuration); return true
         default: break
         }

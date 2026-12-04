@@ -183,15 +183,10 @@ struct InspectorView: View {
                 Spacer()
                 Toggle("뒤에 상자", isOn: textBinding(id, \.boxed)).toggleStyle(.checkbox)
             }
-            VStack(alignment: .leading, spacing: 6) {
-                Text("위치").font(.caption)
-                HStack(alignment: .top, spacing: 12) {
-                    positionGrid(id, current: text.position)
-                    VStack(spacing: 4) {
-                        slider("가로", value: positionBinding(id, x: true), range: 0...1, format: { "\(Int($0 * 100))%" })
-                        slider("세로", value: positionBinding(id, x: false), range: 0...1, format: { "\(Int($0 * 100))%" })
-                    }
-                }
+            VStack(alignment: .leading, spacing: 4) {
+                Text("위치: 미리보기에서 글자를 끌어 옮기세요 (가운데에 붙어요)").font(.caption).foregroundStyle(.secondary)
+                slider("가로", value: positionBinding(id, x: true), range: 0...1, format: { "\(Int($0 * 100))%" })
+                slider("세로", value: positionBinding(id, x: false), range: 0...1, format: { "\(Int($0 * 100))%" })
             }
             slider("시작", value: textBinding(id, \.at), range: 0...max(model.project.outputDuration, 1), format: { timecode($0) })
             slider("길이", value: textBinding(id, \.duration), range: 0.3...30, format: { String(format: "%.1f초", $0) })
@@ -201,28 +196,6 @@ struct InspectorView: View {
                 Button(role: .destructive) { model.deleteSelection() } label: { Label("삭제", systemImage: "trash") }
             }
             .controlSize(.small)
-        }
-    }
-
-    /// 9칸 위치 버튼 (위·가운데·아래 × 왼쪽·가운데·오른쪽)
-    private func positionGrid(_ id: UUID, current: CGPoint) -> some View {
-        let xs: [Double] = [0.2, 0.5, 0.8], ys: [Double] = [0.12, 0.5, 0.85]
-        return Grid(horizontalSpacing: 3, verticalSpacing: 3) {
-            ForEach(ys, id: \.self) { y in
-                GridRow {
-                    ForEach(xs, id: \.self) { x in
-                        let on = abs(current.x - x) < 0.02 && abs(current.y - y) < 0.02
-                        Button {
-                            model.edit { p in if let i = p.texts.firstIndex(where: { $0.id == id }) { p.texts[i].position = CGPoint(x: x, y: y) } }
-                        } label: {
-                            RoundedRectangle(cornerRadius: 3)
-                                .fill(on ? Color.accentColor : Color.secondary.opacity(0.25))
-                                .frame(width: 18, height: 14)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-            }
         }
     }
 
