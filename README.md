@@ -31,13 +31,29 @@ Or record it and finish the video in a multitrack editor with auto zoom, backgro
 ## Install
 
 ```sh
+brew install --cask kimmin1kk/tap/snapmark
+```
+
+Or download `Snapmark-x.y.z.zip` from [Releases](https://github.com/kimmin1kk/snapmark/releases) and move `Snapmark.app` to Applications. No Xcode or Swift needed; it runs on Apple Silicon and Intel.
+
+> [!IMPORTANT]
+> Snapmark is not notarized by Apple yet. The first time you open it, macOS blocks it: go to System Settings → Privacy & Security and click **Open Anyway**.<br>
+> Then allow **Screen & System Audio Recording** in the same place and reopen Snapmark. Until builds are signed, macOS may ask for that permission again after an upgrade.<br>
+> If Homebrew refuses the tap as untrusted (Homebrew 7), run `brew trust kimmin1kk/tap` first.
+
+<details>
+<summary>Build from source</summary>
+
+```sh
 git clone https://github.com/kimmin1kk/snapmark.git
 cd snapmark
 scripts/setup-signing.sh        # once: a local signing cert so permissions survive rebuilds
 scripts/bundle.sh --install     # builds Snapmark.app into ~/Applications and opens it
 ```
 
-On first launch, allow **Screen & System Audio Recording** in System Settings → Privacy & Security, then reopen Snapmark.
+Needs Xcode 26 or later. `UNIVERSAL=1` builds for Apple Silicon and Intel.
+
+</details>
 
 <br>
 
@@ -215,9 +231,12 @@ The video features take ideas from [Cap](https://github.com/CapSoftware/Cap). Ca
 - Screenshots: macOS 14 Sonoma or later. Recording and the video editor: macOS 26 or later (they use the current AVFoundation composition APIs; the older ones are deprecated as of the macOS 27 SDK).
 - Windows and Linux are not supported, and there are no plans to support them.
 - The menus and tooltips are in Korean for now; keyboard shortcuts work the same in any language.
-- To build: Xcode 16 or later (Swift 6 toolchain). Last checked on 2026-12-03 with Xcode 27.2, Swift 6.4.2 and macOS 27.2.
+- Apple Silicon and Intel Macs (release builds are universal).
+- To build from source: Xcode 26 or later. Last checked on 2026-12-04 with Xcode 27.2, Swift 6.4.2 and macOS 27.2; releases are built on GitHub's macOS 26 runner.
 
 ## Development
+
+Releases are automatic: push a tag like `v0.4.1` and [the release workflow](.github/workflows/release.yml) tests, builds a universal app, and publishes the zip. With a `TAP_TOKEN` secret it also bumps the cask in [kimmin1kk/homebrew-tap](https://github.com/kimmin1kk/homebrew-tap).
 
 ```sh
 swift test                     # core tests: geometry, cropping, tools, timeline, zoom, frame compositing

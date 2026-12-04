@@ -31,13 +31,29 @@
 ## 설치
 
 ```sh
+brew install --cask kimmin1kk/tap/snapmark
+```
+
+또는 [Releases](https://github.com/kimmin1kk/snapmark/releases)에서 `Snapmark-x.y.z.zip`을 받아 `Snapmark.app`을 응용 프로그램 폴더로 옮기면 됩니다. Xcode나 Swift는 필요 없고, Apple Silicon과 Intel 맥 모두에서 돌아갑니다.
+
+> [!IMPORTANT]
+> 아직 Apple 공증 전이라 처음 열 때 macOS가 막습니다. 시스템 설정 → 개인정보 보호 및 보안에서 **그래도 열기**를 누르세요.<br>
+> 이어서 같은 곳의 **화면 및 시스템 오디오 기록**에서 Snapmark를 켜고 다시 실행합니다. 서명된 빌드가 나오기 전까지는 업데이트 후 이 권한을 다시 물을 수 있습니다.<br>
+> Homebrew 7에서 tap을 신뢰하지 않는다며 거부하면 `brew trust kimmin1kk/tap`을 먼저 실행하세요.
+
+<details>
+<summary>소스에서 직접 빌드</summary>
+
+```sh
 git clone https://github.com/kimmin1kk/snapmark.git
 cd snapmark
 scripts/setup-signing.sh        # 한 번만: 다시 빌드해도 권한이 유지되도록 로컬 서명 인증서 만들기
 scripts/bundle.sh --install     # Snapmark.app을 만들어 ~/Applications 에 넣고 실행
 ```
 
-처음 실행하면 시스템 설정 → 개인정보 보호 및 보안 → **화면 및 시스템 오디오 기록**에서 Snapmark를 켜고, 다시 실행합니다.
+Xcode 26 이상이 필요합니다. `UNIVERSAL=1`을 주면 Apple Silicon과 Intel용으로 함께 빌드합니다.
+
+</details>
 
 <br>
 
@@ -214,9 +230,12 @@ scripts/bundle.sh --install     # Snapmark.app을 만들어 ~/Applications 에 �
 
 - 스크린샷: macOS 14 Sonoma 이상. 녹화와 영상 편집기: macOS 26 이상 (최신 AVFoundation 합성 API를 씁니다. 예전 API는 macOS 27 SDK에서 지원 중단됐습니다).
 - Windows와 Linux는 지원하지 않고, 지원할 계획도 없습니다.
-- 빌드: Xcode 16 이상 (Swift 6 툴체인). 2026-12-03에 Xcode 27.2, Swift 6.4.2, macOS 27.2로 확인했습니다.
+- Apple Silicon과 Intel 맥 (배포 빌드는 둘 다 담겨 있습니다).
+- 소스에서 빌드: Xcode 26 이상. 2026-12-04에 Xcode 27.2, Swift 6.4.2, macOS 27.2로 확인했고, 배포 빌드는 GitHub의 macOS 26 빌드 서버에서 만듭니다.
 
 ## 개발
+
+배포는 자동입니다. `v0.4.1` 같은 태그를 올리면 [배포 워크플로](.github/workflows/release.yml)가 테스트하고, 두 아키텍처용 앱을 빌드해 zip을 올립니다. `TAP_TOKEN` 시크릿이 있으면 [kimmin1kk/homebrew-tap](https://github.com/kimmin1kk/homebrew-tap)의 cask 버전도 바꿉니다.
 
 ```sh
 swift test                     # Core 테스트: 좌표, 자르기, 도구, 타임라인, 확대, 프레임 합성
