@@ -46,6 +46,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.delegate = self
         statusItem.menu = menu
 
+        // 메뉴 막대에는 안 보이지만, 입력 칸의 ⌘A·⌘C·⌘V·⌘X·⌘Z는 이 편집 메뉴를 거쳐서 동작한다 (없으면 붙여넣기가 안 된다)
+        NSApp.mainMenu = Self.makeMainMenu()
+
         // 처음 실행이면 화면 기록 권한 요청 창을 띄운다
         if !CGPreflightScreenCaptureAccess() {
             CGRequestScreenCaptureAccess()
@@ -69,6 +72,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if #available(macOS 26.0, *) {
             for case let editor as EditorWindowController in editors { editor.model.saveNow() }
         }
+    }
+
+    private static func makeMainMenu() -> NSMenu {
+        let main = NSMenu()
+        let appItem = NSMenuItem()
+        let appMenu = NSMenu()
+        appMenu.addItem(NSMenuItem(title: "Snapmark 종료", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
+        appItem.submenu = appMenu
+        main.addItem(appItem)
+
+        let editItem = NSMenuItem()
+        let edit = NSMenu(title: "편집")
+        edit.addItem(NSMenuItem(title: "실행 취소", action: Selector(("undo:")), keyEquivalent: "z"))
+        let redo = NSMenuItem(title: "다시 실행", action: Selector(("redo:")), keyEquivalent: "z")
+        redo.keyEquivalentModifierMask = [.command, .shift]
+        edit.addItem(redo)
+        edit.addItem(.separator())
+        edit.addItem(NSMenuItem(title: "잘라내기", action: #selector(NSText.cut(_:)), keyEquivalent: "x"))
+        edit.addItem(NSMenuItem(title: "복사", action: #selector(NSText.copy(_:)), keyEquivalent: "c"))
+        edit.addItem(NSMenuItem(title: "붙여넣기", action: #selector(NSText.paste(_:)), keyEquivalent: "v"))
+        edit.addItem(NSMenuItem(title: "모두 선택", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a"))
+        editItem.submenu = edit
+        main.addItem(editItem)
+        return main
     }
 
     private var isRecording: Bool { recorder != nil }
@@ -386,7 +413,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 recorder = r
                 showRecordingIcon(clock: r.clock)
                 indicator.showRecording(clock: r.clock)
-                try await r.start(microphone: mic)
+                // 콘티 실행 중에는 Snapmark 창도 녹화 (빼면 데모 무대 뒤 화면이 찍힌다)
+                try await r.start(microphone: mic, includeSelf: StoryboardRunner.isRunning)
             } catch {
                 recorder = nil
                 recordTimer?.invalidate()

@@ -25,6 +25,8 @@ struct Storyboard: Decodable {
         var caption: String?
         /// 이 단계 동안 커서를 따라가며 확대 (예: 1.6)
         var zoom: Double?
+        /// 이 단계를 몇 배속으로 보여 줄지 (기다리는 구간을 빨리 넘길 때)
+        var speed: Double?
         var actions: [Action]
     }
 
@@ -34,6 +36,10 @@ struct Storyboard: Decodable {
         var drag: [[Double]]?
         var keys: String?
         var type: String?
+        /// 클립보드에 넣고 ⌘A, ⌘V로 입력 칸 내용을 바꾼다 (한글 입력기와 상관없이 정확히 들어간다)
+        var paste: String?
+        /// 입력 칸에서 포커스를 뺀다 (뒤이은 단축키가 입력 칸에 들어가지 않게)
+        var resign: Bool?
         var wait: Double?
         var seconds: Double?
     }
@@ -54,6 +60,9 @@ struct Storyboard: Decodable {
 @available(macOS 26.0, *)
 @MainActor
 final class StoryboardRunner {
+    /// 콘티를 돌리는 중이면 true. 이때는 영상 속 ⌥⇧R 녹화도 Snapmark 창을 포함한다 (빼면 무대 뒤 화면이 찍힌다)
+    static var isRunning = false
+
     private let board: Storyboard
     private let boardURL: URL
     private var stageWindow: NSWindow?
@@ -81,8 +90,12 @@ final class StoryboardRunner {
             window.contentView = NSHostingView(rootView: DemoStage())
             window.isReleasedWhenClosed = false
             window.setFrame(frame, display: true)
+            // 터미널에서 실행하면 macOS가 앱을 앞으로 못 나오게 해서 무대가 다른 창 뒤에 숨는다. 떠 있는 창으로 띄운다
+            window.level = .floating
+            window.collectionBehavior = [.moveToActiveSpace]
             NSApp.activate()
-            window.makeKeyAndOrderFront(nil)
+            window.orderFrontRegardless()
+            window.makeKey()
             stageWindow = window
             // 콘텐츠 영역 왼쪽 위 (CG 전역 좌표, y 아래)
             let content = window.contentLayoutRect
@@ -100,6 +113,25 @@ final class StoryboardRunner {
         guard AXIsProcessTrustedWithOptions(options) else {
             print("손쉬운 사용 권한이 필요합니다: 시스템 설정 → 개인정보 보호 및 보안 → 손쉬운 사용에서 Snapmark를 켜고 다시 실행하세요")
             return 2
+        }
+        // 데모가 클립보드를 쓰므로(스크린샷 복사, 자막 붙여넣기) 끝나면 원래 내용으로 돌려놓는다
+        let savedClipboard = NSPasteboard.general.pasteboardItems?.map { item -> NSPasteboardItem in
+            let copy = NSPasteboardItem()
+            for type in item.types { if let data = item.data(forType: type) { copy.setData(data, forType: type) } }
+            return copy
+        } ?? []
+        defer {
+            NSPasteboard.general.clearContents()
+            if !savedClipboard.isEmpty { NSPasteboard.general.writeObjects(savedClipboard) }
+        }
+        // 영상 속 녹화가 마이크 권한을 묻지 않게 잠시 끈다 (끝나면 되돌린다)
+        let micKey = "recordMicrophone"
+        let savedMic = UserDefaults.standard.object(forKey: micKey)
+        UserDefaults.standard.set(false, forKey: micKey)
+        Self.isRunning = true
+        defer {
+            Self.isRunning = false
+            if let savedMic { UserDefaults.standard.set(savedMic, forKey: micKey) } else { UserDefaults.standard.removeObject(forKey: micKey) }
         }
         if board.coords != "stage" { origin = .zero }
         cursor = NSEvent.mouseLocationCG(screenHeight: screenSize.height)
@@ -130,8 +162,11 @@ final class StoryboardRunner {
             while !Task.isCancelled {
                 if let stageFrame {
                     for w in NSApp.windows where !known.contains(ObjectIdentifier(w)) && w.isVisible && w.styleMask.contains(.titled)
-                        && w.frame != stageFrame {
+                        && (w.frame != stageFrame || w.level != .floating) {
                         w.setFrame(stageFrame, display: true)
+                        w.level = .floating   // 무대처럼 다른 앱 창 위에
+                        w.orderFrontRegardless()
+                        w.makeKey()
                     }
                 }
                 try? await Task.sleep(for: .milliseconds(100))
@@ -142,13 +177,15 @@ final class StoryboardRunner {
         // 단계 실행
         var captions: [(String, Double, Double)] = []
         var zooms: [(Double, Double, Double)] = []
+        var paced: [(Double, Double, Double)] = []
         for step in board.steps {
             let start = recorder.clock.elapsed()
             for action in step.actions { await perform(action) }
             try? await Task.sleep(for: .seconds(0.6))
             let end = recorder.clock.elapsed()
-            if let c = step.caption { captions.append((c, start, max(end, start + 1.5))) }
+            if let c = step.caption { captions.append((c, start, end)) }
             if let z = step.zoom { zooms.append((z, start, end)) }
+            if let sp = step.speed, abs(sp - 1) > 0.01 { paced.append((start, end, sp)) }
         }
         if board.outro != nil { try? await Task.sleep(for: .seconds(2.2)) }
         let total = recorder.clock.elapsed()
@@ -163,12 +200,27 @@ final class StoryboardRunner {
         project.look = board.look == "plain" ? Look() : .styled
         project.aspect = board.aspect ?? .landscape16x9
         project.zooms = zooms.map { ZoomSegment(start: $0.1, end: $0.2, scale: $0.0, followsCursor: true) }
-        project.texts = captions.map {
-            TextOverlay(text: $0.0, at: $0.1, duration: $0.2 - $0.1, fontName: "AppleSDGothicNeo-Bold", size: 0.055,
-                        position: CGPoint(x: 0.5, y: 0.9))
+        // 단계별 배속: 녹화를 단계 경계에서 나눠 그 구간만 빠르게
+        let duration = project.asset(VideoProject.recordingAssetID)?.duration ?? total
+        var clips: [Clip] = []
+        var cursorTime = 0.0
+        for (s, e, sp) in paced {
+            let s = min(max(s, cursorTime), duration), e = min(e, duration)
+            if s - cursorTime > 0.05 { clips.append(Clip(start: cursorTime, end: s)) }
+            if e - s > 0.05 { clips.append(Clip(start: s, end: e, speed: sp)) }
+            cursorTime = max(cursorTime, e)
+        }
+        if duration - cursorTime > 0.05 { clips.append(Clip(start: cursorTime, end: duration)) }
+        if !clips.isEmpty { project.clips = clips }
+        // 자막은 배속을 반영한 출력 시간에 (최소 1.2초)
+        project.texts = captions.map { c in
+            let a = project.outputTimeClamped(atSource: c.1), b = project.outputTimeClamped(atSource: c.2)
+            return TextOverlay(text: c.0, at: a, duration: max(b - a, 1.2), fontName: "AppleSDGothicNeo-Bold", size: 0.055,
+                               position: CGPoint(x: 0.5, y: 0.9))
         }
         if let outro = board.outro {
-            project.texts.append(TextOverlay(text: outro, at: max(0, total - 2.0), duration: 2.0, fontName: "AppleSDGothicNeo-Bold",
+            let end = project.videoDuration
+            project.texts.append(TextOverlay(text: outro, at: max(0, end - 2.0), duration: 2.0, fontName: "AppleSDGothicNeo-Bold",
                                              size: 0.075, position: CGPoint(x: 0.5, y: 0.5)))
         }
         RecordingStore.save(project, to: RecordingStore.projectURL(in: folder))
@@ -216,13 +268,49 @@ final class StoryboardRunner {
             post(.leftMouseUp, at: to)
             try? await Task.sleep(for: .milliseconds(150))
         }
-        if let k = a.keys { press(k); try? await Task.sleep(for: .milliseconds(250)) }
+        if let k = a.keys {
+            if Self.isGlobalShortcut(k) || canType() {
+                press(k)
+            } else {
+                print("건너뜀: Snapmark가 앞에 없어서 키 \(k)를 보내지 않음 (다른 앱에 입력되지 않게)")
+            }
+            try? await Task.sleep(for: .milliseconds(250))
+        }
+        if let text = a.paste {
+            guard canType() else {
+                print("건너뜀: Snapmark가 앞에 없어서 붙여 넣지 않음")
+                return
+            }
+            let pb = NSPasteboard.general
+            pb.clearContents()
+            pb.setString(text, forType: .string)
+            press("cmd+a"); try? await Task.sleep(for: .milliseconds(150))
+            press("cmd+v"); try? await Task.sleep(for: .milliseconds(250))
+        }
+        if a.resign == true {
+            NSApp.keyWindow?.makeFirstResponder(nil)
+            try? await Task.sleep(for: .milliseconds(150))
+        }
         if let text = a.type {
+            guard canType() else {
+                print("건너뜀: Snapmark가 앞에 없어서 글자를 보내지 않음")
+                return
+            }
             for ch in text {
                 typeCharacter(String(ch))
                 try? await Task.sleep(for: .milliseconds(45))
             }
         }
+    }
+
+    /// Snapmark의 전역 단축키는 어느 앱이 앞에 있어도 Snapmark로 간다
+    private static func isGlobalShortcut(_ combo: String) -> Bool {
+        ["opt+a", "opt+shift+r", "opt+shift+p"].contains(combo.lowercased())
+    }
+
+    /// 일반 키를 보내도 되는지: Snapmark가 활성 앱이거나 Snapmark 창(스크린샷 오버레이 포함)이 키 입력을 받는 중
+    private func canType() -> Bool {
+        NSApp.isActive || NSApp.keyWindow != nil
     }
 
     /// 사람처럼 부드럽게 (60Hz, 천천히 시작해 천천히 멈춤)
@@ -239,7 +327,10 @@ final class StoryboardRunner {
     }
 
     private func post(_ type: CGEventType, at p: CGPoint) {
-        CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: p, mouseButton: .left)?.post(tap: .cghidEventTap)
+        let e = CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: p, mouseButton: .left)
+        // 앞서 누른 단축키의 ⌥⇧ 상태가 묻지 않게 비운다 (Shift가 남으면 영역 드래그가 정사각형이 된다)
+        e?.flags = []
+        e?.post(tap: .cghidEventTap)
         cursor = p
     }
 

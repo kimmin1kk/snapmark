@@ -5,31 +5,338 @@
   "look": "styled",
   "outro": "Made with Snapmark",
   "steps": [
-    { "caption": "⌥A 한 번으로 캡처", "actions": [
-      { "move": [700, 420], "seconds": 0.6 },
-      { "keys": "opt+a" }, { "wait": 0.8 },
-      { "drag": [[16, 18], [1384, 318]], "seconds": 0.9 }, { "wait": 0.5 } ] },
-    { "caption": "화살표로 짚고", "zoom": 1.5, "actions": [
-      { "keys": "a" },
-      { "drag": [[340, 55], [150, 122]], "seconds": 0.6 }, { "wait": 0.4 } ] },
-    { "caption": "민감한 값은 모자이크", "zoom": 1.6, "actions": [
-      { "keys": "m" },
-      { "drag": [[100, 268], [402, 298]], "seconds": 0.7 }, { "wait": 0.4 } ] },
-    { "caption": "텍스트도 그 자리에서", "zoom": 1.5, "actions": [
-      { "keys": "t" },
-      { "click": [240, 32] }, { "wait": 0.3 },
-      { "type": "이번 주 최고 기록!" }, { "keys": "return" }, { "wait": 0.5 } ] },
-    { "caption": "↩ 한 번이면 클립보드로", "actions": [
-      { "keys": "return" }, { "wait": 0.8 } ] },
-    { "caption": "⌥⇧R로 녹화하면", "actions": [
-      { "keys": "opt+shift+r" }, { "wait": 0.9 },
-      { "drag": [[16, 330], [1384, 816]], "seconds": 0.9 }, { "wait": 3.6 } ] },
-    { "caption": "클릭한 곳을 자동으로 확대", "zoom": 1.7, "actions": [
-      { "click": [360, 395], "seconds": 0.7 }, { "wait": 0.7 },
-      { "click": [790, 428], "seconds": 0.7 }, { "wait": 0.8 },
-      { "move": [1000, 520], "seconds": 0.6 }, { "wait": 0.4 } ] },
-    { "caption": "멈추면 바로 편집기", "actions": [
-      { "keys": "opt+shift+r" }, { "wait": 2.8 },
-      { "keys": "space" }, { "wait": 3.0 } ] }
+    {
+      "caption": "⌥A 한 번으로 캡처",
+      "actions": [
+        {
+          "click": [
+            700,
+            -14
+          ],
+          "seconds": 0.5
+        },
+        {
+          "move": [
+            700,
+            420
+          ],
+          "seconds": 0.6
+        },
+        {
+          "keys": "opt+a"
+        },
+        {
+          "wait": 0.8
+        },
+        {
+          "drag": [
+            [
+              16,
+              18
+            ],
+            [
+              1384,
+              318
+            ]
+          ],
+          "seconds": 0.9
+        },
+        {
+          "wait": 0.5
+        }
+      ],
+      "speed": 1.3
+    },
+    {
+      "caption": "화살표로 짚고",
+      "zoom": 1.5,
+      "actions": [
+        {
+          "keys": "a"
+        },
+        {
+          "drag": [
+            [
+              340,
+              55
+            ],
+            [
+              150,
+              122
+            ]
+          ],
+          "seconds": 0.6
+        },
+        {
+          "wait": 0.4
+        }
+      ],
+      "speed": 1.2
+    },
+    {
+      "caption": "민감한 값은 모자이크",
+      "zoom": 1.6,
+      "actions": [
+        {
+          "keys": "m"
+        },
+        {
+          "drag": [
+            [
+              100,
+              268
+            ],
+            [
+              402,
+              298
+            ]
+          ],
+          "seconds": 0.7
+        },
+        {
+          "wait": 0.4
+        }
+      ],
+      "speed": 1.2
+    },
+    {
+      "caption": "텍스트도 그 자리에서",
+      "zoom": 1.5,
+      "actions": [
+        {
+          "keys": "t"
+        },
+        {
+          "keys": "]"
+        },
+        {
+          "keys": "]"
+        },
+        {
+          "keys": "]"
+        },
+        {
+          "keys": "]"
+        },
+        {
+          "keys": "]"
+        },
+        {
+          "click": [
+            230,
+            30
+          ]
+        },
+        {
+          "wait": 0.3
+        },
+        {
+          "type": "이번 주 최고 기록!"
+        },
+        {
+          "keys": "return"
+        },
+        {
+          "wait": 0.4
+        }
+      ],
+      "speed": 1.2
+    },
+    {
+      "caption": "↩ 한 번이면 클립보드로",
+      "actions": [
+        {
+          "keys": "return"
+        },
+        {
+          "wait": 0.8
+        }
+      ]
+    },
+    {
+      "caption": "⌥⇧R로 녹화하면",
+      "actions": [
+        {
+          "keys": "opt+shift+r"
+        },
+        {
+          "wait": 0.9
+        },
+        {
+          "drag": [
+            [
+              16,
+              330
+            ],
+            [
+              1384,
+              816
+            ]
+          ],
+          "seconds": 0.9
+        },
+        {
+          "wait": 3.6
+        }
+      ],
+      "speed": 2.5
+    },
+    {
+      "caption": "클릭한 곳을 자동으로 확대",
+      "zoom": 1.7,
+      "actions": [
+        {
+          "click": [
+            360,
+            395
+          ],
+          "seconds": 0.7
+        },
+        {
+          "wait": 0.7
+        },
+        {
+          "click": [
+            790,
+            428
+          ],
+          "seconds": 0.7
+        },
+        {
+          "wait": 0.8
+        },
+        {
+          "move": [
+            1000,
+            520
+          ],
+          "seconds": 0.6
+        },
+        {
+          "wait": 0.4
+        }
+      ]
+    },
+    {
+      "caption": "멈추면 바로 편집기",
+      "speed": 1.5,
+      "actions": [
+        {
+          "keys": "opt+shift+r"
+        },
+        {
+          "wait": 2.2
+        },
+        {
+          "click": [
+            700,
+            -14
+          ],
+          "seconds": 0.4
+        }
+      ]
+    },
+    {
+      "caption": "배경은 한 번에",
+      "actions": [
+        {
+          "click": [
+            1192,
+            182
+          ],
+          "seconds": 0.7
+        },
+        {
+          "wait": 0.8
+        }
+      ]
+    },
+    {
+      "caption": "자막은 끌어서 원하는 곳에",
+      "speed": 1.2,
+      "actions": [
+        {
+          "keys": "t"
+        },
+        {
+          "wait": 0.5
+        },
+        {
+          "click": [
+            1250,
+            59
+          ],
+          "seconds": 0.6
+        },
+        {
+          "paste": "찍고, 바로 편집"
+        },
+        {
+          "wait": 0.3
+        },
+        {
+          "resign": true
+        },
+        {
+          "drag": [
+            [
+              667,
+              365
+            ],
+            [
+              667,
+              180
+            ]
+          ],
+          "seconds": 0.8
+        },
+        {
+          "wait": 0.5
+        }
+      ]
+    },
+    {
+      "caption": "가릴 곳은 모자이크로",
+      "speed": 1.2,
+      "actions": [
+        {
+          "click": [
+            330,
+            812
+          ],
+          "seconds": 0.5
+        },
+        {
+          "resign": true
+        },
+        {
+          "keys": "m"
+        },
+        {
+          "wait": 1.0
+        }
+      ]
+    },
+    {
+      "caption": "Space로 바로 확인",
+      "actions": [
+        {
+          "click": [
+            330,
+            812
+          ],
+          "seconds": 0.4
+        },
+        {
+          "resign": true
+        },
+        {
+          "keys": "space"
+        },
+        {
+          "wait": 3.0
+        }
+      ]
+    }
   ]
 }

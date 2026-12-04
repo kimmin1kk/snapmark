@@ -26,6 +26,12 @@
 화면을 멈추고, 창이나 영역을 고르고, 그 자리에서 표시한 뒤 키 하나로 복사합니다.<br>
 녹화하면 멀티트랙 편집기에서 자동 확대, 배경, 텍스트, 음악까지 넣어 마무리합니다. 계정도 네트워크도 없습니다.
 
+<br>
+
+<img src="assets/demo.gif" alt="Snapmark 데모: ⌥A로 영역을 찍고 화살표, API 키 모자이크, 텍스트를 넣어 복사하고, ⌥⇧R로 화면 일부를 녹화하며 클릭한 곳이 자동 확대되고, 편집기에서 그라데이션 배경, 미리보기에서 끌어 옮긴 자막, 모자이크를 넣고 재생하는 장면" width="880">
+
+<sub>🎬 <b>Made with Snapmark.</b> Snapmark로 녹화하고, Snapmark 편집기로 편집·내보내기 했습니다. 콘티는 <a href="scripts/demo-storyboard.json">scripts/demo-storyboard.json</a>입니다.</sub>
+
 </div>
 
 ## 설치
