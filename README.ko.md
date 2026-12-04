@@ -42,6 +42,8 @@ brew install --cask kimmin1kk/tap/snapmark
 
 또는 [Releases](https://github.com/kimmin1kk/snapmark/releases)에서 `Snapmark-x.y.z.zip`을 받아 `Snapmark.app`을 응용 프로그램 폴더로 옮기면 됩니다. Xcode나 Swift는 필요 없고, Apple Silicon과 Intel 맥 모두에서 돌아갑니다.
 
+**업데이트하기.** Homebrew로 설치했다면 `brew outdated --cask`로 새 버전이 있는지 보고 `brew upgrade --cask snapmark`로 올립니다. zip으로 받았다면 새 zip을 다시 받으세요. 새 버전 소식을 받으려면 이 레포에서 **Watch → Custom → Releases**를 켜면 됩니다.
+
 > [!IMPORTANT]
 > 아직 Apple 공증 전이라 처음 열 때 macOS가 막습니다. 시스템 설정 → 개인정보 보호 및 보안에서 **그래도 열기**를 누르세요.<br>
 > 이어서 같은 곳의 **화면 및 시스템 오디오 기록**에서 Snapmark를 켜고 다시 실행합니다. 서명된 빌드가 나오기 전까지는 업데이트 후 이 권한을 다시 물을 수 있습니다.<br>

@@ -42,6 +42,8 @@ brew install --cask kimmin1kk/tap/snapmark
 
 Or download `Snapmark-x.y.z.zip` from [Releases](https://github.com/kimmin1kk/snapmark/releases) and move `Snapmark.app` to Applications. No Xcode or Swift needed; it runs on Apple Silicon and Intel.
 
+**Updating.** With Homebrew, `brew outdated --cask` shows whether a new version is out and `brew upgrade --cask snapmark` installs it. If you downloaded the zip, download the new one; to hear about new versions, choose **Watch → Custom → Releases** on this repository.
+
 > [!IMPORTANT]
 > Snapmark is not notarized by Apple yet. The first time you open it, macOS blocks it: go to System Settings → Privacy & Security and click **Open Anyway**.<br>
 > Then allow **Screen & System Audio Recording** in the same place and reopen Snapmark. Until builds are signed, macOS may ask for that permission again after an upgrade.<br>
