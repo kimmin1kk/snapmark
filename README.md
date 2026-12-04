@@ -109,6 +109,7 @@ Needs Xcode 26 or later. `UNIVERSAL=1` builds for Apple Silicon and Intel.
 
 - **A media library and a multitrack timeline.**<br>
   Bring in videos, images and music with <kbd>⌘</kbd> <kbd>I</kbd> or by dropping files from Finder, then drag them onto the video or audio track, or double-click to append.<br>
+  Add another Snapmark recording folder the same way to stitch several takes: each keeps its clicks (auto zoom, click highlight) and its microphone.<br>
   Video, zoom, text and audio tracks with filmstrip thumbnails; zoom the timeline in and out, and it follows the playhead while playing.<br>
   Drag clips to reorder (a blue marker shows where it lands), drag edges to trim, split with <kbd>S</kbd>, delete with <kbd>⌫</kbd>.<br>
   Click or drag anywhere empty to move the playhead, or drag its red head. Pinch, <kbd>⌘</kbd>/<kbd>⌥</kbd> + scroll or <kbd>⌘</kbd> <kbd>+</kbd>/<kbd>−</kbd> zooms down to single frames, around the mouse.<br>

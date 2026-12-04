@@ -335,11 +335,15 @@ enum MediaLoader {
         return out
     }
 
+    /// 녹화 미디어마다 커서·클릭 기록. 이 폴더의 녹화는 이 폴더의 cursor.json, 다른 녹화 폴더에서 가져온 녹화는 그 파일 옆의 cursor.json
     static func cursors(for project: VideoProject, folder: URL) -> [UUID: CursorTrack] {
         var out: [UUID: CursorTrack] = [:]
-        if project.assets.contains(where: { $0.id == VideoProject.recordingAssetID }),
-           let track = RecordingStore.load(CursorTrack.self, from: RecordingStore.cursorURL(in: folder)) {
-            out[VideoProject.recordingAssetID] = track
+        for asset in project.assets where asset.isRecording || asset.id == VideoProject.recordingAssetID {
+            let recordingFolder = asset.id == VideoProject.recordingAssetID
+                ? folder : asset.url(relativeTo: folder).deletingLastPathComponent()
+            if let track = RecordingStore.load(CursorTrack.self, from: RecordingStore.cursorURL(in: recordingFolder)) {
+                out[asset.id] = track
+            }
         }
         return out
     }

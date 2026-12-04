@@ -111,14 +111,15 @@ struct InspectorView: View {
         VStack(alignment: .leading, spacing: 8) {
             Label(L("자동 확대", "Auto zoom"), systemImage: "cursorarrow.click.2").font(.subheadline.bold())
             let autos = model.project.zooms.filter(\.isAuto).count
-            if let cursor = model.recordingCursor, !cursor.clicks.isEmpty {
-                Text(L("녹화 중 클릭 \(cursor.clicks.count)번 → 자동 확대 \(autos)개", "\(cursor.clicks.count) clicks recorded → \(autos) auto zooms")).font(.caption).foregroundStyle(.secondary)
+            if model.recordedClickCount > 0 {
+                let clicks = model.recordedClickCount
+                Text(L("녹화 중 클릭 \(clicks)번 → 자동 확대 \(autos)개", "\(clicks) clicks recorded → \(autos) auto zooms")).font(.caption).foregroundStyle(.secondary)
             } else {
                 Text(L("녹화 클릭 기록이 없습니다. Z로 직접 넣을 수 있어요.", "No clicks were recorded. Press Z to add a zoom.")).font(.caption).foregroundStyle(.secondary)
             }
             HStack {
                 Button(L("다시 만들기", "Rebuild")) { model.regenerateAutoZooms() }
-                    .disabled(model.recordingCursor?.clicks.isEmpty ?? true)
+                    .disabled(model.recordedClickCount == 0)
                 Button(L("모두 지우기", "Remove all")) { model.removeAutoZooms() }.disabled(autos == 0)
             }
             .controlSize(.small)
@@ -143,7 +144,7 @@ struct InspectorView: View {
                                                      set: { v in model.editContinuously { $0.clickEffect.size = v } }),
                    range: ClickEffect.sizeRange, format: { "\(Int($0 * 1000) / 10)%" })
                 .disabled(!model.project.clickEffect.enabled)
-            if model.recordingCursor?.clicks.isEmpty ?? true {
+            if model.recordedClickCount == 0 {
                 Text(L("녹화 클릭 기록이 있는 영상에만 보입니다.", "Shows only on recordings with recorded clicks.")).font(.caption).foregroundStyle(.secondary)
             }
         }

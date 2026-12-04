@@ -64,6 +64,10 @@ final class EditorModel {
 
     var title: String { folder.lastPathComponent }
     var recordingCursor: CursorTrack? { cursors[VideoProject.recordingAssetID] }
+    /// 프로젝트의 모든 녹화에서 기록된 클릭 수 (가져온 다른 녹화 포함)
+    var recordedClickCount: Int {
+        cursors.filter { id, _ in project.asset(id) != nil }.values.reduce(0) { $0 + $1.clicks.count }
+    }
 
     init(folder: URL) {
         self.folder = folder
@@ -129,7 +133,24 @@ final class EditorModel {
     @discardableResult
     func importFiles(_ urls: [URL]) async -> [UUID] {
         var added: [MediaAsset] = []
-        for url in urls {
+        for var url in urls {
+            // 다른 Snapmark 녹화 폴더: 그 안의 recording.mov를 커서·클릭 기록, 마이크와 함께 가져온다
+            var recordingFolder: URL?
+            if (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true {
+                guard FileManager.default.fileExists(atPath: RecordingStore.recordingURL(in: url).path) else { continue }
+                recordingFolder = url
+                url = RecordingStore.recordingURL(in: url)
+            } else if url.lastPathComponent == RecordingStore.recordingURL(in: URL(fileURLWithPath: "/")).lastPathComponent,
+                      FileManager.default.fileExists(atPath: RecordingStore.cursorURL(in: url.deletingLastPathComponent()).path) {
+                recordingFolder = url.deletingLastPathComponent()
+            }
+            if let recordingFolder, let info = try? await Self.inspect(url), info.duration > 0 {
+                let mic = recordingFolder.appendingPathComponent(MicRecorder.fileName)
+                added.append(MediaAsset(kind: .video, path: url.path, name: recordingFolder.lastPathComponent, duration: info.duration,
+                                        width: info.size.width, height: info.size.height, hasAudio: info.hasAudio, isRecording: true,
+                                        micPath: FileManager.default.fileExists(atPath: mic.path) ? mic.path : nil))
+                continue
+            }
             let type = UTType(filenameExtension: url.pathExtension) ?? .data
             let name = url.deletingPathExtension().lastPathComponent
             if type.conforms(to: .image), let image = NSImage(contentsOf: url),
@@ -148,6 +169,15 @@ final class EditorModel {
         }
         guard !added.isEmpty else { return [] }
         edit { $0.assets.append(contentsOf: added) }
+        // 가져온 녹화의 클릭 기록을 읽고, 그 녹화의 자동 확대를 만든다
+        if added.contains(where: \.isRecording) {
+            cursors = MediaLoader.cursors(for: project, folder: folder)
+            let autos = added.filter(\.isRecording).flatMap { a in
+                Zoom.autoSegments(from: cursors[a.id]?.clicks ?? [], duration: a.duration, asset: a.id)
+            }
+            if !autos.isEmpty { edit { $0.zooms = ($0.zooms + autos).sorted { $0.start < $1.start } } }
+            reloadMedia()
+        }
         for a in added { await makeThumbnails(for: a) }
         return added.map(\.id)
     }
@@ -155,9 +185,9 @@ final class EditorModel {
     func chooseFilesToImport() {
         let panel = NSOpenPanel()
         panel.allowsMultipleSelection = true
-        panel.canChooseDirectories = false
+        panel.canChooseDirectories = true
         panel.allowedContentTypes = [.audiovisualContent, .image]
-        panel.message = L("넣을 영상, 이미지, 오디오를 고르세요", "Choose videos, images or audio to add")
+        panel.message = L("넣을 영상, 이미지, 오디오나 Snapmark 녹화 폴더를 고르세요", "Choose videos, images, audio or a Snapmark recording folder")
         guard panel.runModal() == .OK else { return }
         let urls = panel.urls
         Task { await importFiles(urls) }
@@ -373,8 +403,10 @@ final class EditorModel {
 
     /// 녹화 클릭 기록으로 자동 확대를 다시 만든다 (직접 넣은 확대는 그대로)
     func regenerateAutoZooms() {
-        guard let cursor = recordingCursor, let rec = project.asset(VideoProject.recordingAssetID) else { return }
-        let autos = Zoom.autoSegments(from: cursor.clicks, duration: rec.duration)
+        let autos = project.assets.flatMap { a in
+            cursors[a.id].map { Zoom.autoSegments(from: $0.clicks, duration: a.duration, asset: a.id) } ?? []
+        }
+        guard !autos.isEmpty else { return }
         edit { p in
             let manual = p.zooms.filter { !$0.isAuto }
             let kept = autos.filter { a in !manual.contains { $0.assetID == a.assetID && $0.start < a.end && $0.end > a.start } }
