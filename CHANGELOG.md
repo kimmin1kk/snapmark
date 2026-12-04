@@ -3,6 +3,20 @@
 Each release on GitHub uses its section below as release notes. A tag without a section here fails to release.
 GitHub 릴리스 노트는 아래 각 버전 항목에서 가져옵니다. 여기에 항목이 없는 태그는 배포되지 않습니다.
 
+## v0.9.0
+
+**A redrawn cursor you can enlarge, smooth and hide.**
+
+- New recordings keep the cursor out of the video and record where it was, so the editor redraws it: make it bigger, smooth out shaky movement, or hide it under **Cursor** in the editor. It presses down briefly on each click and scales with zoom.
+- The redrawn cursor is always an arrow, because macOS no longer offers apps a supported way to read another app's cursor shape. Turn off **Redraw Cursor** in the menu bar menu to keep the system cursor (I-beam, hand…) in the video as before.
+- Recordings made before this keep their original cursor.
+
+**한국어**
+
+- 새 녹화는 커서를 영상에 넣지 않고 위치만 기록해서, 편집기의 **커서**에서 크게 키우고, 흔들림을 부드럽게 하고, 숨길 수 있습니다. 클릭할 때 살짝 눌리고, 확대하면 같이 커집니다.
+- 다시 그리는 커서는 늘 화살표입니다. macOS가 다른 앱의 커서 모양을 읽는 방법을 더는 권장하지 않기 때문입니다. 시스템 커서(I빔, 손가락 등)를 예전처럼 영상에 넣으려면 메뉴 막대 메뉴의 **커서 다시 그리기**를 끄세요.
+- 이전에 찍은 녹화는 원래 커서를 그대로 씁니다.
+
 ## v0.8.0
 
 **Change the global shortcuts.**

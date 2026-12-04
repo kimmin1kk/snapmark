@@ -104,7 +104,8 @@ Needs Xcode 26 or later. `UNIVERSAL=1` builds for Apple Silicon and Intel.
 - **Auto zoom on clicks.**<br>
   Every click is recorded, so the editor zooms in where you clicked and the camera follows your cursor smoothly.<br>
   Add your own zooms with <kbd>Z</kbd>, change the scale and length, or pin a zoom to a fixed spot.<br>
-  Each click also shows a ripple, so viewers see what was clicked; change its color and size, or turn it off, under **Click highlight**.
+  Each click also shows a ripple, so viewers see what was clicked; change its color and size, or turn it off, under **Click highlight**.<br>
+  The cursor is recorded separately and redrawn, so you can make it bigger, smooth out shaky movement or hide it under **Cursor**; it presses down on each click. It is always drawn as an arrow; turn off **Redraw Cursor** in the menu to keep the system cursor (I-beam, hand…) in the video instead.
 
 - **Captions from your voice.**<br>
   **Auto captions** transcribes what you said on this Mac and lays it out as captions that follow your cuts and speed changes; edit and move them like any text. It uses the separate mic track when there is one.<br>
@@ -246,7 +247,7 @@ What changed in each release: [CHANGELOG.md](CHANGELOG.md).
 - [x] Frame-level timeline zoom, scrubbing, snapping guides, drag text on the preview
 - [x] Crossfade transitions between clips
 - [x] Click highlight (ripple)
-- [ ] Smoother cursor (re-drawn cursor, size)
+- [x] Redrawn cursor: size, smoothing, hide
 - [x] Auto captions from speech (on-device)
 - [x] Separate mic and system audio volume
 - [ ] Webcam overlay

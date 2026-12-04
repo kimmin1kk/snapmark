@@ -47,6 +47,9 @@ final class ScreenRecorder: NSObject, SCRecordingOutputDelegate {
     private let tracker: CursorTracker
     /// 마이크를 켰고 권한이 있으면 있다
     private var mic: MicRecorder?
+    private var redrawCursor = false
+    /// 녹화 화면의 픽셀/포인트 배율 (다시 그리는 커서 크기용)
+    private var pixelScale = 2.0
     private var stream: SCStream?
     private var output: SCRecordingOutput?
     private var segments: [URL] = []
@@ -69,7 +72,9 @@ final class ScreenRecorder: NSObject, SCRecordingOutputDelegate {
     }
 
     /// includeSelf: Snapmark 자신의 창도 녹화한다 (콘티 실행기가 Snapmark 화면을 찍을 때)
-    func start(microphone: Bool, includeSelf: Bool = false) async throws {
+    /// redrawCursor: 커서를 영상에 넣지 않고 위치만 기록한다 (편집기가 다시 그린다)
+    func start(microphone: Bool, redrawCursor: Bool = false, includeSelf: Bool = false) async throws {
+        self.redrawCursor = redrawCursor
         let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
         let config = SCStreamConfiguration()
         let filter: SCContentFilter
@@ -77,6 +82,7 @@ final class ScreenRecorder: NSObject, SCRecordingOutputDelegate {
         if let id = target.windowID, let window = content.windows.first(where: { $0.windowID == id }) {
             filter = SCContentFilter(desktopIndependentWindow: window)
             let scale = CGFloat(filter.pointPixelScale)
+            pixelScale = Double(scale)
             config.width = Self.even(filter.contentRect.width * scale)
             config.height = Self.even(filter.contentRect.height * scale)
         } else {
@@ -87,11 +93,12 @@ final class ScreenRecorder: NSObject, SCRecordingOutputDelegate {
             let me = includeSelf ? [] : content.applications.filter { $0.bundleIdentifier == Bundle.main.bundleIdentifier }
             filter = SCContentFilter(display: display, excludingApplications: me, exceptingWindows: [])
             let scale = CGFloat(filter.pointPixelScale)
+            pixelScale = Double(scale)
             config.sourceRect = target.rect
             config.width = Self.even(target.rect.width * scale)
             config.height = Self.even(target.rect.height * scale)
         }
-        config.showsCursor = true
+        config.showsCursor = !redrawCursor
         config.minimumFrameInterval = CMTime(value: 1, timescale: 60)
         config.queueDepth = 6
         config.capturesAudio = true
@@ -267,7 +274,9 @@ final class ScreenRecorder: NSObject, SCRecordingOutputDelegate {
 
     /// 커서 기록과 첫 편집 상태(자동 확대 포함)를 저장한다
     private func saveSidecars() async {
-        RecordingStore.save(tracker.track, to: RecordingStore.cursorURL(in: folder))
+        var track = tracker.track
+        track.scale = pixelScale
+        RecordingStore.save(track, to: RecordingStore.cursorURL(in: folder))
         let asset = AVURLAsset(url: RecordingStore.recordingURL(in: folder))
         let duration = max((try? await asset.load(.duration).seconds) ?? 0, 0.1)
         var size = CGSize(width: 1920, height: 1080)
@@ -278,6 +287,7 @@ final class ScreenRecorder: NSObject, SCRecordingOutputDelegate {
                                              name: L("녹화", "Recording"))
         project.zooms = Zoom.autoSegments(from: tracker.track.clicks, duration: duration)
         if let mic, mic.hasRecording { project.assets[0].micPath = MicRecorder.fileName }
+        if redrawCursor { project.assets[0].cursorOverlay = true }
         RecordingStore.save(project, to: RecordingStore.projectURL(in: folder))
     }
 }

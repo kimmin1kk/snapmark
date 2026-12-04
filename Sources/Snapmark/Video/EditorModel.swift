@@ -148,9 +148,13 @@ final class EditorModel {
             }
             if let recordingFolder, let info = try? await Self.inspect(url), info.duration > 0 {
                 let mic = recordingFolder.appendingPathComponent(MicRecorder.fileName)
-                added.append(MediaAsset(kind: .video, path: url.path, name: recordingFolder.lastPathComponent, duration: info.duration,
-                                        width: info.size.width, height: info.size.height, hasAudio: info.hasAudio, isRecording: true,
-                                        micPath: FileManager.default.fileExists(atPath: mic.path) ? mic.path : nil))
+                var asset = MediaAsset(kind: .video, path: url.path, name: recordingFolder.lastPathComponent, duration: info.duration,
+                                       width: info.size.width, height: info.size.height, hasAudio: info.hasAudio, isRecording: true,
+                                       micPath: FileManager.default.fileExists(atPath: mic.path) ? mic.path : nil)
+                // 그 녹화가 커서를 따로 기록했는지는 그 폴더의 project.json에 있다
+                let theirs = RecordingStore.load(VideoProject.self, from: RecordingStore.projectURL(in: recordingFolder))
+                asset.cursorOverlay = theirs?.asset(VideoProject.recordingAssetID)?.cursorOverlay
+                added.append(asset)
                 continue
             }
             let type = UTType(filenameExtension: url.pathExtension) ?? .data

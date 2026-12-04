@@ -470,3 +470,41 @@ private let size = CGSize(width: 400, height: 300)
     let t = try JSONDecoder().decode(TextOverlay.self, from: Data(#"{"id":"22222222-0000-0000-0000-000000000001","text":"hi","at":1,"duration":2,"size":0.05,"color":{"r":1,"g":1,"b":1,"a":1},"position":[0.5,0.5],"boxed":false}"#.utf8))
     #expect(t.text == "hi" && !t.isAutoCaption && !t.boxed)
 }
+
+// MARK: - 다시 그리는 커서
+
+@Test func cursorPositionSmoothsButSticksToClicks() {
+    // 지그재그로 흔들리는 커서
+    let samples = (0..<120).map { i in CursorSample(t: Double(i) / 60, x: 0.5 + (i % 2 == 0 ? 0.01 : -0.01), y: 0.5) }
+    let track = CursorTrack(samples: samples, clicks: [CursorSample(t: 1.0, x: 0.51, y: 0.5)])
+    let smooth = track.cursorPosition(at: 0.5, smoothing: 1)!
+    #expect(abs(smooth.x - 0.5) < 0.003)            // 흔들림이 줄어든다
+    let atClick = track.cursorPosition(at: 1.0, smoothing: 1)!
+    #expect(abs(atClick.x - 0.51) < 0.0001)         // 클릭 순간은 실제 위치
+    #expect(CursorTrack().cursorPosition(at: 1, smoothing: 0.5) == nil)
+}
+
+@Test func cursorIsDrawnOnlyForOverlayRecordings() throws {
+    let a = UUID()
+    var asset = MediaAsset(id: a, kind: .video, path: "r.mov", name: "r", duration: 2, width: 200, height: 100, isRecording: true)
+    var p = VideoProject(assets: [asset], clips: [Clip(assetID: a, start: 0, end: 2)])
+    let frame = CIImage(color: CIColor(red: 0, green: 0, blue: 1)).cropped(to: CGRect(x: 0, y: 0, width: 200, height: 100))
+    let track = CursorTrack(samples: [CursorSample(t: 0, x: 0.5, y: 0.5), CursorSample(t: 2, x: 0.5, y: 0.5)], scale: 1)
+    func pixelBelowTip(_ p: VideoProject) -> [UInt8] {
+        let img = FrameCompositor.render(outputTime: 1, canvas: CGSize(width: 200, height: 100), project: p,
+                                         inputs: FrameInputs(mainFrame: frame, cursors: [a: track]))
+        var px = [UInt8](repeating: 0, count: 4)
+        // 화살표 끝(가운데)에서 조금 아래·오른쪽: 흰 몸통 (Core Image는 y 위)
+        CIContext().render(img, toBitmap: &px, rowBytes: 4, bounds: CGRect(x: 104, y: 50 - 12, width: 1, height: 1),
+                           format: .RGBA8, colorSpace: CGColorSpace(name: CGColorSpace.sRGB))
+        return px
+    }
+    #expect(pixelBelowTip(p)[0] < 30)                // 예전 녹화: 커서를 그리지 않는다 (파란 바탕)
+    asset.cursorOverlay = true
+    p.assets = [asset]
+    #expect(pixelBelowTip(p)[0] > 200)               // 다시 그리는 녹화: 흰 커서
+    p.cursor.visible = false
+    #expect(pixelBelowTip(p)[0] < 30)                // 숨기기
+    let old = try JSONDecoder().decode(VideoProject.self, from: Data(#"{"clips":[]}"#.utf8))
+    #expect(old.cursor == CursorStyle())
+}

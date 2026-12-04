@@ -17,10 +17,13 @@ public struct CursorSample: Codable, Equatable {
 public struct CursorTrack: Codable, Equatable {
     public var samples: [CursorSample]
     public var clicks: [CursorSample]
+    /// 녹화 화면의 픽셀/포인트 배율 (Retina는 2). 다시 그리는 커서 크기를 실제 크기에 맞출 때 쓴다
+    public var scale: Double?
 
-    public init(samples: [CursorSample] = [], clicks: [CursorSample] = []) {
+    public init(samples: [CursorSample] = [], clicks: [CursorSample] = [], scale: Double? = nil) {
         self.samples = samples.sorted { $0.t < $1.t }
         self.clicks = clicks.sorted { $0.t < $1.t }
+        self.scale = scale
     }
 
     /// t 앞뒤 window초 안의 커서 위치 평균. 화면 이동이 덜컥거리지 않게 한다 (편집할 때라 뒤쪽 값도 쓴다)
@@ -38,6 +41,19 @@ public struct CursorTrack: Codable, Equatable {
         let k = max(j - 1, 0)
         let best = abs(samples[j].t - t) < abs(samples[k].t - t) ? samples[j] : samples[k]
         return CGPoint(x: best.x, y: best.y)
+    }
+
+    /// 다시 그리는 커서 위치. smoothing(0...1)만큼 앞뒤를 평균해 흔들림을 줄이되,
+    /// 클릭 순간에는 실제 위치로 붙여서 누른 곳이 어긋나지 않게 한다
+    public func cursorPosition(at t: Double, smoothing: Double) -> CGPoint? {
+        guard !samples.isEmpty else { return nil }
+        let raw = smoothedPosition(at: t, window: 0)
+        let window = 0.02 + 0.3 * min(max(smoothing, 0), 1)
+        guard let smooth = smoothedPosition(at: t, window: window), let raw else { return raw }
+        // 가장 가까운 클릭과의 시간 차: 0.15초 안이면 실제 위치 쪽으로 섞는다
+        let nearest = clicks.map { abs($0.t - t) }.min() ?? .infinity
+        let k = nearest < 0.15 ? 1 - nearest / 0.15 : 0
+        return CGPoint(x: smooth.x + (raw.x - smooth.x) * k, y: smooth.y + (raw.y - smooth.y) * k)
     }
 
     private func lowerBound(_ t: Double) -> Int {
@@ -69,6 +85,8 @@ public struct MediaAsset: Codable, Equatable, Identifiable {
     public var hasAudio: Bool
     /// Snapmark로 녹화한 파일 (커서 기록이 있어 자동 확대를 쓸 수 있다)
     public var isRecording: Bool
+    /// 커서를 영상에 굽지 않고 기록만 해서, 편집기가 다시 그리는 녹화 (예전 녹화는 nil: 커서가 영상에 들어 있다)
+    public var cursorOverlay: Bool?
     /// 녹화와 함께 따로 녹음한 마이크 파일 (프로젝트 폴더 기준 상대 경로이거나 절대 경로). 영상 클립과 같이 잘리고 빨라진다
     public var micPath: String?
 
@@ -341,6 +359,30 @@ public enum AspectRatio: String, Codable, CaseIterable, Identifiable {
 
 // MARK: - 프로젝트
 
+/// 다시 그리는 커서 모양 (커서를 따로 기록한 녹화에만 쓰인다)
+public struct CursorStyle: Codable, Equatable {
+    public var visible: Bool
+    /// 실제 커서 크기 대비 배율 (0.5...4)
+    public var size: Double
+    /// 움직임을 부드럽게 하는 정도 (0...1)
+    public var smoothing: Double
+
+    public static let sizeRange = 0.5...4.0
+
+    public init(visible: Bool = true, size: Double = 1.5, smoothing: Double = 0.5) {
+        self.visible = visible; self.size = size; self.smoothing = smoothing
+    }
+
+    private enum CodingKeys: String, CodingKey { case visible, size, smoothing }
+    public init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        let base = CursorStyle()
+        visible = try c.decodeIfPresent(Bool.self, forKey: .visible) ?? base.visible
+        size = try c.decodeIfPresent(Double.self, forKey: .size) ?? base.size
+        smoothing = try c.decodeIfPresent(Double.self, forKey: .smoothing) ?? base.smoothing
+    }
+}
+
 /// 녹화 중 클릭한 곳에 퍼지는 파동 표시
 public struct ClickEffect: Codable, Equatable {
     public var enabled: Bool
@@ -395,13 +437,16 @@ public struct VideoProject: Codable, Equatable {
     public var muted: Bool
     /// 클릭 표시 (녹화 클릭 기록이 있는 영상에만 보인다)
     public var clickEffect: ClickEffect
+    /// 다시 그리는 커서 (커서를 따로 기록한 녹화에만 보인다)
+    public var cursor: CursorStyle
 
     public init(assets: [MediaAsset] = [], clips: [Clip] = [], audioClips: [AudioClip] = [], texts: [TextOverlay] = [],
                 blurs: [BlurRegion] = [], zooms: [ZoomSegment] = [], look: Look = Look(), aspect: AspectRatio = .original,
-                volume: Double = 1, muted: Bool = false, clickEffect: ClickEffect = ClickEffect()) {
+                volume: Double = 1, muted: Bool = false, clickEffect: ClickEffect = ClickEffect(), cursor: CursorStyle = CursorStyle()) {
         self.assets = assets; self.clips = clips; self.audioClips = audioClips; self.texts = texts; self.blurs = blurs
         self.zooms = zooms; self.look = look; self.aspect = aspect; self.volume = volume; self.muted = muted
         self.clickEffect = clickEffect
+        self.cursor = cursor
     }
 
     /// 녹화 하나로 시작하는 새 프로젝트
@@ -422,7 +467,7 @@ public struct VideoProject: Codable, Equatable {
         aspect.canvasSize(for: primaryAsset?.size ?? CGSize(width: 1920, height: 1080))
     }
 
-    private enum CodingKeys: String, CodingKey { case assets, clips, audioClips, texts, blurs, zooms, look, aspect, volume, muted, clickEffect, sourceDuration }
+    private enum CodingKeys: String, CodingKey { case assets, clips, audioClips, texts, blurs, zooms, look, aspect, volume, muted, clickEffect, cursor, sourceDuration }
     public init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
         assets = try c.decodeIfPresent([MediaAsset].self, forKey: .assets) ?? []
@@ -436,6 +481,7 @@ public struct VideoProject: Codable, Equatable {
         volume = try c.decodeIfPresent(Double.self, forKey: .volume) ?? 1
         muted = try c.decodeIfPresent(Bool.self, forKey: .muted) ?? false
         clickEffect = try c.decodeIfPresent(ClickEffect.self, forKey: .clickEffect) ?? ClickEffect()
+        cursor = try c.decodeIfPresent(CursorStyle.self, forKey: .cursor) ?? CursorStyle()
         // 예전(v0.3) 형식: 녹화 하나 + sourceDuration. 녹화 자산을 만들어 이어 준다 (크기는 앱이 파일을 읽어 채운다)
         if assets.isEmpty, let duration = try c.decodeIfPresent(Double.self, forKey: .sourceDuration) {
             assets = [MediaAsset(id: Self.recordingAssetID, kind: .video, path: "recording.mov", name: "녹화",
@@ -456,5 +502,6 @@ public struct VideoProject: Codable, Equatable {
         try c.encode(volume, forKey: .volume)
         try c.encode(muted, forKey: .muted)
         try c.encode(clickEffect, forKey: .clickEffect)
+        try c.encode(cursor, forKey: .cursor)
     }
 }

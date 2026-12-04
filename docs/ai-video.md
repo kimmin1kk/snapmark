@@ -137,6 +137,7 @@ Rules that keep a hand-written project valid:
 - Positions and sizes are fractions: `texts[].position` is the text's center on the canvas (`[0.5, 0.85]` is bottom center), `size` is a fraction of the canvas height, `blurs[].rect` is `[[x, y], [width, height]]` of the video content, `zooms[]` use the media's own time with `scale` and `center`.
 - To stitch several Snapmark recordings (for example one storyboard run per scene), add each `recording.mov` as a `video` asset with `"isRecording": true` and an absolute `path`: its `cursor.json` next to it supplies auto zoom and click highlights, and you can point `micPath` at its `mic.m4a`.
 - A recording asset may have `"micPath": "mic.m4a"` (the microphone, recorded separately). It follows the clip's cuts and speed; set its level with `clips[].micVolume` (0–2), while `clips[].volume` is the system audio in the video file.
+- Recordings made with **Redraw Cursor** on have `"cursorOverlay": true` on their asset: the video has no cursor, and `cursor` (`{ "visible": true, "size": 1.5, "smoothing": 0.5 }`, size 0.5–4, smoothing 0–1) draws an arrow from `cursor.json`.
 - `clickEffect` is `{ "enabled": true, "color": { "r": 1, "g": 0.47, "b": 0.36, "a": 1 }, "size": 0.035 }`: a ripple at each recorded click (recordings only; `size` is a fraction of the video's short side). New recordings have it on; hand-written projects default to off.
 - `look.background` is `{ "none": {} }`, `{ "gradient": { "_0": 0…7 } }` or `{ "solid": { "_0": { "r": 1, "g": 1, "b": 1, "a": 1 } } }`.
 

@@ -91,6 +91,16 @@ public enum FrameCompositor {
             }
         }
 
+        // 0.7 다시 그리는 커서 (커서를 따로 기록한 녹화만). 확대 전에 그려서 확대하면 같이 커진다
+        if asset.cursorOverlay == true, project.cursor.visible, let track = inputs.cursors[asset.id],
+           let p = track.cursorPosition(at: loc.sourceTime, smoothing: project.cursor.smoothing),
+           (-0.02...1.02).contains(p.x), (-0.02...1.02).contains(p.y) {
+            // 클릭한 직후 0.2초 동안 살짝 눌린다
+            let since = track.clicks.last(where: { $0.t <= loc.sourceTime }).map { loc.sourceTime - $0.t } ?? .infinity
+            let press = since < 0.2 ? 0.85 + 0.15 * since / 0.2 : 1
+            content = drawCursor(at: p, height: 22 * (track.scale ?? 2) * project.cursor.size * press, over: content, size: contentSize)
+        }
+
         // 1. 확대 (그 미디어의 확대 구간만)
         let zooms = project.zooms.filter { $0.assetID == asset.id }
         let zoom = Zoom.state(atSource: loc.sourceTime, zooms: zooms, cursor: inputs.cursors[asset.id])
@@ -135,6 +145,45 @@ public enum FrameCompositor {
     }
 
     // MARK: - 조각
+
+    /// macOS 기본 화살표처럼 생긴 커서 (흰 몸통, 검은 테두리, 옅은 그림자). point는 화살표 끝, y 아래 비율
+    static func drawCursor(at point: CGPoint, height: Double, over img: CIImage, size: CGSize) -> CIImage {
+        let h = max(8, height)
+        let pad = h * 0.25
+        let w = Int(h * 0.75 + pad * 2), hh = Int(h + pad * 2)
+        guard let ctx = CGContext(data: nil, width: w, height: hh, bitsPerComponent: 8, bytesPerRow: 0,
+                                  space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return img }
+        // 화살표 모양 (단위: 높이 1, y 아래). CGContext는 y 위라 뒤집어 그린다
+        let shape: [(Double, Double)] = [(0, 0), (0, 0.82), (0.21, 0.63), (0.36, 0.97), (0.5, 0.91), (0.35, 0.58), (0.62, 0.58)]
+        let path = CGMutablePath()
+        for (i, (x, y)) in shape.enumerated() {
+            let q = CGPoint(x: pad + x * h, y: Double(hh) - pad - y * h)
+            if i == 0 { path.move(to: q) } else { path.addLine(to: q) }
+        }
+        path.closeSubpath()
+        ctx.setShadow(offset: CGSize(width: 0, height: -h * 0.04), blur: h * 0.12, color: CGColor(gray: 0, alpha: 0.45))
+        ctx.setFillColor(CGColor(gray: 0, alpha: 1))
+        ctx.addPath(path)
+        ctx.setLineWidth(h * 0.09)
+        ctx.setLineJoin(.round)
+        ctx.setStrokeColor(CGColor(gray: 0, alpha: 1))
+        ctx.drawPath(using: .fillStroke)
+        ctx.setShadow(offset: .zero, blur: 0, color: nil)
+        ctx.setFillColor(CGColor(gray: 1, alpha: 1))
+        ctx.addPath(path)
+        ctx.fillPath()
+        // 흰 몸통 위에 검은 테두리를 한 번 더 (가는 선)
+        ctx.addPath(path)
+        ctx.setLineWidth(h * 0.045)
+        ctx.strokePath()
+        guard let cg = ctx.makeImage() else { return img }
+        // 화살표 끝(pad, 위쪽 pad)이 point에 오게 놓는다 (Core Image는 y 위)
+        let x = point.x * size.width - pad
+        let y = (1 - point.y) * size.height - (Double(hh) - pad)
+        return CIImage(cgImage: cg).transformed(by: CGAffineTransform(translationX: x, y: y))
+            .composited(over: img).cropped(to: img.extent)
+    }
 
     /// 클릭 파동 하나: 퍼지며 옅어지는 고리 + 가운데 옅은 점
     static func drawRipple(at point: CGPoint, progress p: Double, effect: ClickEffect, over img: CIImage, size: CGSize) -> CIImage {

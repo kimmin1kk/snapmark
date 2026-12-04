@@ -68,6 +68,10 @@ struct InspectorView: View {
             Divider()
             clickEffectSection
             Divider()
+            if model.project.assets.contains(where: { $0.cursorOverlay == true }) {
+                cursorSection
+                Divider()
+            }
             captionSection
             Divider()
             VStack(alignment: .leading, spacing: 8) {
@@ -151,6 +155,22 @@ struct InspectorView: View {
                                : L("이 맥에서 받아씁니다. 마이크를 따로 녹음했으면 마이크 소리를 씁니다.", "Transcribed on this Mac. Uses the separate mic track when there is one."))
                     .font(.caption2).foregroundStyle(.secondary)
             }
+        }
+    }
+
+    private var cursorSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label(L("커서", "Cursor"), systemImage: "cursorarrow").font(.subheadline.bold())
+            Toggle(L("커서 보이기", "Show cursor"),
+                   isOn: Binding(get: { model.project.cursor.visible }, set: { v in model.edit { $0.cursor.visible = v } }))
+            slider(L("크기", "Size"), value: Binding(get: { model.project.cursor.size }, set: { v in model.editContinuously { $0.cursor.size = v } }),
+                   range: CursorStyle.sizeRange, format: { String(format: "%.1f×", $0) })
+                .disabled(!model.project.cursor.visible)
+            slider(L("부드럽게", "Smoothing"), value: Binding(get: { model.project.cursor.smoothing }, set: { v in model.editContinuously { $0.cursor.smoothing = v } }),
+                   range: 0...1, format: { "\(Int($0 * 100))%" })
+                .disabled(!model.project.cursor.visible)
+            Text(L("커서를 따로 기록한 녹화에서만 다시 그립니다. 모양은 늘 화살표입니다.", "Redrawn only for recordings that recorded the cursor separately. Always drawn as an arrow."))
+                .font(.caption2).foregroundStyle(.secondary)
         }
     }
 

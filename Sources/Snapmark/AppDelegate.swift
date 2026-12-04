@@ -28,6 +28,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         set { UserDefaults.standard.set(newValue, forKey: Self.micKey) }
     }
 
+    /// 커서를 영상에 굽지 않고 기록해서 편집기가 다시 그린다 (크기·부드럽게·숨기기). 대신 모양은 늘 화살표
+    private static let redrawCursorKey = "redrawCursor"
+    private var redrawCursor: Bool {
+        get { UserDefaults.standard.object(forKey: Self.redrawCursorKey) as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: Self.redrawCursorKey) }
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         setIdleIcon()
@@ -172,6 +179,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             mic.state = recordMicrophone ? .on : .off
             menu.addItem(mic)
 
+            let cursor = NSMenuItem(title: L("커서 다시 그리기 (크기·부드럽게)", "Redraw Cursor (size, smoothing)"), action: #selector(toggleRedrawCursor), keyEquivalent: "")
+            cursor.target = self
+            cursor.state = redrawCursor ? .on : .off
+            cursor.toolTip = L("켜면 커서를 영상에 넣지 않고 편집기에서 다시 그립니다. 크기를 키우고 부드럽게 할 수 있지만 모양은 늘 화살표입니다.",
+                               "Records the cursor separately and redraws it in the editor, so you can enlarge and smooth it. It is always drawn as an arrow.")
+            menu.addItem(cursor)
+
             let open = NSMenuItem(title: L("녹화 열어서 편집…", "Open Recording to Edit…"), action: #selector(openRecording), keyEquivalent: "")
             open.target = self
             menu.addItem(open)
@@ -274,6 +288,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func toggleMicrophone() { recordMicrophone.toggle() }
+    @objc private func toggleRedrawCursor() { redrawCursor.toggle() }
 
     @objc private func resetPalette() { PaletteMemory.reset() }
 
@@ -479,7 +494,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 showRecordingIcon(clock: r.clock)
                 indicator.showRecording(clock: r.clock)
                 // 콘티 실행 중에는 Snapmark 창도 녹화 (빼면 데모 무대 뒤 화면이 찍힌다)
-                try await r.start(microphone: mic, includeSelf: StoryboardRunner.isRunning)
+                try await r.start(microphone: mic, redrawCursor: redrawCursor, includeSelf: StoryboardRunner.isRunning)
             } catch {
                 recorder = nil
                 recordTimer?.invalidate()

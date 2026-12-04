@@ -116,6 +116,7 @@ Snapmark --export ~/Desktop/episode1 --format mp4 --resolution 1080p   # mp4 | h
 - 위치와 크기는 비율입니다. `texts[].position`은 캔버스 위 글자 가운데(`[0.5, 0.85]`는 아래 가운데), `size`는 캔버스 높이 대비, `blurs[].rect`는 영상 내용 기준 `[[x, y], [너비, 높이]]`, `zooms[]`는 미디어 자체 시간에 `scale`과 `center`.
 - Snapmark 녹화 여러 개(예: 장면마다 콘티 한 번씩 실행한 결과)를 이어 붙이려면, 각 `recording.mov`를 `"isRecording": true`, 절대 경로 `path`인 `video` 미디어로 넣으세요. 그 옆의 `cursor.json`으로 자동 확대와 클릭 표시가 되고, `micPath`에 그 폴더의 `mic.m4a`를 적을 수 있습니다.
 - 녹화 미디어에는 `"micPath": "mic.m4a"`(따로 녹음한 마이크)가 있을 수 있습니다. 클립을 자르고 빠르게 해도 따라가고, 크기는 `clips[].micVolume`(0–2)으로, 영상 파일에 든 시스템 소리는 `clips[].volume`으로 조절합니다.
+- **커서 다시 그리기**를 켜고 찍은 녹화는 미디어에 `"cursorOverlay": true`가 있습니다. 영상에는 커서가 없고, `cursor`(`{ "visible": true, "size": 1.5, "smoothing": 0.5 }`, 크기 0.5–4, 부드럽게 0–1)대로 `cursor.json`의 위치에 화살표를 그립니다.
 - `clickEffect`는 `{ "enabled": true, "color": { "r": 1, "g": 0.47, "b": 0.36, "a": 1 }, "size": 0.035 }`: 녹화 클릭 기록이 있는 곳에 파동을 그립니다 (`size`는 영상 짧은 변 대비). 새 녹화는 켜져 있고, 손으로 쓴 프로젝트는 기본이 꺼짐입니다.
 - `look.background`는 `{ "none": {} }`, `{ "gradient": { "_0": 0…7 } }`, `{ "solid": { "_0": { "r": 1, "g": 1, "b": 1, "a": 1 } } }` 중 하나.
 
