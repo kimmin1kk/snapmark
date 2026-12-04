@@ -160,7 +160,8 @@ enum CompositionBuilder {
                 video.insertEmptyTimeRange(CMTimeRange(start: cursor, duration: length))
             }
             for k in clipAudio.indices { clipAudioRanges.append((k, CMTimeRange(start: cursor, duration: output), clip)) }
-            cursor = cursor + output
+            // 속도를 바꾸면 반올림 때문에 계산한 길이와 실제 트랙 끝이 조금 다를 수 있어 실제 끝을 따른다
+            cursor = max(video.timeRange.end, cursor + output)
         }
 
         // 배경음악·효과음: 클립마다 트랙 하나 (겹쳐도 되게)
@@ -176,8 +177,9 @@ enum CompositionBuilder {
         }
 
         // 영상 트랙을 텍스트·오디오 끝까지 늘린다 (그 뒤에도 텍스트와 배경이 보이게)
-        let total = time(max(project.outputDuration, 0.1))
-        pad(video, to: total)
+        pad(video, to: max(time(max(project.outputDuration, 0.1)), composition.duration))
+        // 합성 지시는 컴포지션 전체를 빈틈없이 덮어야 한다 (모자라면 "could not be composed"로 전부 실패)
+        let total = composition.duration
 
         // 캔버스
         var canvas = project.canvasSize

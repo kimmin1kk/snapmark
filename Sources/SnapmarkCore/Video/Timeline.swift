@@ -133,6 +133,57 @@ extension VideoProject {
         clips[i].end = max(min(s, sourceLimit(for: clips[i])), clips[i].start + Self.minimumClip)
     }
 
+    /// 출력 길이를 d초로 맞추도록 속도를 바꾼다 (자르지 않는다). 0.25×–8× 안에서
+    public mutating func setOutputDuration(_ d: Double, for id: UUID) {
+        guard let i = clips.firstIndex(where: { $0.id == id }) else { return }
+        clips[i].speed = min(max(clips[i].sourceDuration / max(d, 0.05), 0.25), 8)
+    }
+
+    /// 타임라인에서 클립 뒤끝을 끈다. origin은 끌기 시작할 때의 클립, delta는 끈 거리(출력 초).
+    /// - stretch(⌥)면 자르지 않고 속도로 길이를 맞춘다
+    /// - 아니면 자르되, 원본 끝을 넘겨 늘린 만큼은 느리게 재생한다
+    public mutating func resizeEnd(of origin: Clip, byOutput delta: Double, stretch: Bool) {
+        guard let i = clips.firstIndex(where: { $0.id == origin.id }) else { return }
+        clips[i] = origin
+        if asset(origin.assetID)?.kind == .image {
+            trimEnd(of: origin.id, to: origin.end + delta)
+            return
+        }
+        if stretch {
+            setOutputDuration(origin.outputDuration + delta, for: origin.id)
+            return
+        }
+        let want = origin.end + delta * origin.speed
+        let limit = sourceLimit(for: origin)
+        if want <= limit {
+            trimEnd(of: origin.id, to: want)
+        } else {
+            clips[i].end = limit
+            setOutputDuration(origin.outputDuration + delta, for: origin.id)
+        }
+    }
+
+    /// 타임라인에서 클립 앞끝을 끈다 (오른쪽으로 끌면 delta가 양수 = 짧아짐). 규칙은 resizeEnd와 같다
+    public mutating func resizeStart(of origin: Clip, byOutput delta: Double, stretch: Bool) {
+        guard let i = clips.firstIndex(where: { $0.id == origin.id }) else { return }
+        clips[i] = origin
+        if asset(origin.assetID)?.kind == .image {
+            trimStart(of: origin.id, to: origin.start + delta)
+            return
+        }
+        if stretch {
+            setOutputDuration(origin.outputDuration - delta, for: origin.id)
+            return
+        }
+        let want = origin.start + delta * origin.speed
+        if want >= 0 {
+            trimStart(of: origin.id, to: want)
+        } else {
+            clips[i].start = 0
+            setOutputDuration(origin.outputDuration - delta, for: origin.id)
+        }
+    }
+
     /// 미디어를 영상 트랙의 index 자리에 넣는다 (nil이면 맨 끝). 넣은 클립 ID
     @discardableResult
     public mutating func insertClip(asset id: UUID, at index: Int? = nil) -> UUID? {

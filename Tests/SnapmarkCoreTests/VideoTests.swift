@@ -54,6 +54,35 @@ private func recording(_ duration: Double = 10) -> VideoProject {
     #expect(abs(p.clips[0].start - (10 - VideoProject.minimumClip)) < 1e-9)
 }
 
+@Test func draggingAnEdgeTrimsInsideTheMedia() {
+    var p = recording(10)
+    p.split(atOutput: 6)
+    let origin = p.clips[0]                                    // 원본 0~6초
+    p.resizeEnd(of: origin, byOutput: -2, stretch: false)      // 2초 줄이면 그냥 자른다
+    #expect(abs(p.clips[0].end - 4) < 1e-9 && p.clips[0].speed == 1)
+}
+
+@Test func stretchingPastTheMediaEndSlowsTheClipDown() {
+    var p = recording(10)
+    let origin = p.clips[0]                                    // 원본 전체 10초
+    p.resizeEnd(of: origin, byOutput: 10, stretch: false)      // 원본보다 10초 더 늘리면 0.5배속
+    #expect(p.clips[0].end == 10)
+    #expect(abs(p.clips[0].speed - 0.5) < 1e-9)
+    #expect(abs(p.outputDuration - 20) < 1e-9)
+}
+
+@Test func optionDragChangesSpeedWithoutCutting() {
+    var p = recording(10)
+    let origin = p.clips[0]
+    p.resizeEnd(of: origin, byOutput: -5, stretch: true)       // ⌥로 반으로 줄이면 2배속, 원본은 그대로
+    #expect(p.clips[0].start == 0 && p.clips[0].end == 10)
+    #expect(abs(p.clips[0].speed - 2) < 1e-9)
+    p.resizeStart(of: p.clips[0], byOutput: -5, stretch: true) // 앞쪽으로 5초 늘리면 다시 1배속
+    #expect(abs(p.clips[0].speed - 1) < 1e-9)
+    p.resizeStart(of: p.clips[0], byOutput: -10, stretch: false) // 원본 처음을 넘겨 늘리면 느려진다
+    #expect(abs(p.clips[0].speed - 0.5) < 1e-9)
+}
+
 @Test func clipsFromDifferentMediaPlayInOrderAndCanBeReordered() {
     var p = recording(4)
     let image = MediaAsset(kind: .image, path: "/tmp/a.png", name: "a", width: 100, height: 100)

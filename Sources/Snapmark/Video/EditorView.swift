@@ -7,6 +7,7 @@ import SwiftUI
 @available(macOS 26.0, *)
 struct EditorView: View {
     @Bindable var model: EditorModel
+    @AppStorage("editor.showShortcuts") private var showShortcuts = true
 
     var body: some View {
         HStack(spacing: 0) {
@@ -17,6 +18,7 @@ struct EditorView: View {
                 PlayerView(player: model.player)
                     .background(Color(white: 0.12))
                 TransportBar(model: model)
+                if showShortcuts { ShortcutHints() }
                 Divider()
                 TimelineView(model: model)
                     .frame(height: 250)
@@ -57,39 +59,34 @@ struct PlayerView: NSViewRepresentable {
 @available(macOS 26.0, *)
 struct TransportBar: View {
     @Bindable var model: EditorModel
+    @AppStorage("editor.showShortcuts") private var showShortcuts = true
 
     var body: some View {
-        HStack(spacing: 12) {
-            Button { model.seek(to: 0) } label: { Image(systemName: "backward.end.fill") }
-                .help("처음으로  Home")
-            Button { model.togglePlay() } label: {
-                Image(systemName: model.isPlaying ? "pause.fill" : "play.fill").frame(width: 18)
-            }
-            .help("재생 / 일시 정지  Space")
+        HStack(spacing: 4) {
+            HoverButton(title: nil, icon: "backward.end.fill", tip: "처음으로", shortcut: "Home") { model.seek(to: 0) }
+            HoverButton(title: nil, icon: model.isPlaying ? "pause.fill" : "play.fill",
+                        tip: model.isPlaying ? "일시 정지" : "재생", shortcut: "Space") { model.togglePlay() }
 
             Text("\(timecode(model.playhead)) / \(timecode(model.project.outputDuration))")
                 .font(.system(.body, design: .monospaced))
                 .foregroundStyle(.secondary)
+                .padding(.leading, 6)
 
             Spacer()
 
-            Button { model.splitAtPlayhead() } label: { Label("나누기", systemImage: "scissors") }
-                .help("재생 위치에서 클립 나누기  S")
-            Button { model.addTextAtPlayhead() } label: { Label("텍스트", systemImage: "textformat") }
-                .help("재생 위치에 텍스트 넣기  T")
-            Button { model.addZoomAtPlayhead() } label: { Label("확대", systemImage: "plus.magnifyingglass") }
-                .help("재생 위치에 확대 넣기  Z")
-            Button { model.deleteSelection() } label: { Label("삭제", systemImage: "trash") }
-                .help("고른 것 지우기  ⌫")
-                .disabled(model.selection == nil)
-            Divider().frame(height: 18)
-            Button { model.undo() } label: { Image(systemName: "arrow.uturn.backward") }.help("실행 취소  ⌘Z")
-            Button { model.redo() } label: { Image(systemName: "arrow.uturn.forward") }.help("다시 실행  ⇧⌘Z")
+            HoverButton(title: "나누기", icon: "scissors", tip: "재생 위치에서 클립 나누기", shortcut: "S") { model.splitAtPlayhead() }
+            HoverButton(title: "텍스트", icon: "textformat", tip: "재생 위치에 텍스트 넣기", shortcut: "T") { model.addTextAtPlayhead() }
+            HoverButton(title: "확대", icon: "plus.magnifyingglass", tip: "재생 위치에 확대 넣기", shortcut: "Z") { model.addZoomAtPlayhead() }
+            HoverButton(title: "삭제", icon: "trash", tip: "고른 것 지우기", shortcut: "⌫", disabled: model.selection == nil) { model.deleteSelection() }
+            Divider().frame(height: 18).padding(.horizontal, 4)
+            HoverButton(title: nil, icon: "arrow.uturn.backward", tip: "실행 취소", shortcut: "⌘Z") { model.undo() }
+            HoverButton(title: nil, icon: "arrow.uturn.forward", tip: "다시 실행", shortcut: "⇧⌘Z") { model.redo() }
+            Divider().frame(height: 18).padding(.horizontal, 4)
+            HoverButton(title: nil, icon: showShortcuts ? "keyboard.fill" : "keyboard",
+                        tip: showShortcuts ? "단축키 안내 숨기기" : "단축키 안내 보이기") { showShortcuts.toggle() }
         }
-        .buttonStyle(.borderless)
-        .labelStyle(.titleAndIcon)
-        .padding(.horizontal, 14)
-        .padding(.vertical, 8)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
     }
 }
 

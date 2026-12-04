@@ -7,6 +7,7 @@ struct LibraryView: View {
     @Bindable var model: EditorModel
     @State private var pendingRemoval: MediaAsset?
     @State private var dropTargeted = false
+    @State private var hoveredAsset: UUID?
 
     private let columns = [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)]
 
@@ -107,7 +108,11 @@ struct LibraryView: View {
                 if used { Circle().fill(Color.accentColor).frame(width: 5, height: 5).help("타임라인에서 쓰는 중") }
             }
         }
+        .padding(4)
+        .background(RoundedRectangle(cornerRadius: 9).fill(hoveredAsset == asset.id ? Color.primary.opacity(0.08) : .clear))
         .contentShape(Rectangle())
+        .onHover { hoveredAsset = $0 ? asset.id : (hoveredAsset == asset.id ? nil : hoveredAsset) }
+        .pointerStyle(.grabIdle)
         .onTapGesture(count: 2) { model.addToTimeline(asset.id) }
         .draggable(AssetDrag.url(asset.id)) {
             Label(asset.name, systemImage: icon(asset)).padding(6).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))

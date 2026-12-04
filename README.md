@@ -87,7 +87,9 @@ On first launch, allow **Screen & System Audio Recording** in System Settings �
 - **A media library and a multitrack timeline.**<br>
   Bring in videos, images and music with <kbd>⌘</kbd> <kbd>I</kbd> or by dropping files from Finder, then drag them onto the video or audio track, or double-click to append.<br>
   Video, zoom, text and audio tracks with filmstrip thumbnails; zoom the timeline in and out, and it follows the playhead while playing.<br>
-  Drag clips to reorder, drag edges to trim, split with <kbd>S</kbd>, delete with <kbd>⌫</kbd>. Text and audio snap to the playhead and clip edges.
+  Drag clips to reorder, drag edges to trim, split with <kbd>S</kbd>, delete with <kbd>⌫</kbd>. Text and audio snap to the playhead and clip edges.<br>
+  Drag an edge past the end of the media to slow the clip down, or hold <kbd>⌥</kbd> while dragging to change its speed without cutting.<br>
+  Every button shows its shortcut on hover, and a shortcut strip under the player can be toggled with the ⌨ button.
 
 - **Pace, fade and mix.**<br>
   Per-clip speed from 0.25× to 8× (the voice keeps its pitch), fade in and out, per-clip volume, and background music with its own volume and fades.
@@ -187,6 +189,7 @@ Shortcuts are read by key position, so they work with any input source (for exam
 - [x] Output aspect ratios (16:9, 9:16, 1:1, 4:3)
 - [x] Text and captions, fades, per-clip volume, background music
 - [x] Recording frame, countdown, pause, stop and discard bar
+- [x] Stretch clips to change speed, hover shortcuts, shortcut strip
 - [ ] Transitions between clips
 - [ ] Smoother cursor (re-drawn cursor, size, click highlight)
 - [ ] Auto captions from speech
@@ -241,6 +244,7 @@ Sources/Snapmark/       the menu bar app
   Video/Exporter.swift         MP4 and GIF
   Video/EditorModel.swift      editor state, undo, autosave, preview rebuilds
   Video/EditorView.swift       editor layout, player, transport (SwiftUI)
+  Video/EditorControls.swift   hover buttons with shortcut bubbles, key caps, shortcut strip
   Video/LibraryView.swift      media library, import, drag to timeline
   Video/TimelineView.swift     multitrack timeline, trimming, reordering, snapping
   Video/InspectorView.swift    clip, text, audio, zoom and project settings, export

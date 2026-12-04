@@ -8,6 +8,10 @@ struct TimelineView: View {
 
     // 끌기 상태
     @State private var dragOrigin: Double?
+    /// 클립 양끝을 끌기 시작할 때의 클립 (끄는 동안 이 상태를 기준으로 다시 계산한다)
+    @State private var clipOrigin: Clip?
+    @State private var handleDragging = false
+    @State private var hovered: UUID?
     @State private var movingClip: UUID?
     @State private var moveOffset: CGFloat = 0
     @State private var targetedLane: Lane?
@@ -222,19 +226,28 @@ struct TimelineView: View {
         }
         .frame(width: w, height: videoHeight)
         .clipShape(RoundedRectangle(cornerRadius: 7))
-        .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(selected ? Color.white : Color.black.opacity(0.25), lineWidth: selected ? 2.5 : 1))
+        .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(
+            selected ? Color.white : (hovered == clip.id ? Color.white.opacity(0.55) : Color.black.opacity(0.25)),
+            lineWidth: selected ? 2.5 : (hovered == clip.id ? 1.5 : 1)))
         .overlay(alignment: .leading) {
+            // 끌어서 다듬기. 원본 처음을 넘겨 늘리면 느려지고, ⌥를 누르면 자르지 않고 속도만 바꾼다
             trimHandle { delta, first in
-                if first { dragOrigin = clip.start; model.beginContinuousEdit() }
-                model.editContinuously { $0.trimStart(of: clip.id, to: dragOrigin! + delta * clip.speed) }
+                if first { clipOrigin = clip; model.beginContinuousEdit() }
+                guard let origin = clipOrigin else { return }
+                let stretch = NSEvent.modifierFlags.contains(.option)
+                model.editContinuously { $0.resizeStart(of: origin, byOutput: delta, stretch: stretch) }
             }
         }
         .overlay(alignment: .trailing) {
             trimHandle { delta, first in
-                if first { dragOrigin = clip.end; model.beginContinuousEdit() }
-                model.editContinuously { $0.trimEnd(of: clip.id, to: dragOrigin! + delta * clip.speed) }
+                if first { clipOrigin = clip; model.beginContinuousEdit() }
+                guard let origin = clipOrigin else { return }
+                let stretch = NSEvent.modifierFlags.contains(.option)
+                model.editContinuously { $0.resizeEnd(of: origin, byOutput: delta, stretch: stretch) }
             }
         }
+        .onHover { hovered = $0 ? clip.id : (hovered == clip.id ? nil : hovered) }
+        .pointerStyle(.grabIdle)
         .shadow(color: .black.opacity(moving ? 0.4 : 0), radius: 8, y: 3)
         .offset(x: x(start) + 1 + (moving ? moveOffset : 0), y: moving ? -4 : 0)
         .zIndex(moving ? 1 : 0)
@@ -257,7 +270,7 @@ struct TimelineView: View {
                     moveOffset = 0
                 }
         )
-        .help("끌어서 순서 바꾸기 · 양끝을 끌어 다듬기")
+        .help("끌어서 순서 바꾸기 · 양끝을 끌어 다듬기 (끝을 더 늘리면 느려짐, ⌥ 누르고 끌면 속도만 바꾸기)")
     }
 
     /// 클립 길이에 맞춰 썸네일을 이어 붙인다 (이미지는 같은 그림 반복)
@@ -302,20 +315,24 @@ struct TimelineView: View {
         .allowsHitTesting(false)
     }
 
-    /// 양끝 손잡이. 끈 거리를 초로 넘긴다 (first는 끌기 시작)
+    /// 양끝 손잡이. 끈 거리를 초로 넘긴다 (first는 끌기 시작). 위에 올리면 좌우 크기 조절 커서
     private func trimHandle(_ onDrag: @escaping (Double, Bool) -> Void) -> some View {
-        RoundedRectangle(cornerRadius: 2)
-            .fill(Color.white.opacity(0.9))
-            .frame(width: 5)
-            .padding(.vertical, 10)
-            .padding(.horizontal, 2)
-            .frame(width: 12)
+        HandleShape()
+            .frame(width: 14)
             .contentShape(Rectangle())
-            .onHover { inside in (inside ? NSCursor.resizeLeftRight : NSCursor.arrow).set() }
+            .pointerStyle(.columnResize)
             .highPriorityGesture(
                 DragGesture(minimumDistance: 1)
-                    .onChanged { v in onDrag(Double(v.translation.width / pps), dragOrigin == nil) }
-                    .onEnded { _ in dragOrigin = nil }
+                    .onChanged { v in
+                        let first = !handleDragging
+                        handleDragging = true
+                        onDrag(Double(v.translation.width / pps), first)
+                    }
+                    .onEnded { _ in
+                        handleDragging = false
+                        dragOrigin = nil
+                        clipOrigin = nil
+                    }
             )
     }
 
@@ -329,15 +346,19 @@ struct TimelineView: View {
                 let x1 = model.project.outputTimeClamped(atSource: zoom.end, asset: zoom.assetID)
                 if x1 - x0 > 0.01 {
                     let selected = model.selection == .zoom(zoom.id)
+                    let zw = max(CGFloat(x1 - x0) * pps - 2, 6)
                     HStack(spacing: 3) {
                         Image(systemName: zoom.followsCursor ? "cursorarrow.motionlines" : "plus.magnifyingglass")
-                        Text(String(format: "%.1f×", zoom.scale))
+                        if zw > 48 { Text(String(format: "%.1f×", zoom.scale)) }
                     }
                     .font(.system(size: 9, weight: .bold))
                     .foregroundStyle(.white)
-                    .frame(width: max(CGFloat(x1 - x0) * pps - 2, 6), height: zoomHeight)
+                    .opacity(zw > 18 ? 1 : 0)
+                    .frame(width: zw, height: zoomHeight)
                     .background(Capsule().fill(Color(red: 0.42, green: 0.27, blue: 0.96).opacity(zoom.isAuto ? 0.6 : 0.95)))
-                    .overlay(Capsule().strokeBorder(selected ? Color.white : Color.clear, lineWidth: 2))
+                    .overlay(Capsule().strokeBorder(selected ? Color.white : (hovered == zoom.id ? Color.white.opacity(0.6) : Color.clear), lineWidth: 2))
+                    .onHover { hovered = $0 ? zoom.id : (hovered == zoom.id ? nil : hovered) }
+                    .pointerStyle(.link)
                     .offset(x: x(x0) + 1)
                     .onTapGesture {
                         model.selection = .zoom(zoom.id)
@@ -422,7 +443,10 @@ struct TimelineView: View {
             fadeMarks(fadeIn: fadeIn, fadeOut: fadeOut, width: w, height: height)
         }
         .frame(width: w, height: height)
-        .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(selected ? Color.white : Color.clear, lineWidth: 2))
+        .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(
+            selected ? Color.white : (hovered == id ? Color.white.opacity(0.6) : Color.clear), lineWidth: 2))
+        .onHover { hovered = $0 ? id : (hovered == id ? nil : hovered) }
+        .pointerStyle(.grabIdle)
         .overlay(alignment: .leading) {
             trimHandle { delta, first in
                 if first { dragOrigin = at; model.beginContinuousEdit() }
@@ -484,5 +508,24 @@ struct TimelineView: View {
         } else {
             model.addToTimeline(id, atOutput: time)
         }
+    }
+}
+
+/// 양끝 손잡이 모양: 흰 막대 두 줄 (좌우로 끌 수 있다는 표시)
+private struct HandleShape: View {
+    @State private var hovering = false
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 3)
+                .fill(Color.white.opacity(hovering ? 1 : 0.85))
+                .frame(width: hovering ? 7 : 5)
+                .padding(.vertical, 9)
+            VStack(spacing: 2) {
+                ForEach(0..<3, id: \.self) { _ in Capsule().fill(Color.black.opacity(0.35)).frame(width: 3, height: 1.5) }
+            }
+            .opacity(hovering ? 1 : 0)
+        }
+        .onHover { hovering = $0 }
+        .animation(.easeOut(duration: 0.1), value: hovering)
     }
 }
