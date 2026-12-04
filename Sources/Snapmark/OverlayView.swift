@@ -298,7 +298,7 @@ final class OverlayView: NSView, NSTextFieldDelegate {
         default:
             break
         }
-        guard phase == .editing, let key = event.charactersIgnoringModifiers?.lowercased() else { return }
+        guard phase == .editing, let key = KeyMap.key(event) else { return }
         if let t = Tool.forShortcut(key) {
             tool = (tool == t) ? nil : t
         } else if key == "[" {
@@ -315,7 +315,7 @@ final class OverlayView: NSView, NSTextFieldDelegate {
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         guard textField == nil, phase == .editing, event.modifierFlags.contains(.command),
-              let key = event.charactersIgnoringModifiers?.lowercased()
+              let key = KeyMap.key(event)
         else { return super.performKeyEquivalent(with: event) }
         switch key {
         case "z":
