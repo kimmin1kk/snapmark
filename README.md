@@ -235,7 +235,8 @@ Shortcuts are read by key position, so they work with any input source (for exam
 - [x] Mosaic and blur regions, copy / paste / duplicate
 - [x] Frame-level timeline zoom, scrubbing, snapping guides, drag text on the preview
 - [ ] Transitions between clips
-- [ ] Smoother cursor (re-drawn cursor, size, click highlight)
+- [x] Click highlight (ripple)
+- [ ] Smoother cursor (re-drawn cursor, size)
 - [ ] Auto captions from speech
 - [ ] Separate mic and system audio volume
 - [ ] Webcam overlay
