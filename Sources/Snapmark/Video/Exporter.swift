@@ -54,6 +54,8 @@ enum Exporter {
         session.videoComposition = built.videoComposition
         session.audioMix = built.audioMix
         session.audioTimePitchAlgorithm = .spectral
+        // 재생 정보(moov)를 파일 앞에 둔다: 웹·메신저에서 다 받기 전에 미리보기·재생이 된다
+        session.shouldOptimizeForNetworkUse = true
         let watcher = Task {
             for await state in session.states(updateInterval: 0.2) {
                 if case .exporting(let p) = state { progress(p.fractionCompleted) }
