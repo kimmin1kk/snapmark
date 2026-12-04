@@ -198,7 +198,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(login)
 
         menu.addItem(.separator())
+        // 지금 버전과 업데이트 확인 (앱은 인터넷에 접속하지 않고, 브라우저로 Releases 페이지를 연다)
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev"
+        let about = NSMenuItem(title: "Snapmark \(version)", action: nil, keyEquivalent: "")
+        about.isEnabled = false
+        menu.addItem(about)
+        let update = NSMenuItem(title: L("업데이트 확인…", "Check for Updates…"), action: #selector(checkForUpdates), keyEquivalent: "")
+        update.target = self
+        update.toolTip = L("브라우저로 최신 버전 페이지를 엽니다. Homebrew로 설치했다면 brew upgrade --cask snapmark",
+                           "Opens the latest release page in your browser. With Homebrew: brew upgrade --cask snapmark")
+        menu.addItem(update)
+        menu.addItem(.separator())
         menu.addItem(NSMenuItem(title: L("Snapmark 종료", "Quit Snapmark"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
+    }
+
+    @objc private func checkForUpdates() {
+        NSWorkspace.shared.open(URL(string: "https://github.com/kimmin1kk/snapmark/releases/latest")!)
     }
 
     @objc private func captureFromMenu() {
