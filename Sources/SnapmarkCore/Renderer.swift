@@ -56,6 +56,9 @@ public enum Renderer {
             ctx.strokePath()
         case .arrow(let p, let q):
             drawArrow(from: p, to: q, width: a.lineWidth, ctx: ctx)
+        case .pen(let points):
+            ctx.addPath(smoothPath(points))
+            ctx.strokePath()
         case .mosaic(let r):
             guard let base else { return }
             let block = max(2, Int((a.mosaicBlock * baseScale).rounded()))
@@ -65,6 +68,24 @@ public enum Renderer {
         case .text(let s, let origin):
             drawText(s, origin: origin, color: a.color, fontSize: a.fontSize, fontName: a.fontName, ctx: ctx)
         }
+    }
+
+    /// 펜 점들을 부드럽게 잇는다: 이웃한 점의 가운데를 지나는 2차 곡선 (손떨림 각이 덜 보이게)
+    public static func smoothPath(_ points: [CGPoint]) -> CGPath {
+        let path = CGMutablePath()
+        guard let first = points.first else { return path }
+        path.move(to: first)
+        guard points.count > 2 else {
+            for q in points.dropFirst() { path.addLine(to: q) }
+            if points.count == 1 { path.addLine(to: first) } // 점 하나도 둥근 점으로 보이게
+            return path
+        }
+        for i in 1..<(points.count - 1) {
+            let mid = CGPoint(x: (points[i].x + points[i + 1].x) / 2, y: (points[i].y + points[i + 1].y) / 2)
+            path.addQuadCurve(to: mid, control: points[i])
+        }
+        path.addLine(to: points[points.count - 1])
+        return path
     }
 
     static func drawArrow(from p: CGPoint, to q: CGPoint, width: CGFloat, ctx: CGContext) {

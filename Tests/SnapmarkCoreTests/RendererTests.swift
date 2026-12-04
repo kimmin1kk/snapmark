@@ -1,5 +1,7 @@
 import CoreGraphics
 import CoreText
+import Foundation
+import ImageIO
 import Testing
 @testable import SnapmarkCore
 
@@ -285,4 +287,36 @@ let white: Pixel = (255, 255, 255)
     #expect(Geometry.resize(r, handle: .left, to: CGPoint(x: 0, y: 999)) == CGRect(x: 0, y: 10, width: 110, height: 50))
     // 반대쪽을 넘어가지 않고 최소 크기에서 멈춘다
     #expect(Geometry.resize(r, handle: .top, to: CGPoint(x: 0, y: 500)).height == 8)
+}
+
+// MARK: - 펜
+
+@Test func penStrokeHitsNearItsPathAndMoves() {
+    let pts = [CGPoint(x: 0, y: 0), CGPoint(x: 50, y: 40), CGPoint(x: 100, y: 0)]
+    let a = Annotation(shape: .pen(pts), lineWidth: 3)
+    #expect(a.isMeaningful)
+    #expect(a.hitTest(CGPoint(x: 25, y: 21)))
+    #expect(!a.hitTest(CGPoint(x: 50, y: 0)))
+    #expect(a.bounds == CGRect(x: 0, y: 0, width: 100, height: 40))
+    #expect(a.offsetBy(dx: 1, dy: 1).bounds.origin == CGPoint(x: 1, y: 1))
+    #expect(!Annotation(shape: .pen([CGPoint(x: 0, y: 0), CGPoint(x: 1, y: 1)])).isMeaningful)
+    #expect(Tool.forShortcut("p") == .pen)
+}
+
+@Test func penPathIsSmoothedAndDrawn() throws {
+    let pts = (0...40).map { i -> CGPoint in
+        let t = CGFloat(i) / 40
+        return CGPoint(x: 10 + t * 180, y: 50 + sin(t * .pi * 3) * 30 + (i % 2 == 0 ? 2 : -2))
+    }
+    let ctx = try #require(CGContext(data: nil, width: 200, height: 100, bitsPerComponent: 8, bytesPerRow: 0,
+                                      space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+    Renderer.draw(Annotation(shape: .pen(pts), color: .red, lineWidth: 4), ctx: ctx, base: nil, baseScale: 1)
+    let image = try #require(ctx.makeImage())
+    if let path = ProcessInfo.processInfo.environment["SNAPMARK_PEN_PNG"],
+       let dest = CGImageDestinationCreateWithURL(URL(fileURLWithPath: path) as CFURL, "public.png" as CFString, 1, nil) {
+        CGImageDestinationAddImage(dest, image, nil)
+        CGImageDestinationFinalize(dest)
+    }
+    #expect(!Renderer.smoothPath(pts).isEmpty)
 }

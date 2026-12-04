@@ -329,6 +329,9 @@ final class OverlayView: NSView, NSTextFieldDelegate {
                 guard sel.contains(p) else { return }
                 if tool == .text {
                     beginText(at: p)
+                } else if tool == .pen {
+                    drag = .annotate(start: p)
+                    draft = Annotation(shape: .pen([p]), color: color, lineWidth: lineWidth)
                 } else {
                     drag = .annotate(start: p)
                 }
@@ -362,6 +365,14 @@ final class OverlayView: NSView, NSTextFieldDelegate {
         case .area(let start):
             let end = shift ? Geometry.clamp(Geometry.constrained(from: start, to: p, tool: .rectangle), to: bounds) : p
             selection = Geometry.rect(from: start, to: end)
+        case .annotate(_) where tool == .pen:
+            // 펜: 지나간 점을 모은다 (너무 촘촘한 점은 건너뛴다)
+            guard let sel = selection, var d = draft, case .pen(var points) = d.shape else { return }
+            let q = Geometry.clamp(p, to: sel)
+            if let last = points.last, hypot(q.x - last.x, q.y - last.y) < 1.5 { return }
+            points.append(q)
+            d.shape = .pen(points)
+            draft = d
         case .annotate(let start):
             guard let tool, let sel = selection else { return }
             var end = Geometry.clamp(p, to: sel)
@@ -730,11 +741,11 @@ final class OverlayView: NSView, NSTextFieldDelegate {
 
     private static let toolSymbols: [Tool: String] = [
         .rectangle: "rectangle", .ellipse: "circle", .arrow: "arrow.up.right",
-        .line: "line.diagonal", .mosaic: "checkerboard.rectangle", .text: "textformat",
+        .line: "line.diagonal", .pen: "pencil.tip", .mosaic: "checkerboard.rectangle", .text: "textformat",
     ]
 
     private static var toolNames: [Tool: String] { [
-        .rectangle: L("사각형", "Rectangle"), .ellipse: L("원", "Ellipse"), .arrow: L("화살표", "Arrow"), .line: L("선", "Line"), .mosaic: L("모자이크", "Mosaic"), .text: L("텍스트", "Text"),
+        .rectangle: L("사각형", "Rectangle"), .ellipse: L("원", "Ellipse"), .arrow: L("화살표", "Arrow"), .line: L("선", "Line"), .pen: L("펜", "Pen"), .mosaic: L("모자이크", "Mosaic"), .text: L("텍스트", "Text"),
     ] }
 
     private let button: CGFloat = 30

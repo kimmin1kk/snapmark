@@ -2,7 +2,7 @@ import CoreGraphics
 import Foundation
 
 public enum Tool: String, CaseIterable {
-    case rectangle, ellipse, arrow, line, mosaic, text
+    case rectangle, ellipse, arrow, line, pen, mosaic, text
 
     /// 편집 중 누르는 단축키 (수정 키 없이)
     public var shortcut: String {
@@ -11,6 +11,7 @@ public enum Tool: String, CaseIterable {
         case .ellipse: return "o"
         case .arrow: return "a"
         case .line: return "l"
+        case .pen: return "p"
         case .mosaic: return "m"
         case .text: return "t"
         }
@@ -47,6 +48,8 @@ public enum Shape: Equatable {
     case ellipse(CGRect)
     case arrow(from: CGPoint, to: CGPoint)
     case line(from: CGPoint, to: CGPoint)
+    /// 펜으로 그린 자유 곡선 (지나간 점들)
+    case pen([CGPoint])
     case mosaic(CGRect)
     /// origin은 글자 상자의 왼쪽 위
     case text(String, origin: CGPoint)
@@ -131,6 +134,7 @@ public struct Annotation: Equatable {
         case .ellipse: shape = .ellipse(rect)
         case .arrow: shape = .arrow(from: start, to: end)
         case .line: shape = .line(from: start, to: end)
+        case .pen: shape = .pen([start, end])
         case .mosaic: shape = .mosaic(rect)
         case .text: return nil
         }
@@ -146,6 +150,8 @@ public struct Annotation: Equatable {
             return hypot(b.x - a.x, b.y - a.y) >= 4
         case .text(let s, _):
             return !s.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        case .pen(let points):
+            return Geometry.pathLength(points) >= 4
         }
     }
 }
@@ -160,6 +166,8 @@ extension Annotation {
             return r
         case .arrow(let a, let b), .line(let a, let b):
             return Geometry.rect(from: a, to: b)
+        case .pen(let points):
+            return Geometry.boundingBox(points)
         case .text:
             return textBounds ?? .zero
         }
@@ -184,6 +192,10 @@ extension Annotation {
             return abs(d - 1) * min(rx, ry) <= slack
         case .arrow(let a, let b), .line(let a, let b):
             return Geometry.distance(from: p, toSegment: a, b) <= slack
+        case .pen(let points):
+            guard let first = points.first else { return false }
+            if points.count == 1 { return hypot(p.x - first.x, p.y - first.y) <= slack }
+            return zip(points, points.dropFirst()).contains { Geometry.distance(from: p, toSegment: $0, $1) <= slack }
         }
     }
 
@@ -197,6 +209,7 @@ extension Annotation {
         case .mosaic(let r): copy.shape = .mosaic(r.offsetBy(dx: dx, dy: dy))
         case .arrow(let a, let b): copy.shape = .arrow(from: move(a), to: move(b))
         case .line(let a, let b): copy.shape = .line(from: move(a), to: move(b))
+        case .pen(let points): copy.shape = .pen(points.map(move))
         case .text(let s, let o): copy.shape = .text(s, origin: move(o))
         }
         return copy
@@ -236,6 +249,7 @@ extension Annotation {
         case .ellipse: return .ellipse
         case .arrow: return .arrow
         case .line: return .line
+        case .pen: return .pen
         case .mosaic: return .mosaic
         case .text: return .text
         }

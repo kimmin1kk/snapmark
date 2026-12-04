@@ -71,7 +71,7 @@ Needs Xcode 26 or later. `UNIVERSAL=1` builds for Apple Silicon and Intel.
   Drag to take an area; hold <kbd>⇧</kbd> for a square.
 
 - **Mark it up in place.**<br>
-  The toolbar sticks to your selection: rectangle, ellipse, arrow, line, mosaic, text.<br>
+  The toolbar sticks to your selection: rectangle, ellipse, arrow, line, pen, mosaic, text.<br>
   One key per tool, <kbd>1</kbd>–<kbd>6</kbd> for preset colors, <kbd>⇧</kbd> snaps lines to 45° and shapes to squares.<br>
   Need another color? <kbd>C</kbd> opens the macOS color panel right next to the toolbar: wheel, sliders, your saved colors, and an eyedropper for the frozen screen.<br>
   The last color you used is remembered for the next capture.<br>
@@ -152,7 +152,8 @@ Needs Xcode 26 or later. `UNIVERSAL=1` builds for Apple Silicon and Intel.
 | drag | Area | <kbd>A</kbd> | Arrow | double-click | Copy |
 | drag inside | Move selection | <kbd>L</kbd> | Line | <kbd>⌘</kbd> <kbd>S</kbd> | Save PNG |
 | <kbd>⇧</kbd> | Square / 45° | <kbd>M</kbd> | Mosaic | <kbd>⌘</kbd> <kbd>Z</kbd> | Undo |
-| edge dots | Resize selection | <kbd>V</kbd> | Select (no tool) | | |
+| edge dots | Resize selection | <kbd>P</kbd> | Pen (freehand) | | |
+| | | <kbd>V</kbd> | Select (no tool) | | |
 | | | <kbd>⌫</kbd> | Delete the selected shape | | |
 | | | <kbd>T</kbd> | Text (click a text to edit it) | <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>Z</kbd> | Redo |
 | | | <kbd>1</kbd>–<kbd>6</kbd> | Preset color (right-click a swatch to change it) | <kbd>Esc</kbd> | Cancel |
@@ -211,7 +212,7 @@ Shortcuts are read by key position, so they work with any input source (for exam
 ## Roadmap
 
 - [x] Window and area capture, window isolation
-- [x] Rectangle, ellipse, arrow, line, mosaic, text
+- [x] Rectangle, ellipse, arrow, line, pen, mosaic, text
 - [x] Adjustable mosaic strength, stroke width and text size
 - [x] Resize handles on the selection
 - [x] Edit text again, choose its font
