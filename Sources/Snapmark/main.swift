@@ -14,6 +14,16 @@ if let i = args.firstIndex(of: "--render-check"), i + 1 < args.count {
     dispatchMain()
 }
 
+// Snapmark --export <편집 폴더> [--format mp4|hevc|gif] [--resolution original|1080p|720p] [--out <파일>]
+if args.contains("--export") {
+    guard #available(macOS 26.0, *) else {
+        print("--export needs macOS 26")
+        exit(1)
+    }
+    Task { @MainActor in exit(await ProjectExport.run(args: args)) }
+    dispatchMain()
+}
+
 MainActor.assumeIsolated {
     let app = NSApplication.shared
     let delegate = AppDelegate()

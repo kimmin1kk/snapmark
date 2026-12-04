@@ -38,6 +38,8 @@ struct Storyboard: Decodable {
         var type: String?
         /// 클립보드에 넣고 ⌘A, ⌘V로 입력 칸 내용을 바꾼다 (한글 입력기와 상관없이 정확히 들어간다)
         var paste: String?
+        /// 앱을 열거나 앞으로 가져온다 (번들 ID 또는 .app 경로)
+        var open: String?
         /// 입력 칸에서 포커스를 뺀다 (뒤이은 단축키가 입력 칸에 들어가지 않게)
         var resign: Bool?
         var wait: Double?
@@ -58,6 +60,8 @@ struct Storyboard: Decodable {
     var language: String?
     /// 자막 서체 PostScript 이름 (없으면 시스템 서체)
     var captionFont: String?
+    /// Snapmark 말고도 키를 보내도 되는 앱의 번들 ID (예: "com.apple.TextEdit"). 여기 없는 앱이 앞에 있으면 키를 보내지 않는다
+    var allowKeysTo: [String]?
     var steps: [Step]
 }
 
@@ -262,6 +266,7 @@ final class StoryboardRunner {
 
     private func perform(_ a: Storyboard.Action) async {
         if let w = a.wait { try? await Task.sleep(for: .seconds(w)) }
+        if let target = a.open { await openApp(target) }
         if let m = a.move { await glide(to: point(m), seconds: a.seconds ?? 0.5, dragging: false) }
         if let c = a.click {
             await glide(to: point(c), seconds: a.seconds ?? 0.4, dragging: false)
@@ -321,7 +326,21 @@ final class StoryboardRunner {
 
     /// 일반 키를 보내도 되는지: Snapmark가 활성 앱이거나 Snapmark 창(스크린샷 오버레이 포함)이 키 입력을 받는 중
     private func canType() -> Bool {
-        NSApp.isActive || NSApp.keyWindow != nil
+        if NSApp.isActive || NSApp.keyWindow != nil { return true }
+        guard let front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier else { return false }
+        return board.allowKeysTo?.contains(front) ?? false
+    }
+
+    /// 번들 ID나 .app 경로로 앱을 열고 앞으로 가져온다
+    private func openApp(_ target: String) async {
+        let url: URL? = target.hasSuffix(".app")
+            ? URL(fileURLWithPath: (target as NSString).expandingTildeInPath)
+            : NSWorkspace.shared.urlForApplication(withBundleIdentifier: target)
+        guard let url else { print("app not found: \(target)"); return }
+        let config = NSWorkspace.OpenConfiguration()
+        config.activates = true
+        _ = try? await NSWorkspace.shared.openApplication(at: url, configuration: config)
+        try? await Task.sleep(for: .seconds(1))
     }
 
     /// 사람처럼 부드럽게 (60Hz, 천천히 시작해 천천히 멈춤)

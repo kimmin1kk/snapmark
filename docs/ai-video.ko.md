@@ -1,0 +1,118 @@
+# AI 에이전트로 영상 만들기
+
+[English](ai-video.md) | [한국어](ai-video.ko.md)
+
+Snapmark는 파일만으로 움직일 수 있어서, AI 코딩 에이전트(Claude Code, Codex 등)에게 말로 콘티를 설명하면 영상을 만들어 줍니다. README 맨 위 데모 영상도 이렇게 만들었습니다: [scripts/demo-storyboard.json](../scripts/demo-storyboard.json)
+
+영상이 무엇으로 이루어졌는지에 따라 두 가지 방식이 있습니다.
+
+| 영상이… | 방식 | 에이전트가 쓰는 것 | 명령 |
+|---|---|---|---|
+| 화면 시연 (앱 조작, 튜토리얼, 기능 소개) | **A. 콘티 녹화** | 콘티 JSON (마우스·키·자막) | `Snapmark --storyboard 콘티.json` |
+| 이미 있는 파일(영상·이미지·음악)을 엮은 것 | **B. 편집 내용을 데이터로** | `project.json` (편집 내용 그 자체) | `Snapmark --export 폴더` |
+
+Snapmark는 녹화하고 편집할 뿐 영상을 생성하지는 않습니다. 아직 없는 장면(실사, 애니메이션)은 생성 도구로 클립을 먼저 만들고, B 방식으로 엮으세요.
+
+## 시작하기 전에
+
+- macOS 26 이상, Snapmark 설치 (`brew install --cask kimmin1kk/tap/snapmark`). 실행 파일은 `/Applications/Snapmark.app/Contents/MacOS/Snapmark`입니다 (`scripts/bundle.sh --install`로 빌드했다면 `~/Applications/...`).
+- A 방식은 **켜져 있는 Snapmark를 먼저 끄세요** (`pkill -x Snapmark`). 콘티 실행은 Snapmark를 따로 하나 띄우는데, 둘이 켜져 있으면 ⌥A·⌥⇧R 단축키가 겹칩니다. 끝나면 다시 켜세요.
+- A 방식 권한: **화면 및 시스템 오디오 기록**, 그리고 Snapmark가 마우스와 키보드를 대신 움직이므로 **손쉬운 사용**. 처음 실행하면 손쉬운 사용 권한 창이 뜨고 멈춥니다. Snapmark를 켜고 다시 실행하세요. B 방식은 권한이 필요 없습니다.
+- 실행하는 동안: **방해 금지**를 켜고(알림 배너가 녹화 영역에 찍힙니다), 녹화 영역 근처의 개인적인 창은 닫고, 마우스와 키보드에서 손을 떼세요.
+
+## A. 콘티 녹화
+
+콘티의 단계를 사람처럼 부드러운 마우스·키보드 동작으로 실행하면서 화면 일부를 녹화합니다. 그 뒤 단계마다 자막, 필요하면 확대와 배속, 꾸민 배경, 마무리 문구를 넣어 MP4와 GIF로 내보냅니다.
+
+### 콘티 파일
+
+```json
+{
+  "coords": "screen",
+  "region": [100, 80, 1280, 720],
+  "aspect": "landscape16x9",
+  "look": "styled",
+  "language": "ko",
+  "outro": "Made with Snapmark",
+  "output": "~/Desktop/my-demo",
+  "allowKeysTo": ["com.apple.TextEdit"],
+  "steps": [
+    { "caption": "앱을 열고", "actions": [
+      { "open": "com.apple.TextEdit" }, { "wait": 1.0 } ] },
+    { "caption": "제목을 입력", "zoom": 1.6, "actions": [
+      { "click": [400, 300] }, { "paste": "릴리스 노트" }, { "keys": "return" } ] },
+    { "caption": "기다리는 구간은 빠르게", "speed": 3, "actions": [
+      { "wait": 4.0 } ] }
+  ]
+}
+```
+
+| 항목 | 뜻 |
+|---|---|
+| `coords` | `"screen"`: 좌표는 주 화면 왼쪽 위(메뉴 막대 포함)부터의 포인트. `"stage"`: 내장 데모 무대 창 내용의 왼쪽 위부터 |
+| `region` | 녹화할 `[x, y, 너비, 높이]` (`coords` 기준). 없으면 무대 창, 무대도 없으면 주 화면 전체 |
+| `stage` | `true`면 Snapmark 내장 데모 창(지어낸 배포 현황 화면)을 띄우고 그 창만 녹화합니다. 시험해 볼 때 좋습니다 |
+| `aspect` | `original`, `landscape16x9`, `portrait9x16`, `square`, `classic4x3` |
+| `look` | `"styled"`(그라데이션 배경·여백·둥근 모서리·그림자) 또는 `"plain"` |
+| `language` | `"ko"` 또는 `"en"`: 실행하는 동안의 Snapmark 화면 언어 (끝나면 되돌림) |
+| `captionFont` | 자막 서체 PostScript 이름. 없으면 시스템 서체 |
+| `outro` | 마지막 2초 동안 크게 보이는 문구 |
+| `output` | `demo.mp4`(1080p)와 `demo.gif`(720p)를 둘 폴더. 없으면 `~/Movies/Snapmark`의 녹화 폴더 |
+| `allowKeysTo` | 키 입력을 보내도 되는 앱의 번들 ID. 그 밖의 앱에는 절대 키를 보내지 않습니다 (Snapmark 자기 창과 전역 단축키는 항상 됩니다) |
+| `dryRun`, `dryRunSeconds` | 녹화·조작 없이 무대만 띄웁니다. 화면을 찍어 좌표를 정할 때 씁니다 |
+| `steps[].caption` | 그 단계 동안 나오는 자막 |
+| `steps[].zoom` | 그 단계 동안 커서를 따라가는 확대 배율 (예: `1.6`) |
+| `steps[].speed` | 그 단계를 빠르게 (예: 기다림·카운트다운은 `2.5`). 자막 시간도 맞춰집니다 |
+
+| 동작 | 뜻 |
+|---|---|
+| `{"move": [x, y], "seconds": 0.6}` | 커서를 부드럽게 옮기기 |
+| `{"click": [x, y]}` | 옮긴 뒤 클릭 |
+| `{"drag": [[x1, y1], [x2, y2]], "seconds": 0.8}` | 누르고, 옮기고, 놓기 |
+| `{"keys": "opt+shift+r"}` | 보조키(`cmd`, `opt`, `shift`, `ctrl`) + 글자, 숫자, `[`, `]`, `return`, `esc`, `space`, `tab`, `delete`, `left`, `right`, `up`, `down` |
+| `{"paste": "글자"}` | 클립보드로 입력 칸 내용을 바꿉니다 (⌘A, ⌘V). 한글처럼 입력기를 거치는 글자는 꼭 이걸 쓰세요 |
+| `{"type": "text"}` | 한 글자씩 입력 (영문·숫자) |
+| `{"resign": true}` | 입력 칸에서 포커스를 빼서, 뒤이은 단축키가 입력 칸에 들어가지 않게 |
+| `{"open": "com.apple.TextEdit"}` | 번들 ID나 `.app` 경로로 앱을 열거나 앞으로 |
+| `{"wait": 1.0}` | 기다리기 |
+
+콘티 안에서 Snapmark 자신의 단축키도 씁니다: `opt+a`로 캡처, `opt+shift+r`로 녹화 시작·멈춤(편집기가 녹화 영역 안에 열립니다), 편집기 창이 앞에 있으면 한 글자 단축키(`t`, `m`, `z`, `space` 등)도 됩니다.
+
+### 에이전트가 따를 순서
+
+1. **누르기 전에 보기.** 화면을 찍고(`screencapture -x shot.png`, Retina는 2배 픽셀이라 2로 나누면 포인트), 무대를 쓸 땐 `"dryRun": true`로 띄워 찍습니다. 좌표는 그림에서 읽고, 추측하지 않습니다.
+2. **실행:** `Snapmark --storyboard 콘티.json`, `exported …/demo.mp4`가 나올 때까지 기다립니다.
+3. **장면 확인:** 실행 결과를 믿지 말고 프레임을 뽑아 봅니다.
+   ```sh
+   ffmpeg -ss 5 -i demo.mp4 -frames:v 1 frame-05.png    # 한 장면
+   ffmpeg -i demo.mp4 -vf "fps=1/3,scale=480:-1,tile=4x3" sheet.png   # 여러 장면을 한 장에
+   ```
+   자막이 화면 내용과 맞는지, 클릭과 입력이 제자리에 들어갔는지, **개인적인 화면(다른 창, 알림, 터미널)이 찍히지 않았는지** 봅니다.
+4. **콘티를 고쳐 다시 실행.** 실패한 실행이 `~/Movies/Snapmark`에 남긴 녹화 폴더는 지웁니다.
+
+### 실행기에 들어 있는 안전장치
+
+- `region`만 녹화하고, Snapmark의 무대·편집기 창은 다른 앱 창 위에 띄워서 그 뒤 화면이 찍히지 않습니다.
+- `allowKeysTo`에 없는 앱에는 일반 키를 보내지 않고 건너뛴 뒤 로그로 알립니다.
+- 마이크를 끄고, 끝나면 클립보드·앱 언어·텍스트 서체를 되돌립니다.
+
+## B. 편집 내용을 데이터로
+
+편집기는 모든 편집 내용을 `project.json`에 저장합니다. 에이전트가 이 파일을 직접 쓰고 렌더링하면, 화면을 클릭할 필요가 전혀 없습니다. 결과는 편집기로 열어(메뉴의 **녹화 열어서 편집…**) 손으로 다듬을 수 있습니다.
+
+예시 `project.json`은 [영어 문서](ai-video.md#b-timeline-as-data)에 있습니다 (형식은 같습니다).
+
+```sh
+Snapmark --export ~/Desktop/episode1 --format mp4 --resolution 1080p   # mp4 | hevc | gif, original | 1080p | 720p
+```
+
+손으로 쓴 프로젝트가 깨지지 않게 하는 규칙:
+
+- 모든 `id`는 UUID 문자열이고, `assetID`는 `assets`에 있는 항목을 가리켜야 합니다. `path`는 절대 경로나 프로젝트 폴더 기준 상대 경로입니다.
+- `duration`, `width`, `height`, `hasAudio`는 `0`/`false`로 두면 Snapmark가 파일에서 읽습니다.
+- 시간 단위는 초입니다. `clips`는 영상 트랙에서 차례로 재생되고, `start`/`end`는 미디어 안의 시간입니다(이미지는 `end`가 보여 줄 길이). `speed`는 0.25–8.
+- `audioClips[].at`, `texts[].at`, `blurs[].at`은 결과 영상 안의 시간입니다.
+- 위치와 크기는 비율입니다. `texts[].position`은 캔버스 위 글자 가운데(`[0.5, 0.85]`는 아래 가운데), `size`는 캔버스 높이 대비, `blurs[].rect`는 영상 내용 기준 `[[x, y], [너비, 높이]]`, `zooms[]`는 미디어 자체 시간에 `scale`과 `center`.
+- `look.background`는 `{ "none": {} }`, `{ "gradient": { "_0": 0…7 } }`, `{ "solid": { "_0": { "r": 1, "g": 1, "b": 1, "a": 1 } } }` 중 하나.
+
+결과는 위와 같은 프레임 명령으로 확인합니다.

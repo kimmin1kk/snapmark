@@ -86,15 +86,7 @@ final class EditorModel {
 
     /// 예전 형식이면 녹화 크기를 채우고, 미디어와 썸네일을 읽고, 첫 미리보기를 만든다
     private func prepare() async {
-        var p = project
-        for i in p.assets.indices where p.assets[i].kind == .video && (p.assets[i].width == 0 || p.assets[i].duration == 0) {
-            if let info = try? await Self.inspect(p.assets[i].url(relativeTo: folder)) {
-                p.assets[i].duration = info.duration
-                p.assets[i].width = info.size.width
-                p.assets[i].height = info.size.height
-                p.assets[i].hasAudio = info.hasAudio
-            }
-        }
+        let p = await MediaLoader.fillMissingInfo(project, folder: folder)
         if p != project { project = p }
         reloadMedia()
         // 미리보기를 먼저 만들고 썸네일은 그다음 (썸네일 만드는 동안 재생을 누르면 처음으로 튀던 문제)

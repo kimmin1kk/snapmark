@@ -1,4 +1,5 @@
 import AVFoundation
+import AppKit
 import CoreImage
 import SnapmarkCore
 
@@ -124,10 +125,19 @@ enum CompositionBuilder {
         var clipAudio: [AVMutableCompositionTrack] = []
         var clipAudioRanges: [(track: Int, range: CMTimeRange, clip: Clip)] = []
 
+        // 트랙마다 지금까지 채운 끝 시간. 빈 구간만 있는 트랙은 timeRange가 유효하지 않을 수 있어서
+        // (이미지 클립이 맨 앞일 때) AVFoundation에 묻지 않고 직접 기록한다
+        var ends: [ObjectIdentifier: CMTime] = [:]
+        func end(of track: AVMutableCompositionTrack) -> CMTime { ends[ObjectIdentifier(track)] ?? .zero }
+        func setEnd(_ track: AVMutableCompositionTrack, _ t: CMTime) { ends[ObjectIdentifier(track)] = t }
+
         /// 트랙 끝을 t까지 빈 구간으로 채운다 (뒤에 넣을 조각이 제자리에 오게)
         func pad(_ track: AVMutableCompositionTrack, to t: CMTime) {
-            let end = track.timeRange.end
-            if t > end { track.insertEmptyTimeRange(CMTimeRange(start: end, end: t)) }
+            let e = end(of: track)
+            if t > e {
+                track.insertEmptyTimeRange(CMTimeRange(start: e, end: t))
+                setEnd(track, t)
+            }
         }
 
         var cursor = CMTime.zero
@@ -144,24 +154,30 @@ enum CompositionBuilder {
                 } else {
                     video.insertEmptyTimeRange(CMTimeRange(start: cursor, duration: length))
                 }
+                var filled = [video]
                 for (k, track) in try await source.loadTracks(withMediaType: .audio).enumerated() {
                     while clipAudio.count <= k {
                         clipAudio.append(composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid)!)
                     }
                     pad(clipAudio[k], to: cursor)
-                    try? clipAudio[k].insertTimeRange(range, of: track, at: cursor)
+                    if (try? clipAudio[k].insertTimeRange(range, of: track, at: cursor)) != nil { filled.append(clipAudio[k]) }
                 }
                 if abs(clip.speed - 1) > 0.001 {
                     output = CMTimeMultiplyByFloat64(length, multiplier: 1 / clip.speed)
                     composition.scaleTimeRange(CMTimeRange(start: cursor, duration: length), toDuration: output)
                 }
+                for t in filled { setEnd(t, cursor + output) }
             } else {
                 // 이미지는 빈 구간으로 두고 합성기가 그린다
                 video.insertEmptyTimeRange(CMTimeRange(start: cursor, duration: length))
+                setEnd(video, cursor + length)
             }
             for k in clipAudio.indices { clipAudioRanges.append((k, CMTimeRange(start: cursor, duration: output), clip)) }
-            // 속도를 바꾸면 반올림 때문에 계산한 길이와 실제 트랙 끝이 조금 다를 수 있어 실제 끝을 따른다
-            cursor = max(video.timeRange.end, cursor + output)
+            // 속도를 바꾸면 반올림 때문에 계산한 길이와 실제 트랙 끝이 조금 다를 수 있어, 유효하면 실제 끝을 따른다
+            cursor = cursor + output
+            let real = video.timeRange.end
+            if real.isValid, real.isNumeric, real > cursor { cursor = real }
+            setEnd(video, cursor)
         }
 
         // 배경음악·효과음: 클립마다 트랙 하나 (겹쳐도 되게)
@@ -172,12 +188,14 @@ enum CompositionBuilder {
                   let track = composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid)
             else { continue }
             if clip.at > 0 { track.insertEmptyTimeRange(CMTimeRange(start: .zero, duration: time(clip.at))) }
+            setEnd(track, time(clip.at + clip.duration))
             try? track.insertTimeRange(CMTimeRange(start: time(clip.start), duration: time(clip.duration)), of: source, at: time(clip.at))
             musicTracks.append((track, clip))
         }
 
         // 영상 트랙을 텍스트·오디오 끝까지 늘린다 (그 뒤에도 텍스트와 배경이 보이게)
-        pad(video, to: max(time(max(project.outputDuration, 0.1)), composition.duration))
+        let compositionEnd = composition.duration.isNumeric ? composition.duration : .zero
+        pad(video, to: max(time(max(project.outputDuration, 0.1)), compositionEnd))
         // 합성 지시는 컴포지션 전체를 빈틈없이 덮어야 한다 (모자라면 "could not be composed"로 전부 실패)
         let total = composition.duration
 
@@ -245,6 +263,30 @@ enum CompositionBuilder {
 
 /// 이미지 미디어를 Core Image로 읽고, 녹화 커서 기록을 모은다 (합성기 재료)
 enum MediaLoader {
+    /// 미디어의 길이·크기·소리 정보가 비어 있으면 파일을 읽어 채운다 (손으로 쓴 project.json, 예전 형식)
+    @available(macOS 26.0, *)
+    @MainActor
+    static func fillMissingInfo(_ project: VideoProject, folder: URL) async -> VideoProject {
+        var p = project
+        for i in p.assets.indices {
+            let url = p.assets[i].url(relativeTo: folder)
+            switch p.assets[i].kind {
+            case .video, .audio:
+                guard p.assets[i].duration == 0 || (p.assets[i].kind == .video && p.assets[i].width == 0),
+                      let info = try? await EditorModel.inspect(url) else { continue }
+                p.assets[i].duration = info.duration
+                p.assets[i].width = info.size.width
+                p.assets[i].height = info.size.height
+                p.assets[i].hasAudio = info.hasAudio
+            case .image:
+                guard p.assets[i].width == 0, let image = NSImage(contentsOf: url), let rep = image.representations.first else { continue }
+                p.assets[i].width = Double(rep.pixelsWide > 0 ? rep.pixelsWide : Int(image.size.width))
+                p.assets[i].height = Double(rep.pixelsHigh > 0 ? rep.pixelsHigh : Int(image.size.height))
+            }
+        }
+        return p
+    }
+
     static func images(for project: VideoProject, folder: URL) -> [UUID: CIImage] {
         var out: [UUID: CIImage] = [:]
         for a in project.assets where a.kind == .image {

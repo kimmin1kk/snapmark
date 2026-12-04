@@ -331,7 +331,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard RecordingStore.isRecordingFolder(url) else {
             let alert = NSAlert()
             alert.messageText = L("Snapmark 녹화 폴더가 아닙니다", "This is not a Snapmark recording folder")
-            alert.informativeText = L("recording.mov가 들어 있는 폴더를 골라 주세요.", "Choose a folder that contains recording.mov.")
+            alert.informativeText = L("recording.mov나 project.json이 들어 있는 폴더를 골라 주세요.", "Choose a folder that contains recording.mov or project.json.")
             alert.runModal()
             return
         }

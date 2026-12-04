@@ -39,8 +39,10 @@ enum RecordingStore {
     static func cursorURL(in folder: URL) -> URL { folder.appendingPathComponent("cursor.json") }
     static func projectURL(in folder: URL) -> URL { folder.appendingPathComponent("project.json") }
 
+    /// 녹화 폴더(recording.mov)이거나, 직접 만든 편집 폴더(project.json)면 편집기로 열 수 있다
     static func isRecordingFolder(_ url: URL) -> Bool {
         FileManager.default.fileExists(atPath: recordingURL(in: url).path)
+            || FileManager.default.fileExists(atPath: projectURL(in: url).path)
     }
 
     static func load<T: Decodable>(_ type: T.Type, from url: URL) -> T? {

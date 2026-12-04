@@ -131,6 +131,10 @@ Needs Xcode 26 or later. `UNIVERSAL=1` builds for Apple Silicon and Intel.
 - **Export the way you need it.**<br>
   MP4 in H.264 or HEVC at original, 1080p or 720p (short side), or a looping GIF. Volume and mute apply to the export.
 
+- **Let an AI agent make the video.** <a id="ai"></a><br>
+  Describe a storyboard to Claude Code or another agent: it writes a storyboard file, Snapmark records it while driving the mouse and keyboard, then captions, zooms and exports it. The demo above was made this way.<br>
+  Or have the agent write the edit itself (`project.json`) and render clips, images and music with `Snapmark --export`. See [Make videos with an AI agent](docs/ai-video.md).
+
 - **Nothing leaves your Mac.** <a id="privacy"></a><br>
   No network code, no analytics, no account.<br>
   Permissions: screen recording, plus the microphone if you record your voice.
@@ -254,6 +258,7 @@ swift build                    # debug build
 .build/debug/Snapmark --render-check <recording folder>   # run the editor's compositing and export (MP4 + GIF) without the UI
 .build/debug/Snapmark --open <recording folder>           # launch straight into the editor for that folder
 Snapmark --storyboard scripts/demo-storyboard.json         # record, drive, caption and export the README demo from a storyboard
+Snapmark --export <project folder> --format mp4             # render a project.json without the UI (see docs/ai-video.md)
 swift scripts/make-icon.swift  # regenerate the app icon
 swift scripts/make-brand.swift # regenerate the README wordmark
 ```
@@ -292,7 +297,8 @@ Sources/Snapmark/       the menu bar app
   Video/EditorWindow.swift     editor window and keys
   Video/BlurRegionEditor.swift  drag and resize mosaic regions on the preview
   Video/TextOverlayEditor.swift drag text on the preview, center snapping
-  Video/StoryboardRunner.swift  dev tool: plays a JSON storyboard (mouse, keys, captions) while recording, then exports
+  Video/StoryboardRunner.swift  plays a JSON storyboard (mouse, keys, captions) while recording, then exports
+  Video/ProjectExport.swift     --export: renders a project.json folder without the UI
   Video/RecordingIndicator.swift  recording frame, countdown, pause, stop and discard bar
 ```
 

@@ -131,6 +131,10 @@ Xcode 26 이상이 필요합니다. `UNIVERSAL=1`을 주면 Apple Silicon과 Int
 - **필요한 형식으로 내보내기.**<br>
   MP4(H.264 / HEVC) 원본·1080p·720p(짧은 변 기준), 또는 반복 재생 GIF. 볼륨과 음소거도 반영됩니다.
 
+- **AI 에이전트에게 영상 맡기기.**<br>
+  Claude Code 같은 에이전트에게 콘티를 말하면, 에이전트가 콘티 파일을 쓰고 Snapmark가 마우스·키보드를 움직이며 녹화한 뒤 자막·확대를 입혀 내보냅니다. 위 데모가 이렇게 만들어졌습니다.<br>
+  또는 에이전트가 편집 내용(`project.json`)을 직접 써서 영상·이미지·음악을 `Snapmark --export`로 렌더링할 수도 있습니다. [AI 에이전트로 영상 만들기](docs/ai-video.ko.md)를 보세요.
+
 - **맥 밖으로 나가는 게 없음.** <a id="개인정보"></a><br>
   네트워크 코드, 분석 도구, 계정이 없습니다.<br>
   권한: 화면 기록, 목소리를 녹음하면 마이크.
@@ -254,6 +258,7 @@ swift build                    # 디버그 빌드
 .build/debug/Snapmark --render-check <녹화 폴더>   # 편집기의 합성·내보내기(MP4 + GIF)를 화면 없이 확인
 .build/debug/Snapmark --open <녹화 폴더>           # 실행하자마자 그 녹화를 편집기로 열기
 Snapmark --storyboard scripts/demo-storyboard.json   # 콘티대로 녹화·조작·자막·내보내기 (README 데모 영상용)
+Snapmark --export <편집 폴더> --format mp4            # project.json을 화면 없이 렌더링 (docs/ai-video.ko.md 참고)
 swift scripts/make-icon.swift  # 앱 아이콘 다시 만들기
 swift scripts/make-brand.swift # README 워드마크 다시 만들기
 ```
@@ -292,7 +297,8 @@ Sources/Snapmark/       메뉴 막대 앱
   Video/EditorWindow.swift     편집기 창과 단축키
   Video/BlurRegionEditor.swift  미리보기 위에서 모자이크 영역 옮기기·크기 바꾸기
   Video/TextOverlayEditor.swift 미리보기 위에서 텍스트 끌어 옮기기, 가운데 붙이기
-  Video/StoryboardRunner.swift  개발용: JSON 콘티(마우스·키·자막)대로 녹화하고 내보내기
+  Video/StoryboardRunner.swift  JSON 콘티(마우스·키·자막)대로 녹화하고 내보내기
+  Video/ProjectExport.swift     --export: project.json 폴더를 화면 없이 렌더링
   Video/RecordingIndicator.swift  녹화 영역 테두리, 카운트다운, 일시정지·멈추기·버리기 막대
 ```
 
