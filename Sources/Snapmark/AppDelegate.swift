@@ -1,14 +1,14 @@
 import AVFoundation
 import AppKit
+import SnapmarkCore
 import Carbon.HIToolbox
 import ServiceManagement
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var statusItem: NSStatusItem!
-    private var hotKey: HotKey?
-    private var recordHotKey: HotKey?
-    private var pauseHotKey: HotKey?
+    /// 등록된 전역 단축키 (등록에 실패한 동작은 빠져 있다)
+    private var hotKeys: [ShortcutAction: HotKey] = [:]
     private var session: CaptureSession?
     private var capturing = false
 
@@ -32,14 +32,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         setIdleIcon()
 
-        hotKey = HotKey(keyCode: kVK_ANSI_A, modifiers: optionKey) { [weak self] in
-            self?.startCapture(mode: .screenshot)
+        registerHotKeys()
+        ShortcutSettingsWindow.shared.register = { [weak self] action, shortcut in
+            self?.register(action, shortcut) ?? false
         }
-        recordHotKey = HotKey(keyCode: kVK_ANSI_R, modifiers: optionKey | shiftKey) { [weak self] in
-            self?.toggleRecording()
-        }
-        pauseHotKey = HotKey(keyCode: kVK_ANSI_P, modifiers: optionKey | shiftKey) { [weak self] in
-            self?.togglePauseRecording()
+        ShortcutSettingsWindow.shared.suspend = { [weak self] on in
+            if on { self?.hotKeys.removeAll() } else { self?.registerHotKeys() }
         }
 
         let menu = NSMenu()
@@ -54,6 +52,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             CGRequestScreenCaptureAccess()
         }
         if let folder = folderToOpen { openEditor(folder: folder) }
+        // 개발용: Snapmark --shortcuts 로 켜면 단축키 창을 바로 연다
+        if CommandLine.arguments.contains("--shortcuts") { ShortcutSettingsWindow.shared.show() }
         if let board = storyboardToRun, #available(macOS 26.0, *) {
             Task { @MainActor in
                 do {
@@ -118,23 +118,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             stop.target = self
             menu.addItem(stop)
             if #available(macOS 26.0, *), let r = recorder as? ScreenRecorder {
-                let pause = NSMenuItem(title: r.isPaused ? L("녹화 계속", "Resume Recording") : L("녹화 일시정지", "Pause Recording"), action: #selector(togglePauseFromMenu), keyEquivalent: "p")
-                pause.keyEquivalentModifierMask = [.option, .shift]
+                let ps = ShortcutStore.shortcut(for: .pause)
+                let pause = NSMenuItem(title: r.isPaused ? L("녹화 계속", "Resume Recording") : L("녹화 일시정지", "Pause Recording"), action: #selector(togglePauseFromMenu), keyEquivalent: ps.menuKeyEquivalent)
+                pause.keyEquivalentModifierMask = ps.cocoaModifiers
                 pause.target = self
                 menu.addItem(pause)
             }
             menu.addItem(.separator())
         }
 
-        let capture = NSMenuItem(title: L("영역 캡처", "Capture Area"), action: #selector(captureFromMenu), keyEquivalent: "a")
-        capture.keyEquivalentModifierMask = [.option]
+        let cs = ShortcutStore.shortcut(for: .capture)
+        let capture = NSMenuItem(title: L("영역 캡처", "Capture Area"), action: #selector(captureFromMenu), keyEquivalent: cs.menuKeyEquivalent)
+        capture.keyEquivalentModifierMask = cs.cocoaModifiers
         capture.target = self
         menu.addItem(capture)
 
         if !isRecording {
             if #available(macOS 26.0, *) {
-                let record = NSMenuItem(title: L("화면 녹화", "Record Screen"), action: #selector(toggleRecordingFromMenu), keyEquivalent: "r")
-                record.keyEquivalentModifierMask = [.option, .shift]
+                let rs = ShortcutStore.shortcut(for: .record)
+                let record = NSMenuItem(title: L("화면 녹화", "Record Screen"), action: #selector(toggleRecordingFromMenu), keyEquivalent: rs.menuKeyEquivalent)
+                record.keyEquivalentModifierMask = rs.cocoaModifiers
                 record.target = self
                 menu.addItem(record)
             } else {
@@ -144,9 +147,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
         }
 
-        if hotKey == nil || recordHotKey == nil || pauseHotKey == nil {
-            let which = [hotKey == nil ? "⌥A" : nil, recordHotKey == nil ? "⌥⇧R" : nil, pauseHotKey == nil ? "⌥⇧P" : nil]
-                .compactMap { $0 }.joined(separator: ", ")
+        let failed = ShortcutAction.allCases.filter { hotKeys[$0] == nil }
+        if !failed.isEmpty {
+            let which = failed.map { ShortcutStore.display($0) }.joined(separator: ", ")
             let warn = NSMenuItem(title: L("\(which) 등록 실패: 다른 앱(iShot 등)이 쓰는 중", "Couldn't register \(which): another app (such as iShot) uses it"), action: nil, keyEquivalent: "")
             warn.isEnabled = false
             menu.addItem(warn)
@@ -197,6 +200,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         login.state = SMAppService.mainApp.status == .enabled ? .on : .off
         menu.addItem(login)
 
+        let shortcuts = NSMenuItem(title: L("단축키 바꾸기…", "Change Shortcuts…"), action: #selector(openShortcutSettings), keyEquivalent: "")
+        shortcuts.target = self
+        menu.addItem(shortcuts)
+
         menu.addItem(.separator())
         // 지금 버전과 업데이트 확인 (앱은 인터넷에 접속하지 않고, 브라우저로 Releases 페이지를 연다)
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev"
@@ -233,15 +240,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in self?.toggleRecording() }
     }
 
-    @objc private func retryHotKey() {
-        if hotKey == nil {
-            hotKey = HotKey(keyCode: kVK_ANSI_A, modifiers: optionKey) { [weak self] in self?.startCapture(mode: .screenshot) }
+    @objc private func retryHotKey() { registerHotKeys() }
+
+    @objc private func openShortcutSettings() { ShortcutSettingsWindow.shared.show() }
+
+    /// 설정된 단축키를 모두 (다시) 등록한다. 등록된 것은 그대로 두고 빠진 것만
+    private func registerHotKeys() {
+        for action in ShortcutAction.allCases where hotKeys[action] == nil {
+            hotKeys[action] = makeHotKey(action, ShortcutStore.shortcut(for: action))
         }
-        if recordHotKey == nil {
-            recordHotKey = HotKey(keyCode: kVK_ANSI_R, modifiers: optionKey | shiftKey) { [weak self] in self?.toggleRecording() }
+    }
+
+    /// 한 동작의 단축키를 바꿔 등록해 본다. 안 되면 원래 것을 다시 등록하고 false
+    private func register(_ action: ShortcutAction, _ shortcut: Shortcut) -> Bool {
+        let old = ShortcutStore.shortcut(for: action)
+        hotKeys[action] = nil
+        if let new = makeHotKey(action, shortcut) {
+            hotKeys[action] = new
+            return true
         }
-        if pauseHotKey == nil {
-            pauseHotKey = HotKey(keyCode: kVK_ANSI_P, modifiers: optionKey | shiftKey) { [weak self] in self?.togglePauseRecording() }
+        hotKeys[action] = makeHotKey(action, old)
+        return false
+    }
+
+    private func makeHotKey(_ action: ShortcutAction, _ s: Shortcut) -> HotKey? {
+        HotKey(keyCode: s.keyCode, modifiers: s.carbonModifiers) { [weak self] in
+            switch action {
+            case .capture: self?.startCapture(mode: .screenshot)
+            case .record: self?.toggleRecording()
+            case .pause: self?.togglePauseRecording()
+            }
         }
     }
 

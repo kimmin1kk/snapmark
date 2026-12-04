@@ -320,3 +320,27 @@ let white: Pixel = (255, 255, 255)
     }
     #expect(!Renderer.smoothPath(pts).isEmpty)
 }
+
+// MARK: - 단축키
+
+@Test func shortcutDisplayAndStoryboardName() {
+    let r = ShortcutAction.record.defaultShortcut
+    #expect(r.display == "⌥⇧R")
+    #expect(r.storyboardName == "opt+shift+r")
+    #expect(ShortcutAction.capture.defaultShortcut.display == "⌥A")
+    #expect(Shortcut(keyCode: 20, command: true, control: true, shift: true).display == "⌃⇧⌘3")
+}
+
+@Test func shortcutValidation() {
+    #expect(Shortcut(keyCode: 0, option: true).isValid)
+    #expect(!Shortcut(keyCode: 0).isValid)                 // 글자만
+    #expect(!Shortcut(keyCode: 0, shift: true).isValid)    // Shift + 글자는 입력과 겹친다
+    #expect(Shortcut(keyCode: 120).isValid)                // F2 단독은 된다
+    #expect(!Shortcut(keyCode: 999, option: true).isValid) // 모르는 키
+}
+
+@Test func shortcutConflicts() {
+    let current = Dictionary(uniqueKeysWithValues: ShortcutAction.allCases.map { ($0, $0.defaultShortcut) })
+    #expect(ShortcutAction.conflict(for: ShortcutAction.record.defaultShortcut, excluding: .capture, in: current) == .record)
+    #expect(ShortcutAction.conflict(for: ShortcutAction.capture.defaultShortcut, excluding: .capture, in: current) == nil)
+}

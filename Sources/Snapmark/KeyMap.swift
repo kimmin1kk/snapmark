@@ -1,5 +1,6 @@
 import AppKit
 import Carbon.HIToolbox
+import SnapmarkCore
 
 /// 단축키를 글자가 아니라 키보드의 물리 키 위치(keyCode)로 읽는다.
 /// 한글 입력 상태에서는 C 키가 "ㅊ"으로 들어와서 글자로 비교하면 단축키가 먹지 않기 때문이다.
@@ -27,6 +28,8 @@ enum KeyMap {
             "up": kVK_UpArrow, "down": kVK_DownArrow,
         ]
         if let c = special[name] { return c }
-        return table.first { $0.value == name }?.key
+        if let c = table.first(where: { $0.value == name })?.key { return c }
+        // 그 밖의 키(F키, 기호): 단축키 표에서 찾는다
+        return (Shortcut.keys.merging(Shortcut.functionKeys) { a, _ in a }).first { $0.value.lowercased() == name }?.key
     }
 }

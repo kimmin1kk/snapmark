@@ -150,6 +150,8 @@ Needs Xcode 26 or later. `UNIVERSAL=1` builds for Apple Silicon and Intel.
 
 ## Keys
 
+The global shortcuts <kbd>⌥</kbd> <kbd>A</kbd>, <kbd>⌥</kbd> <kbd>⇧</kbd> <kbd>R</kbd> and <kbd>⌥</kbd> <kbd>⇧</kbd> <kbd>P</kbd> can be changed from **Change Shortcuts…** in the menu bar menu, for example when another capture app already uses <kbd>⌥</kbd> <kbd>A</kbd>.
+
 <div align="center">
 
 | | Capture | | Draw | | Finish |
@@ -226,7 +228,7 @@ Shortcuts are read by key position, so they work with any input source (for exam
 - [x] Editable preset colors
 - [x] Choose where screenshots and recordings are saved
 - [x] Select, move, recolor, resize and delete annotations
-- [ ] Settings: custom shortcuts
+- [x] Custom global shortcuts
 - [x] English and Korean UI (follows the system, or pick one under **Language** in the menu)
 - [x] Screen recording with system audio and microphone
 - [x] Editor: split, delete, trim, per-clip speed, undo

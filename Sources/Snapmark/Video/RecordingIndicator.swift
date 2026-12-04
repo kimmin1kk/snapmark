@@ -146,14 +146,14 @@ private struct RecordingControls: View {
                 Image(systemName: clock.isPaused ? "play.fill" : "pause.fill").foregroundStyle(.white)
             }
             .buttonStyle(.borderless)
-            .help(clock.isPaused ? L("이어서 녹화  ⌥⇧P", "Resume  ⌥⇧P") : L("일시정지  ⌥⇧P", "Pause  ⌥⇧P"))
+            .help((clock.isPaused ? L("이어서 녹화", "Resume") : L("일시정지", "Pause")) + "  " + ShortcutStore.display(.pause))
             Button(action: onStop) {
                 Label(L("멈추기", "Stop"), systemImage: "stop.fill").font(.callout.bold())
             }
             .buttonStyle(.borderedProminent)
             .tint(.red)
             .controlSize(.small)
-            .help(L("녹화 멈추고 편집기 열기  ⌥⇧R", "Stop and open the editor  ⌥⇧R"))
+            .help(L("녹화 멈추고 편집기 열기", "Stop and open the editor") + "  " + ShortcutStore.display(.record))
             Button(action: onCancel) { Image(systemName: "trash").foregroundStyle(.white.opacity(0.85)) }
                 .buttonStyle(.borderless)
                 .help(L("녹화 버리기", "Discard recording"))

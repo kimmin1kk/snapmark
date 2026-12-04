@@ -286,7 +286,7 @@ final class StoryboardRunner {
         }
         if let k = a.keys {
             if Self.isGlobalShortcut(k) || canType() {
-                press(k)
+                press(Self.isGlobalShortcut(k) ? Self.resolvedCombo(k) : k)
             } else {
                 print("건너뜀: Snapmark가 앞에 없어서 키 \(k)를 보내지 않음 (다른 앱에 입력되지 않게)")
             }
@@ -321,7 +321,20 @@ final class StoryboardRunner {
 
     /// Snapmark의 전역 단축키는 어느 앱이 앞에 있어도 Snapmark로 간다
     private static func isGlobalShortcut(_ combo: String) -> Bool {
-        ["opt+a", "opt+shift+r", "opt+shift+p"].contains(combo.lowercased())
+        ShortcutAction.allCases.contains { normalized($0.defaultShortcut.storyboardName) == normalized(combo)
+            || normalized(ShortcutStore.shortcut(for: $0).storyboardName) == normalized(combo) }
+    }
+
+    /// 콘티의 기본 조합(opt+a 등)은 "그 동작"으로 본다: 사용자가 단축키를 바꿨으면 지금 설정된 조합을 누른다
+    private static func resolvedCombo(_ combo: String) -> String {
+        guard let action = ShortcutAction.allCases.first(where: { normalized($0.defaultShortcut.storyboardName) == normalized(combo) })
+        else { return combo }
+        return ShortcutStore.shortcut(for: action).storyboardName
+    }
+
+    /// 보조키 순서를 무시하고 비교하려고 정렬한다
+    private static func normalized(_ combo: String) -> String {
+        combo.lowercased().split(separator: "+").map(String.init).sorted().joined(separator: "+")
     }
 
     /// 일반 키를 보내도 되는지: Snapmark가 활성 앱이거나 Snapmark 창(스크린샷 오버레이 포함)이 키 입력을 받는 중
