@@ -120,7 +120,7 @@ Needs Xcode 26 or later. `UNIVERSAL=1` builds for Apple Silicon and Intel.
   Edits are saved as you go, so closing or quitting never loses work.
 
 - **Pace, fade and mix.**<br>
-  Per-clip speed from 0.25× to 8× (the voice keeps its pitch), fade in and out, per-clip volume, and background music with its own volume and fades.
+  Per-clip speed from 0.25× to 8× (the voice keeps its pitch), fade in and out, crossfades between clips (picture and sound), per-clip volume, and background music with its own volume and fades.
 
 - **Hide what should not be seen.** Press <kbd>M</kbd> to add a mosaic (or blur) region on its own track, then drag and resize it right on the preview. It sticks to the content, so it stays on target through zooms and cursor follow.
 
@@ -235,7 +235,7 @@ Shortcuts are read by key position, so they work with any input source (for exam
 - [x] Stretch clips to change speed, hover shortcuts, shortcut strip
 - [x] Mosaic and blur regions, copy / paste / duplicate
 - [x] Frame-level timeline zoom, scrubbing, snapping guides, drag text on the preview
-- [ ] Transitions between clips
+- [x] Crossfade transitions between clips
 - [x] Click highlight (ripple)
 - [ ] Smoother cursor (re-drawn cursor, size)
 - [ ] Auto captions from speech
@@ -277,7 +277,7 @@ Sources/SnapmarkCore/   pure logic, tested without a screen
   Video/VideoProject.swift  edit model: media, clips, audio, text, zooms, look, aspect ratio (opens v0.3 projects)
   Video/Timeline.swift      split, delete, trim, reorder, speed, audio and text placement, time mapping
   Video/Zoom.swift          auto zoom from clicks, easing, cursor follow
-  Video/FrameCompositor.swift  one frame: clip or image, zoom, fades, background, corners, shadow, text
+  Video/FrameCompositor.swift  one frame: clip or image, transitions, zoom, fades, background, corners, shadow, text
 Sources/Snapmark/       the menu bar app
   AppDelegate.swift       menu, ⌥A, ⌥⇧R, permissions, recording state
   HotKey.swift            global shortcuts

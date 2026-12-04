@@ -265,7 +265,7 @@ struct TimelineView: View {
             laneBackground(width: width, height: videoHeight, lane: .video,
                            hint: model.project.clips.isEmpty ? L("라이브러리에서 영상·이미지를 끌어다 놓으세요", "Drag videos or images here from the library") : nil)
             ForEach(Array(model.project.clips.enumerated()), id: \.element.id) { i, clip in
-                clipView(clip, start: starts[i])
+                clipView(clip, start: starts[i], transition: model.project.effectiveTransition(at: i))
             }
         }
         .frame(width: width, height: videoHeight, alignment: .topLeading)
@@ -274,7 +274,7 @@ struct TimelineView: View {
         } isTargeted: { targetedLane = $0 ? .video : (targetedLane == .video ? nil : targetedLane) }
     }
 
-    private func clipView(_ clip: Clip, start: Double) -> some View {
+    private func clipView(_ clip: Clip, start: Double, transition: Double = 0) -> some View {
         let asset = model.project.asset(clip.assetID)
         let selected = model.selection == .clip(clip.id)
         let w = max(CGFloat(clip.outputDuration) * pps - 2, 6)
@@ -292,6 +292,17 @@ struct TimelineView: View {
             .padding(.horizontal, 8).padding(.top, 4)
             .opacity(w > 50 ? 1 : 0)
             fadeMarks(fadeIn: clip.fadeIn, fadeOut: clip.fadeOut, width: w, height: videoHeight)
+            if transition > 0 {
+                // 앞 클립과 겹쳐 섞이는 구간
+                let tw = CGFloat(transition) * pps
+                ZStack {
+                    LinearGradient(colors: [.white.opacity(0.45), .white.opacity(0.08)], startPoint: .leading, endPoint: .trailing)
+                    Image(systemName: "arrow.left.and.right").font(.system(size: 9, weight: .bold)).foregroundStyle(.white)
+                        .opacity(tw > 18 ? 1 : 0)
+                }
+                .frame(width: tw, height: videoHeight)
+                .help(L("전환 \(String(format: "%.1f", transition))초", "Transition \(String(format: "%.1f", transition))s"))
+            }
         }
         .frame(width: w, height: videoHeight)
         .clipShape(RoundedRectangle(cornerRadius: 7))

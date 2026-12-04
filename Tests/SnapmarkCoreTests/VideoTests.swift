@@ -396,3 +396,41 @@ private let size = CGSize(width: 400, height: 300)
     #expect(back.assets[0].micPath == "mic.m4a" && back.clips[0].micVolume == 0.4)
     #expect(back.assets[0].micURL(relativeTo: URL(fileURLWithPath: "/tmp/rec"))?.path == "/tmp/rec/mic.m4a")
 }
+
+// MARK: - 전환
+
+@Test func transitionOverlapsClipsAndShortensTheVideo() {
+    let a = UUID()
+    var p = VideoProject(assets: [MediaAsset(id: a, kind: .video, path: "x.mov", name: "x", duration: 10)],
+                         clips: [Clip(assetID: a, start: 0, end: 4), Clip(assetID: a, start: 5, end: 9, transition: 1)])
+    #expect(p.outputStarts == [0, 3])
+    #expect(p.videoDuration == 7)
+    // 겹친 구간: 들어오는 클립을 고르고, 나가는 클립과 진행을 알려 준다
+    let loc = p.locate(atOutput: 3.5)
+    #expect(loc?.index == 1 && abs((loc?.sourceTime ?? 0) - 5.5) < 1e-9)
+    let tr = p.transition(atOutput: 3.5)
+    #expect(tr?.outgoing.index == 0 && abs((tr?.outgoing.sourceTime ?? 0) - 3.5) < 1e-9 && abs((tr?.progress ?? 0) - 0.5) < 1e-9)
+    #expect(p.transition(atOutput: 4.2) == nil)
+    #expect(p.transition(atOutput: 1) == nil)
+    // 짧은 클립에서는 절반까지만 겹친다
+    p.clips[1].transition = 2
+    p.clips[0].end = 1
+    #expect(p.effectiveTransition(at: 1) == 0.5)
+    // 나눈 뒤 두 번째 조각은 전환 없이 이어진다
+    p.clips[0].end = 4
+    p.clips[1].transition = 1
+    let didSplit = p.split(atOutput: 5)
+    #expect(didSplit)
+    #expect(p.clips[2].transition == 0 && p.clips[1].transition == 1)
+}
+
+@Test func clipsWithoutTransitionKeepOldTiming() {
+    let a = UUID()
+    let p = VideoProject(assets: [MediaAsset(id: a, kind: .video, path: "x.mov", name: "x", duration: 10)],
+                         clips: [Clip(assetID: a, start: 0, end: 2), Clip(assetID: a, start: 2, end: 6, speed: 2)])
+    #expect(p.outputStarts == [0, 2])
+    #expect(p.videoDuration == 4)
+    #expect(p.locate(atOutput: 2)?.index == 1)
+    #expect(p.locate(atOutput: 4)?.index == 1)
+    #expect(p.locate(atOutput: 4.1) == nil)
+}

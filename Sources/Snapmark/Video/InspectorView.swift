@@ -179,6 +179,15 @@ struct InspectorView: View {
             }
             slider(L("페이드 인", "Fade in"), value: clipBinding(clip.id, \.fadeIn), range: 0...3, format: { String(format: L("%.1f초", "%.1fs"), $0) })
             slider(L("페이드 아웃", "Fade out"), value: clipBinding(clip.id, \.fadeOut), range: 0...3, format: { String(format: L("%.1f초", "%.1fs"), $0) })
+            if let i = model.project.clips.firstIndex(where: { $0.id == clip.id }), i > 0 {
+                slider(L("앞 클립에서 넘어오기", "Crossfade from previous"), value: clipBinding(clip.id, \.transition),
+                       range: 0...Clip.maxTransition, format: { $0 < 0.05 ? L("없음", "Off") : String(format: L("%.1f초", "%.1fs"), $0) })
+                if clip.transition > 0.05, model.project.effectiveTransition(at: i) + 0.01 < clip.transition {
+                    Text(L("클립이 짧아 \(String(format: "%.1f", model.project.effectiveTransition(at: i)))초만 겹칩니다.",
+                           "Clips are short, so only \(String(format: "%.1f", model.project.effectiveTransition(at: i)))s overlap."))
+                        .font(.caption2).foregroundStyle(.secondary)
+                }
+            }
             HStack {
                 Button { model.splitAtPlayhead() } label: { Label(L("재생 위치에서 나누기", "Split at playhead"), systemImage: "scissors") }
                 Spacer()

@@ -106,18 +106,25 @@ public struct Clip: Codable, Equatable, Identifiable {
     /// 클립 앞뒤에서 배경으로 스며들고 나오는 시간 (초)
     public var fadeIn: Double
     public var fadeOut: Double
+    /// 앞 클립에서 이 클립으로 넘어갈 때 겹쳐 섞는 시간 (초, 0이면 바로 이어짐). 앞 클립 끝과 겹치는 만큼 영상이 짧아진다
+    public var transition: Double
 
     public init(id: UUID = UUID(), assetID: UUID = VideoProject.recordingAssetID, start: Double, end: Double,
-                speed: Double = 1, volume: Double = 1, micVolume: Double = 1, fadeIn: Double = 0, fadeOut: Double = 0) {
+                speed: Double = 1, volume: Double = 1, micVolume: Double = 1, fadeIn: Double = 0, fadeOut: Double = 0,
+                transition: Double = 0) {
         self.id = id; self.assetID = assetID; self.start = start; self.end = end
         self.speed = speed; self.volume = volume; self.micVolume = micVolume; self.fadeIn = fadeIn; self.fadeOut = fadeOut
+        self.transition = transition
     }
+
+    /// 전환 시간의 최대값 (초)
+    public static let maxTransition = 2.0
 
     public var sourceDuration: Double { end - start }
     public var outputDuration: Double { sourceDuration / speed }
 
     // 예전(v0.3) project.json에는 assetID, volume, 페이드가 없다
-    private enum CodingKeys: String, CodingKey { case id, assetID, start, end, speed, volume, micVolume, fadeIn, fadeOut }
+    private enum CodingKeys: String, CodingKey { case id, assetID, start, end, speed, volume, micVolume, fadeIn, fadeOut, transition }
     public init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
         id = try c.decode(UUID.self, forKey: .id)
@@ -129,6 +136,7 @@ public struct Clip: Codable, Equatable, Identifiable {
         micVolume = try c.decodeIfPresent(Double.self, forKey: .micVolume) ?? 1
         fadeIn = try c.decodeIfPresent(Double.self, forKey: .fadeIn) ?? 0
         fadeOut = try c.decodeIfPresent(Double.self, forKey: .fadeOut) ?? 0
+        transition = try c.decodeIfPresent(Double.self, forKey: .transition) ?? 0
     }
 }
 

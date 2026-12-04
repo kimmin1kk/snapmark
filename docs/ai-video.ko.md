@@ -111,6 +111,7 @@ Snapmark --export ~/Desktop/episode1 --format mp4 --resolution 1080p   # mp4 | h
 - 모든 `id`는 UUID 문자열이고, `assetID`는 `assets`에 있는 항목을 가리켜야 합니다. `path`는 절대 경로나 프로젝트 폴더 기준 상대 경로입니다.
 - `duration`, `width`, `height`, `hasAudio`는 `0`/`false`로 두면 Snapmark가 파일에서 읽습니다.
 - 시간 단위는 초입니다. `clips`는 영상 트랙에서 차례로 재생되고, `start`/`end`는 미디어 안의 시간입니다(이미지는 `end`가 보여 줄 길이). `speed`는 0.25–8.
+- `clips[].transition`(초, 최대 2)은 앞 클립에서 이 클립으로 크로스페이드합니다. 두 클립이 겹치는 만큼 영상이 짧아지므로, 뒤쪽 `at` 시간도 그만큼 앞당겨 계산하세요.
 - `audioClips[].at`, `texts[].at`, `blurs[].at`은 결과 영상 안의 시간입니다.
 - 위치와 크기는 비율입니다. `texts[].position`은 캔버스 위 글자 가운데(`[0.5, 0.85]`는 아래 가운데), `size`는 캔버스 높이 대비, `blurs[].rect`는 영상 내용 기준 `[[x, y], [너비, 높이]]`, `zooms[]`는 미디어 자체 시간에 `scale`과 `center`.
 - Snapmark 녹화 여러 개(예: 장면마다 콘티 한 번씩 실행한 결과)를 이어 붙이려면, 각 `recording.mov`를 `"isRecording": true`, 절대 경로 `path`인 `video` 미디어로 넣으세요. 그 옆의 `cursor.json`으로 자동 확대와 클릭 표시가 되고, `micPath`에 그 폴더의 `mic.m4a`를 적을 수 있습니다.

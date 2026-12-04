@@ -132,6 +132,7 @@ Rules that keep a hand-written project valid:
 - Every `id` is a UUID string; `assetID` must point to an entry in `assets`. `path` may be absolute, or relative to the project folder.
 - `duration`, `width`, `height`, `hasAudio` can be `0`/`false`: Snapmark reads them from the files.
 - Times are seconds. `clips` play in order on the video track; `start`/`end` are times inside the media (for an image, `end` is how long it shows). `speed` runs from 0.25 to 8.
+- `clips[].transition` (seconds, up to 2) crossfades a clip in from the one before it; the clips overlap, so the video gets that much shorter and later `at` times move earlier.
 - `audioClips[].at`, `texts[].at` and `blurs[].at` are times in the final video.
 - Positions and sizes are fractions: `texts[].position` is the text's center on the canvas (`[0.5, 0.85]` is bottom center), `size` is a fraction of the canvas height, `blurs[].rect` is `[[x, y], [width, height]]` of the video content, `zooms[]` use the media's own time with `scale` and `center`.
 - To stitch several Snapmark recordings (for example one storyboard run per scene), add each `recording.mov` as a `video` asset with `"isRecording": true` and an absolute `path`: its `cursor.json` next to it supplies auto zoom and click highlights, and you can point `micPath` at its `mic.m4a`.

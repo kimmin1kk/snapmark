@@ -6,86 +6,53 @@ import Foundation
 
 /// 프레임 한 장을 그릴 때 필요한 재료
 public struct FrameInputs {
-    /// 영상 트랙의 지금 프레임 (이미지 클립이거나 영상이 끝났으면 nil)
+    /// 영상 트랙의 지금 프레임 (이미지 클립이거나 영상이 끝났으면 nil). trackFrames가 비었을 때 쓴다
     public var mainFrame: CIImage?
+    /// 영상 트랙 A/B의 지금 프레임. 클립은 번갈아 A, B에 놓여서 전환 중에는 두 프레임이 같이 온다
+    public var trackFrames: [CIImage?]
     /// 이미지 미디어
     public var images: [UUID: CIImage]
     /// 녹화별 커서 기록 (자동 확대·커서 따라가기)
     public var cursors: [UUID: CursorTrack]
 
-    public init(mainFrame: CIImage? = nil, images: [UUID: CIImage] = [:], cursors: [UUID: CursorTrack] = [:]) {
-        self.mainFrame = mainFrame; self.images = images; self.cursors = cursors
+    public init(mainFrame: CIImage? = nil, trackFrames: [CIImage?] = [], images: [UUID: CIImage] = [:], cursors: [UUID: CursorTrack] = [:]) {
+        self.mainFrame = mainFrame; self.trackFrames = trackFrames; self.images = images; self.cursors = cursors
+    }
+
+    /// i번째 클립의 영상 프레임 (그 트랙이 비었으면 다른 트랙: 반올림으로 경계가 한 칸 어긋날 때)
+    func frame(forClip i: Int) -> CIImage? {
+        guard !trackFrames.isEmpty else { return mainFrame }
+        let n = trackFrames.count
+        return trackFrames[i % n] ?? trackFrames[(i + 1) % n]
     }
 }
 
-/// 결과 영상의 프레임 한 장을 그린다: 영상·이미지 클립, 확대, 페이드, 배경·여백·모서리·그림자, 텍스트.
+/// 결과 영상의 프레임 한 장을 그린다: 영상·이미지 클립, 전환, 확대, 페이드, 배경·여백·모서리·그림자, 텍스트.
 /// 미리보기와 내보내기가 같은 함수를 써서, 본 그대로 저장된다.
 /// Core Image 좌표는 y가 위로 커진다 (위치·확대 중심은 y가 아래로 커지므로 여기서 뒤집는다)
 public enum FrameCompositor {
     public static let textFade = 0.2
 
+    /// 클립 한 장을 캔버스에 놓은 모습 (그림자와 내용, 페이드)
+    struct Layer {
+        var shadow: CIImage?
+        var content: CIImage
+        var alpha: Double
+    }
+
     public static func render(outputTime t: Double, canvas size: CGSize, project: VideoProject, inputs: FrameInputs) -> CIImage {
         let canvas = CGRect(origin: .zero, size: size)
         var result = background(project.look.background, canvas: canvas)
 
-        if let loc = project.locate(atOutput: t), let asset = project.asset(loc.clip.assetID),
-           let raw = asset.kind == .image ? inputs.images[asset.id] : inputs.mainFrame {
-            var content = raw.transformed(by: CGAffineTransform(translationX: -raw.extent.minX, y: -raw.extent.minY))
-            let contentSize = content.extent.size
-
-            // 0. 모자이크·흐림 (영상 내용에 먼저 입혀서 확대해도 가린 곳을 따라간다)
-            for region in project.blurs(atOutput: t) {
-                content = applyBlur(region, to: content, size: contentSize)
+        if let loc = project.locate(atOutput: t) {
+            // 전환 중이면 나가는 클립을 먼저 그리고, 들어오는 클립을 진행만큼 겹친다
+            let transition = project.transition(atOutput: t)
+            if let transition, let out = layer(transition.outgoing, t: t, canvas: canvas, project: project, inputs: inputs) {
+                result = composite(out, mix: 1, over: result)
             }
-
-            // 0.5 클릭 표시 (영상 내용 위에 그려서 확대하면 같이 커지고 따라간다)
-            if let clicks = inputs.cursors[asset.id]?.clicks {
-                for r in project.clickEffect.ripples(atSource: loc.sourceTime, clicks: clicks) {
-                    content = drawRipple(at: r.point, progress: r.progress, effect: project.clickEffect, over: content, size: contentSize)
-                }
+            if let current = layer(loc, t: t, canvas: canvas, project: project, inputs: inputs) {
+                result = composite(current, mix: transition?.progress ?? 1, over: result)
             }
-
-            // 1. 확대 (그 미디어의 확대 구간만)
-            let zooms = project.zooms.filter { $0.assetID == asset.id }
-            let zoom = Zoom.state(atSource: loc.sourceTime, zooms: zooms, cursor: inputs.cursors[asset.id])
-            let zoomed = applyZoom(content, size: contentSize, zoom: zoom)
-
-            // 2. 자리: 여백을 빼고 비율 맞춰 가운데
-            let look = project.look
-            let minSide = min(canvas.width, canvas.height)
-            let inset = look.isPlain ? canvas : canvas.insetBy(dx: look.padding * minSide, dy: look.padding * minSide)
-            let rect = aspectFit(contentSize, in: inset)
-            let placed = zoomed
-                .transformed(by: CGAffineTransform(scaleX: rect.width / contentSize.width, y: rect.height / contentSize.height))
-                .transformed(by: CGAffineTransform(translationX: rect.minX, y: rect.minY))
-
-            // 3. 둥근 모서리
-            let radius = look.isPlain ? 0 : look.cornerRadius * minSide
-            var shaped = placed.cropped(to: rect)
-            if radius > 0.5 {
-                shaped = placed.applyingFilter("CIBlendWithMask", parameters: [
-                    kCIInputBackgroundImageKey: CIImage(color: CIColor.clear).cropped(to: canvas),
-                    kCIInputMaskImageKey: roundedRect(rect, radius: radius, color: CIColor.white),
-                ])
-            }
-
-            // 4. 클립 페이드
-            let local = t - loc.outputStart
-            let duration = loc.clip.outputDuration
-            var alpha = 1.0
-            if loc.clip.fadeIn > 0.01 { alpha = min(alpha, local / loc.clip.fadeIn) }
-            if loc.clip.fadeOut > 0.01 { alpha = min(alpha, (duration - local) / loc.clip.fadeOut) }
-            alpha = min(max(alpha, 0), 1)
-
-            // 5. 그림자
-            if !look.isPlain, look.shadow > 0.01 {
-                let offset = 0.012 * minSide
-                let shadow = roundedRect(rect.offsetBy(dx: 0, dy: -offset), radius: radius,
-                                         color: CIColor(red: 0, green: 0, blue: 0, alpha: 0.55 * look.shadow))
-                    .applyingGaussianBlur(sigma: 0.025 * minSide * look.shadow)
-                result = fade(shadow, alpha).composited(over: result)
-            }
-            result = fade(shaped, alpha).composited(over: result)
         }
 
         // 6. 텍스트 (나중에 넣은 것이 위)
@@ -96,6 +63,75 @@ public enum FrameCompositor {
             result = fade(image, max(0, a)).composited(over: result)
         }
         return result.cropped(to: canvas)
+    }
+
+    private static func composite(_ layer: Layer, mix: Double, over base: CIImage) -> CIImage {
+        let a = layer.alpha * mix
+        var result = base
+        if let shadow = layer.shadow { result = fade(shadow, a).composited(over: result) }
+        return fade(layer.content, a).composited(over: result)
+    }
+
+    /// 한 클립의 지금 모습: 모자이크 → 클릭 표시 → 확대 → 자리 → 모서리 → 페이드·그림자
+    static func layer(_ loc: ClipLocation, t: Double, canvas: CGRect, project: VideoProject, inputs: FrameInputs) -> Layer? {
+        guard let asset = project.asset(loc.clip.assetID),
+              let raw = asset.kind == .image ? inputs.images[asset.id] : inputs.frame(forClip: loc.index) else { return nil }
+        var content = raw.transformed(by: CGAffineTransform(translationX: -raw.extent.minX, y: -raw.extent.minY))
+        let contentSize = content.extent.size
+
+        // 0. 모자이크·흐림 (영상 내용에 먼저 입혀서 확대해도 가린 곳을 따라간다)
+        for region in project.blurs(atOutput: t) {
+            content = applyBlur(region, to: content, size: contentSize)
+        }
+
+        // 0.5 클릭 표시 (영상 내용 위에 그려서 확대하면 같이 커지고 따라간다)
+        if let clicks = inputs.cursors[asset.id]?.clicks {
+            for r in project.clickEffect.ripples(atSource: loc.sourceTime, clicks: clicks) {
+                content = drawRipple(at: r.point, progress: r.progress, effect: project.clickEffect, over: content, size: contentSize)
+            }
+        }
+
+        // 1. 확대 (그 미디어의 확대 구간만)
+        let zooms = project.zooms.filter { $0.assetID == asset.id }
+        let zoom = Zoom.state(atSource: loc.sourceTime, zooms: zooms, cursor: inputs.cursors[asset.id])
+        let zoomed = applyZoom(content, size: contentSize, zoom: zoom)
+
+        // 2. 자리: 여백을 빼고 비율 맞춰 가운데
+        let look = project.look
+        let minSide = min(canvas.width, canvas.height)
+        let inset = look.isPlain ? canvas : canvas.insetBy(dx: look.padding * minSide, dy: look.padding * minSide)
+        let rect = aspectFit(contentSize, in: inset)
+        let placed = zoomed
+            .transformed(by: CGAffineTransform(scaleX: rect.width / contentSize.width, y: rect.height / contentSize.height))
+            .transformed(by: CGAffineTransform(translationX: rect.minX, y: rect.minY))
+
+        // 3. 둥근 모서리
+        let radius = look.isPlain ? 0 : look.cornerRadius * minSide
+        var shaped = placed.cropped(to: rect)
+        if radius > 0.5 {
+            shaped = placed.applyingFilter("CIBlendWithMask", parameters: [
+                kCIInputBackgroundImageKey: CIImage(color: CIColor.clear).cropped(to: canvas),
+                kCIInputMaskImageKey: roundedRect(rect, radius: radius, color: CIColor.white),
+            ])
+        }
+
+        // 4. 클립 페이드
+        let local = t - loc.outputStart
+        let duration = loc.clip.outputDuration
+        var alpha = 1.0
+        if loc.clip.fadeIn > 0.01 { alpha = min(alpha, local / loc.clip.fadeIn) }
+        if loc.clip.fadeOut > 0.01 { alpha = min(alpha, (duration - local) / loc.clip.fadeOut) }
+        alpha = min(max(alpha, 0), 1)
+
+        // 5. 그림자
+        var shadow: CIImage?
+        if !look.isPlain, look.shadow > 0.01 {
+            let offset = 0.012 * minSide
+            shadow = roundedRect(rect.offsetBy(dx: 0, dy: -offset), radius: radius,
+                                 color: CIColor(red: 0, green: 0, blue: 0, alpha: 0.55 * look.shadow))
+                .applyingGaussianBlur(sigma: 0.025 * minSide * look.shadow)
+        }
+        return Layer(shadow: shadow, content: shaped, alpha: alpha)
     }
 
     // MARK: - 조각

@@ -41,13 +41,14 @@ final class SnapInstruction: NSObject, AVVideoCompositionInstructionProtocol, @u
     let containsTweening = true
     let requiredSourceTrackIDs: [NSValue]?
     let passthroughTrackID = kCMPersistentTrackID_Invalid
-    let videoTrackID: CMPersistentTrackID?
+    /// 영상 트랙 A/B (클립을 번갈아 놓는다)
+    let videoTrackIDs: [CMPersistentTrackID]
     let settings: RenderSettings
 
-    init(timeRange: CMTimeRange, videoTrackID: CMPersistentTrackID?, settings: RenderSettings) {
+    init(timeRange: CMTimeRange, videoTrackIDs: [CMPersistentTrackID], settings: RenderSettings) {
         self.timeRange = timeRange
-        self.videoTrackID = videoTrackID
-        self.requiredSourceTrackIDs = videoTrackID.map { [NSNumber(value: $0)] }
+        self.videoTrackIDs = videoTrackIDs
+        self.requiredSourceTrackIDs = videoTrackIDs.map { NSNumber(value: $0) }
         self.settings = settings
     }
 }
@@ -73,14 +74,13 @@ final class SnapCompositor: NSObject, AVVideoCompositing, @unchecked Sendable {
             request.finish(with: CocoaError(.featureUnsupported))
             return
         }
-        var frame: CIImage?
-        if let id = instruction.videoTrackID, let buffer = request.sourceReadOnlyPixelBuffer(byTrackID: id) {
-            frame = buffer.withUnsafeBuffer { CIImage(cvPixelBuffer: $0) }
+        let frames: [CIImage?] = instruction.videoTrackIDs.map { id in
+            request.sourceReadOnlyPixelBuffer(byTrackID: id).map { buffer in buffer.withUnsafeBuffer { CIImage(cvPixelBuffer: $0) } }
         }
         let (project, images, cursors) = instruction.settings.snapshot()
         let size = request.renderContext.size
         let image = FrameCompositor.render(outputTime: request.compositionTime.seconds, canvas: size, project: project,
-                                           inputs: FrameInputs(mainFrame: frame, images: images, cursors: cursors))
+                                           inputs: FrameInputs(trackFrames: frames, images: images, cursors: cursors))
         do {
             let output = try request.renderContext.makeMutablePixelBuffer()
             output.withUnsafeBuffer { buffer in
@@ -130,12 +130,15 @@ enum CompositionBuilder {
             return x
         }
 
-        let video = composition.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid)!
-        var clipAudio: [AVMutableCompositionTrack] = []
-        var clipAudioRanges: [(track: Int, range: CMTimeRange, clip: Clip)] = []
-        // 녹화와 따로 녹음한 마이크: 트랙 하나에 클립 순서대로 (영상 클립과 같이 잘리고 빨라진다)
-        var micTrack: AVMutableCompositionTrack?
-        var micRanges: [(range: CMTimeRange, clip: Clip)] = []
+        // 영상 트랙 A/B: 클립을 번갈아 놓아서, 전환으로 겹치는 두 클립을 동시에 읽을 수 있게 한다
+        let videoTracks = (0..<(project.clips.count > 1 ? 2 : 1)).map { _ in
+            composition.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid)!
+        }
+        // 클립 소리와 따로 녹음한 마이크도 A/B로 나눈다 (겹치는 동안 둘 다 들리며 섞이게)
+        var clipAudio: [[AVMutableCompositionTrack]] = [[], []]
+        var micTracks: [AVMutableCompositionTrack?] = [nil, nil]
+        struct VolumeRange { let track: AVMutableCompositionTrack; let range: CMTimeRange; let volume: Double; let fadeIn: Double; let fadeOut: Double }
+        var volumeRanges: [VolumeRange] = []
 
         // 트랙마다 지금까지 채운 끝 시간. 빈 구간만 있는 트랙은 timeRange가 유효하지 않을 수 있어서
         // (이미지 클립이 맨 앞일 때) AVFoundation에 묻지 않고 직접 기록한다
@@ -152,11 +155,18 @@ enum CompositionBuilder {
             }
         }
 
-        var cursor = CMTime.zero
-        for clip in project.clips {
+        let starts = project.outputStarts
+        for (i, clip) in project.clips.enumerated() {
             guard let media = project.asset(clip.assetID) else { continue }
+            let lane = i % videoTracks.count
+            let video = videoTracks[lane]
+            // 같은 트랙의 앞 조각이 반올림으로 조금 늦게 끝났으면 그 뒤에 붙인다
+            let cursor = max(time(starts[i]), end(of: video))
             let length = time(clip.sourceDuration)
-            var output = length
+            let output = abs(clip.speed - 1) > 0.001 ? CMTimeMultiplyByFloat64(length, multiplier: 1 / clip.speed) : length
+            // 앞뒤 전환 동안 소리도 겹쳐 섞는다
+            let fadeIn = max(clip.fadeIn, project.effectiveTransition(at: i))
+            let fadeOut = max(clip.fadeOut, project.effectiveTransition(at: i + 1))
             pad(video, to: cursor)
             if media.kind == .video {
                 let source = avAsset(media)
@@ -168,11 +178,16 @@ enum CompositionBuilder {
                 }
                 var filled = [video]
                 for (k, track) in try await source.loadTracks(withMediaType: .audio).enumerated() {
-                    while clipAudio.count <= k {
-                        clipAudio.append(composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid)!)
+                    while clipAudio[lane].count <= k {
+                        clipAudio[lane].append(composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid)!)
                     }
-                    pad(clipAudio[k], to: cursor)
-                    if (try? clipAudio[k].insertTimeRange(range, of: track, at: cursor)) != nil { filled.append(clipAudio[k]) }
+                    let audio = clipAudio[lane][k]
+                    pad(audio, to: cursor)
+                    if (try? audio.insertTimeRange(range, of: track, at: cursor)) != nil {
+                        filled.append(audio)
+                        volumeRanges.append(VolumeRange(track: audio, range: CMTimeRange(start: cursor, duration: output),
+                                                        volume: clip.volume, fadeIn: fadeIn, fadeOut: fadeOut))
+                    }
                 }
                 if let micURL = media.micURL(relativeTo: folder),
                    let micSource = try? await micAsset(media.id, micURL).loadTracks(withMediaType: .audio).first,
@@ -180,34 +195,39 @@ enum CompositionBuilder {
                     // 마이크 파일이 영상보다 조금 짧을 수 있어 있는 만큼만 넣는다
                     let micRange = CMTimeRange(start: range.start, end: min(range.end, micDuration))
                     if micRange.duration > .zero {
-                        if micTrack == nil {
-                            micTrack = composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid)
+                        if micTracks[lane] == nil {
+                            micTracks[lane] = composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid)
                         }
-                        if let micTrack {
-                            pad(micTrack, to: cursor)
-                            if (try? micTrack.insertTimeRange(micRange, of: micSource, at: cursor)) != nil {
-                                filled.append(micTrack)
-                                micRanges.append((CMTimeRange(start: cursor, duration: length), clip))
+                        if let mic = micTracks[lane] {
+                            pad(mic, to: cursor)
+                            if (try? mic.insertTimeRange(micRange, of: micSource, at: cursor)) != nil {
+                                filled.append(mic)
+                                volumeRanges.append(VolumeRange(track: mic, range: CMTimeRange(start: cursor, duration: output),
+                                                                volume: clip.micVolume, fadeIn: fadeIn, fadeOut: fadeOut))
                             }
                         }
                     }
                 }
-                if abs(clip.speed - 1) > 0.001 {
-                    output = CMTimeMultiplyByFloat64(length, multiplier: 1 / clip.speed)
-                    composition.scaleTimeRange(CMTimeRange(start: cursor, duration: length), toDuration: output)
+                // 소리 파일이 영상보다 짧으면 모자란 만큼 빈 구간으로 채워 조각 길이를 영상과 맞춘다
+                // (안 그러면 배속과 다음 조각 자리가 어긋난다)
+                for t in filled where t !== video {
+                    let real = t.timeRange.end
+                    if real.isValid, real.isNumeric, real < cursor + length {
+                        t.insertEmptyTimeRange(CMTimeRange(start: real, end: cursor + length))
+                    }
                 }
-                for t in filled { setEnd(t, cursor + output) }
+                // 배속은 트랙마다 따로 건다 (컴포지션 전체에 걸면 겹친 다른 클립까지 빨라진다)
+                for t in filled {
+                    if output != length {
+                        t.scaleTimeRange(CMTimeRange(start: cursor, duration: length), toDuration: output)
+                    }
+                    setEnd(t, cursor + output)
+                }
             } else {
                 // 이미지는 빈 구간으로 두고 합성기가 그린다
                 video.insertEmptyTimeRange(CMTimeRange(start: cursor, duration: length))
                 setEnd(video, cursor + length)
             }
-            for k in clipAudio.indices { clipAudioRanges.append((k, CMTimeRange(start: cursor, duration: output), clip)) }
-            // 속도를 바꾸면 반올림 때문에 계산한 길이와 실제 트랙 끝이 조금 다를 수 있어, 유효하면 실제 끝을 따른다
-            cursor = cursor + output
-            let real = video.timeRange.end
-            if real.isValid, real.isNumeric, real > cursor { cursor = real }
-            setEnd(video, cursor)
         }
 
         // 배경음악·효과음: 클립마다 트랙 하나 (겹쳐도 되게)
@@ -225,7 +245,7 @@ enum CompositionBuilder {
 
         // 영상 트랙을 텍스트·오디오 끝까지 늘린다 (그 뒤에도 텍스트와 배경이 보이게)
         let compositionEnd = composition.duration.isNumeric ? composition.duration : .zero
-        pad(video, to: max(time(max(project.outputDuration, 0.1)), compositionEnd))
+        for video in videoTracks { pad(video, to: max(time(max(project.outputDuration, 0.1)), compositionEnd)) }
         // 합성 지시는 컴포지션 전체를 빈틈없이 덮어야 한다 (모자라면 "could not be composed"로 전부 실패)
         let total = composition.duration
 
@@ -238,7 +258,7 @@ enum CompositionBuilder {
 
         settings.update(project: project)
         let instruction = SnapInstruction(timeRange: CMTimeRange(start: .zero, duration: total),
-                                          videoTrackID: video.trackID, settings: settings)
+                                          videoTrackIDs: videoTracks.map(\.trackID), settings: settings)
         let config = AVVideoComposition.Configuration(
             customVideoCompositorClass: SnapCompositor.self,
             frameDuration: CMTime(value: 1, timescale: 60),
@@ -250,21 +270,12 @@ enum CompositionBuilder {
         // 볼륨: 클립별 볼륨과 페이드 × 전체 볼륨
         let master = project.muted ? 0 : Float(project.volume)
         var params: [AVMutableAudioMixInputParameters] = []
-        for (k, track) in clipAudio.enumerated() {
+        // 클립 소리·마이크: 트랙마다 구간별 볼륨과 페이드(전환 포함)
+        let audioTracks = clipAudio.flatMap { $0 } + micTracks.compactMap { $0 }
+        for track in audioTracks {
             let p = AVMutableAudioMixInputParameters(track: track)
-            for item in clipAudioRanges where item.track == k {
-                applyVolume(p, range: item.range, volume: Float(item.clip.volume) * master,
-                            fadeIn: item.clip.fadeIn, fadeOut: item.clip.fadeOut)
-            }
-            params.append(p)
-        }
-        if let micTrack {
-            let p = AVMutableAudioMixInputParameters(track: micTrack)
-            for item in micRanges {
-                // 배속이 걸린 클립은 출력 길이로 줄여서 볼륨 구간을 맞춘다
-                let out = CMTimeRange(start: item.range.start, duration: time(item.clip.outputDuration))
-                applyVolume(p, range: out, volume: Float(item.clip.micVolume) * master,
-                            fadeIn: item.clip.fadeIn, fadeOut: item.clip.fadeOut)
+            for item in volumeRanges where item.track === track {
+                applyVolume(p, range: item.range, volume: Float(item.volume) * master, fadeIn: item.fadeIn, fadeOut: item.fadeOut)
             }
             params.append(p)
         }

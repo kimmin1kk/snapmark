@@ -23,34 +23,61 @@ extension VideoProject {
 
     /// 결과 영상 길이: 영상 트랙, 텍스트, 오디오 중 가장 늦게 끝나는 것
     public var outputDuration: Double {
-        let video = clips.reduce(0) { $0 + $1.outputDuration }
+        let video = videoDuration
         let text = texts.map(\.end).max() ?? 0
         let audio = audioClips.map(\.outputEnd).max() ?? 0
         let blur = blurs.map(\.end).max() ?? 0
         return max(video, text, audio, blur)
     }
 
-    /// 영상 트랙만의 길이
-    public var videoDuration: Double { clips.reduce(0) { $0 + $1.outputDuration } }
-
-    /// 각 클립의 출력 시작 시간
-    public var outputStarts: [Double] {
-        var acc = 0.0
-        return clips.map { c in defer { acc += c.outputDuration }; return acc }
+    /// 영상 트랙만의 길이 (전환으로 겹친 만큼 짧다)
+    public var videoDuration: Double {
+        guard let last = clips.last else { return 0 }
+        return outputStarts[clips.count - 1] + last.outputDuration
     }
 
-    /// 출력 시간 t에 보이는 영상 클립과 그 원본 시간. 영상 트랙이 끝난 뒤면 nil
-    public func locate(atOutput t: Double) -> ClipLocation? {
-        var acc = 0.0
-        for (i, c) in clips.enumerated() {
-            let isLast = i == clips.count - 1
-            if t < acc + c.outputDuration || (isLast && t <= acc + c.outputDuration + 1e-6) {
-                let local = min(max(t - acc, 0), c.outputDuration)
-                return ClipLocation(index: i, clip: c, sourceTime: c.start + local * c.speed, outputStart: acc)
-            }
-            acc += c.outputDuration
+    /// i번째 클립이 앞 클립과 실제로 겹치는 시간. 두 클립 길이의 절반을 넘지 않는다
+    public func effectiveTransition(at i: Int) -> Double {
+        guard i > 0, clips.indices.contains(i) else { return 0 }
+        let wanted = min(max(clips[i].transition, 0), Clip.maxTransition)
+        return max(0, min(wanted, clips[i - 1].outputDuration / 2, clips[i].outputDuration / 2))
+    }
+
+    /// 각 클립의 출력 시작 시간 (전환이 있으면 앞 클립 끝보다 그만큼 일찍 시작한다)
+    public var outputStarts: [Double] {
+        var starts: [Double] = []
+        starts.reserveCapacity(clips.count)
+        for i in clips.indices {
+            starts.append(i == 0 ? 0 : starts[i - 1] + clips[i - 1].outputDuration - effectiveTransition(at: i))
         }
-        return nil
+        return starts
+    }
+
+    /// 출력 시간 t에 보이는 영상 클립과 그 원본 시간 (전환 중이면 들어오는 클립). 영상 트랙이 끝난 뒤면 nil
+    public func locate(atOutput t: Double) -> ClipLocation? {
+        let starts = outputStarts
+        guard !clips.isEmpty else { return nil }
+        // 0초 앞(음수)은 첫 클립의 처음으로 본다
+        let i = starts.lastIndex(where: { $0 <= t + 1e-9 }) ?? 0
+        let end = starts[i] + clips[i].outputDuration
+        let isLast = i == clips.count - 1
+        guard t < end || (isLast && t <= end + 1e-6) else { return nil }
+        return location(i, at: t, starts: starts)
+    }
+
+    private func location(_ i: Int, at t: Double, starts: [Double]) -> ClipLocation {
+        let c = clips[i]
+        let local = min(max(t - starts[i], 0), c.outputDuration)
+        return ClipLocation(index: i, clip: c, sourceTime: c.start + local * c.speed, outputStart: starts[i])
+    }
+
+    /// 출력 시간 t가 전환 중이면 나가는 앞 클립의 위치와 진행(0...1, 1이면 들어오는 클립만 보인다)
+    public func transition(atOutput t: Double) -> (outgoing: ClipLocation, progress: Double)? {
+        guard let loc = locate(atOutput: t), loc.index > 0 else { return nil }
+        let d = effectiveTransition(at: loc.index)
+        guard d > 0.001, t < loc.outputStart + d else { return nil }
+        let starts = outputStarts
+        return (location(loc.index - 1, at: t, starts: starts), min(max((t - loc.outputStart) / d, 0), 1))
     }
 
     public func clipIndex(atOutput t: Double) -> Int? { locate(atOutput: max(0, t))?.index }
@@ -89,6 +116,7 @@ extension VideoProject {
         second.id = UUID()
         second.start = s
         second.fadeIn = 0
+        second.transition = 0
         clips.insert(second, at: loc.index + 1)
         return true
     }
