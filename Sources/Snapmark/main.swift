@@ -24,6 +24,16 @@ if args.contains("--export") {
     dispatchMain()
 }
 
+// Snapmark --captions <편집 폴더> [--lang en-US|ko-KR]
+if args.contains("--captions") {
+    guard #available(macOS 26.0, *) else {
+        print("--captions needs macOS 26")
+        exit(1)
+    }
+    Task { @MainActor in exit(await ProjectCaptions.run(args: args)) }
+    dispatchMain()
+}
+
 MainActor.assumeIsolated {
     let app = NSApplication.shared
     let delegate = AppDelegate()

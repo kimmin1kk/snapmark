@@ -54,6 +54,8 @@ final class EditorModel {
     var exportProgress: Double?
     var exportedURL: URL?
     var errorMessage: String?
+    /// 자동 자막을 만드는 중이면 진행 문구
+    var captionStatus: String?
 
     @ObservationIgnored private let settings: RenderSettings
     @ObservationIgnored private var rebuildTask: Task<Void, Never>?
@@ -402,6 +404,29 @@ final class EditorModel {
     }
 
     /// 녹화 클릭 기록으로 자동 확대를 다시 만든다 (직접 넣은 확대는 그대로)
+    /// 말을 받아써 자동 자막을 넣는다. 받아쓰는 동안 편집해도 되고, 끝나면 그때 타임라인에 맞춰 넣는다
+    func generateCaptions() {
+        guard captionStatus == nil else { return }
+        captionStatus = L("준비 중…", "Preparing…")
+        let snapshot = project, folder = folder, locale = Locale(identifier: SpeechCaptioner.language)
+        Task { @MainActor in
+            defer { captionStatus = nil }
+            do {
+                let lines = try await SpeechCaptioner.lines(for: snapshot, folder: folder, locale: locale) { self.captionStatus = $0 }
+                edit { SpeechCaptioner.apply(lines, to: &$0) }
+                if !project.texts.contains(where: \.isAutoCaption) {
+                    errorMessage = L("알아들은 말이 없습니다. 자막 언어가 맞는지 확인해 주세요.", "No speech was recognized. Check the caption language.")
+                }
+            } catch {
+                errorMessage = error.localizedDescription
+            }
+        }
+    }
+
+    func removeAutoCaptions() {
+        edit { $0.texts.removeAll(where: \.isAutoCaption) }
+    }
+
     func regenerateAutoZooms() {
         let autos = project.assets.flatMap { a in
             cursors[a.id].map { Zoom.autoSegments(from: $0.clicks, duration: a.duration, asset: a.id) } ?? []

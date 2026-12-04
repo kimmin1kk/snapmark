@@ -434,3 +434,39 @@ private let size = CGSize(width: 400, height: 300)
     #expect(p.locate(atOutput: 4)?.index == 1)
     #expect(p.locate(atOutput: 4.1) == nil)
 }
+
+// MARK: - 자동 자막
+
+@Test func captionLinesBreakAtSentencesPausesAndLength() {
+    let w: [SpokenWord] = [
+        .init(text: "Hello", start: 0, end: 0.4), .init(text: " world.", start: 0.45, end: 0.9),
+        .init(text: " This", start: 1.0, end: 1.2), .init(text: " is", start: 1.25, end: 1.4),
+        .init(text: " after", start: 3.0, end: 3.3), .init(text: " a pause", start: 3.35, end: 3.8),
+    ]
+    let lines = Captions.lines(from: w)
+    #expect(lines.map(\.text) == ["Hello world.", "This is", "after a pause"])
+    #expect(lines[0].start == 0 && lines[0].end == 0.9)
+    // 길면 끊는다
+    let long = (0..<20).map { SpokenWord(text: " word\($0)", start: Double($0) * 0.2, end: Double($0) * 0.2 + 0.15) }
+    let longest = Captions.lines(from: long).map(\.text.count).max() ?? 0
+    #expect(longest <= Captions.maxChars)
+}
+
+@Test func captionsFollowCutsAndSpeed() {
+    let a = UUID()
+    let p = VideoProject(assets: [MediaAsset(id: a, kind: .video, path: "x.mov", name: "x", duration: 20)],
+                         clips: [Clip(assetID: a, start: 0, end: 4), Clip(assetID: a, start: 10, end: 14, speed: 2)])
+    let lines = [SpokenWord(text: "first", start: 1, end: 2), SpokenWord(text: "cut away", start: 6, end: 7),
+                 SpokenWord(text: "fast", start: 11, end: 13)]
+    let o = Captions.overlays(for: lines, asset: a, in: p)
+    #expect(o.map(\.text) == ["first", "fast"])
+    #expect(o[0].at == 1 && o[0].duration == 1)
+    #expect(o[1].at == 4.5 && o[1].duration == 1) // 4 + (11-10)/2, 길이 (13-11)/2
+    let allAuto = o.allSatisfy(\.isAutoCaption)
+    #expect(allAuto)
+}
+
+@Test func oldTextOverlaysDecode() throws {
+    let t = try JSONDecoder().decode(TextOverlay.self, from: Data(#"{"id":"22222222-0000-0000-0000-000000000001","text":"hi","at":1,"duration":2,"size":0.05,"color":{"r":1,"g":1,"b":1,"a":1},"position":[0.5,0.5],"boxed":false}"#.utf8))
+    #expect(t.text == "hi" && !t.isAutoCaption && !t.boxed)
+}

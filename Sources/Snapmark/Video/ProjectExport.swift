@@ -44,3 +44,36 @@ enum ProjectExport {
         }
     }
 }
+
+/// 편집 폴더의 말을 받아써 자동 자막을 project.json에 넣는다.
+///   Snapmark --captions <폴더> [--lang en|ko|...]
+@available(macOS 26.0, *)
+@MainActor
+enum ProjectCaptions {
+    static func run(args: [String]) async -> Int32 {
+        guard let i = args.firstIndex(of: "--captions"), i + 1 < args.count else { return 1 }
+        let folder = URL(fileURLWithPath: (args[i + 1] as NSString).expandingTildeInPath, isDirectory: true)
+        let lang = args.firstIndex(of: "--lang").flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil }
+            ?? (AppLanguage.isKorean ? "ko-KR" : "en-US")
+        let url = RecordingStore.projectURL(in: folder)
+        guard let loaded = RecordingStore.load(VideoProject.self, from: url) else {
+            print("could not read \(url.path)")
+            return 1
+        }
+        do {
+            let project = await MediaLoader.fillMissingInfo(loaded, folder: folder)
+            let lines = try await SpeechCaptioner.lines(for: project, folder: folder, locale: Locale(identifier: lang)) { print($0) }
+            var captioned = project
+            SpeechCaptioner.apply(lines, to: &captioned)
+            RecordingStore.save(captioned, to: url)
+            for t in captioned.texts where t.isAutoCaption {
+                print(String(format: "%6.2f–%6.2f  %@", t.at, t.end, t.text))
+            }
+            return 0
+        } catch {
+            print("captions failed: \(error.localizedDescription)")
+            return 1
+        }
+    }
+}
+

@@ -104,6 +104,9 @@ Xcode 26 이상이 필요합니다. `UNIVERSAL=1`을 주면 Apple Silicon과 Int
   <kbd>Z</kbd>로 확대를 직접 넣고, 배율과 길이를 바꾸거나 한 지점에 고정할 수도 있습니다.<br>
   클릭한 곳에는 파동이 퍼져서 무엇을 눌렀는지 보입니다. **클릭 표시**에서 색과 크기를 바꾸거나 끌 수 있습니다.
 
+- **목소리로 자막 만들기.**<br>
+  **자동 자막**은 말한 내용을 이 맥에서 받아써서 자막으로 깔아 줍니다. 자르고 배속을 바꿔도 맞춰지고, 텍스트처럼 고치고 옮길 수 있습니다. 마이크를 따로 녹음했으면 마이크 소리를 씁니다.<br>
+
 - **완성본처럼 보이는 배경.**<br>
   그라데이션 8가지나 원하는 단색에 여백, 둥근 모서리, 부드러운 그림자를 얹습니다.
 
@@ -138,8 +141,8 @@ Xcode 26 이상이 필요합니다. `UNIVERSAL=1`을 주면 Apple Silicon과 Int
   또는 에이전트가 편집 내용(`project.json`)을 직접 써서 영상·이미지·음악을 `Snapmark --export`로 렌더링할 수도 있습니다. [AI 에이전트로 영상 만들기](docs/ai-video.ko.md)를 보세요.
 
 - **맥 밖으로 나가는 게 없음.** <a id="개인정보"></a><br>
-  네트워크 코드, 분석 도구, 계정이 없습니다.<br>
-  권한: 화면 기록, 목소리를 녹음하면 마이크.
+  분석 도구, 계정이 없고 아무것도 올리지 않습니다. 자동 자막도 이 맥 안에서 받아쓰고, 언어를 처음 쓸 때만 macOS가 음성 인식 모델을 내려받습니다.<br>
+  권한: 화면 기록, 목소리를 녹음하면 마이크, 자동 자막을 쓰면 음성 인식.
 
 <br>
 
@@ -238,7 +241,7 @@ Xcode 26 이상이 필요합니다. `UNIVERSAL=1`을 주면 Apple Silicon과 Int
 - [x] 클립 사이 크로스페이드 전환
 - [x] 클릭 표시 (파동)
 - [ ] 더 부드러운 커서 (커서 다시 그리기, 크기)
-- [ ] 음성으로 자동 자막
+- [x] 음성으로 자동 자막 (기기 안에서)
 - [x] 마이크와 시스템 소리 볼륨 따로
 - [ ] 웹캠 화면
 
@@ -265,6 +268,7 @@ swift build                    # 디버그 빌드
 .build/debug/Snapmark --open <녹화 폴더>           # 실행하자마자 그 녹화를 편집기로 열기
 Snapmark --storyboard scripts/demo-storyboard.json   # 콘티대로 녹화·조작·자막·내보내기 (README 데모 영상용)
 Snapmark --export <편집 폴더> --format mp4            # project.json을 화면 없이 렌더링 (docs/ai-video.ko.md 참고)
+Snapmark --captions <편집 폴더> --lang ko-KR          # 말을 받아써 project.json에 자동 자막 넣기
 swift scripts/make-icon.swift  # 앱 아이콘 다시 만들기
 swift scripts/make-brand.swift # README 워드마크 다시 만들기
 ```

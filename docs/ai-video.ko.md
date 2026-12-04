@@ -119,4 +119,6 @@ Snapmark --export ~/Desktop/episode1 --format mp4 --resolution 1080p   # mp4 | h
 - `clickEffect`는 `{ "enabled": true, "color": { "r": 1, "g": 0.47, "b": 0.36, "a": 1 }, "size": 0.035 }`: 녹화 클릭 기록이 있는 곳에 파동을 그립니다 (`size`는 영상 짧은 변 대비). 새 녹화는 켜져 있고, 손으로 쓴 프로젝트는 기본이 꺼짐입니다.
 - `look.background`는 `{ "none": {} }`, `{ "gradient": { "_0": 0…7 } }`, `{ "solid": { "_0": { "r": 1, "g": 1, "b": 1, "a": 1 } } }` 중 하나.
 
+말로 자막 만들기: `Snapmark --captions <폴더> --lang ko-KR`은 프로젝트의 말(마이크 트랙이 있으면 그것)을 이 맥에서 받아써, 지금의 자르기·배속에 맞춘 자막을 `"isAutoCaption": true` 텍스트로 `project.json`에 넣습니다. 편집을 마친 뒤에 돌리고, 자르기를 바꿨으면 다시 돌리세요. 예전 자동 자막만 바꾸고 직접 쓴 텍스트는 그대로 둡니다. 처음엔 음성 인식 권한을 묻고 언어 모델을 내려받을 수 있습니다. 권한 창에 Snapmark 이름이 뜨도록 앱 번들로 실행하세요 (`open -W -n /Applications/Snapmark.app --stdout out.txt --args --captions …`).
+
 결과는 위와 같은 프레임 명령으로 확인합니다.

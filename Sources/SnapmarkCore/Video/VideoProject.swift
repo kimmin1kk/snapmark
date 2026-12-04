@@ -173,11 +173,31 @@ public struct TextOverlay: Codable, Equatable, Identifiable {
     public var position: CGPoint
     /// 글자 뒤에 반투명 상자를 깐다 (자막처럼 잘 읽히게)
     public var boxed: Bool
+    /// 음성에서 자동으로 만든 자막 (다시 만들 때 이것만 바꾼다)
+    public var isAutoCaption: Bool
 
     public init(id: UUID = UUID(), text: String, at: Double, duration: Double = 3, fontName: String? = nil,
-                size: Double = 0.06, color: RGBA = .white, position: CGPoint = CGPoint(x: 0.5, y: 0.85), boxed: Bool = true) {
+                size: Double = 0.06, color: RGBA = .white, position: CGPoint = CGPoint(x: 0.5, y: 0.85), boxed: Bool = true,
+                isAutoCaption: Bool = false) {
         self.id = id; self.text = text; self.at = at; self.duration = duration; self.fontName = fontName
         self.size = size; self.color = color; self.position = position; self.boxed = boxed
+        self.isAutoCaption = isAutoCaption
+    }
+
+    private enum CodingKeys: String, CodingKey { case id, text, at, duration, fontName, size, color, position, boxed, isAutoCaption }
+    public init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        let base = TextOverlay(text: "", at: 0)
+        id = try c.decodeIfPresent(UUID.self, forKey: .id) ?? UUID()
+        text = try c.decode(String.self, forKey: .text)
+        at = try c.decode(Double.self, forKey: .at)
+        duration = try c.decodeIfPresent(Double.self, forKey: .duration) ?? base.duration
+        fontName = try c.decodeIfPresent(String.self, forKey: .fontName)
+        size = try c.decodeIfPresent(Double.self, forKey: .size) ?? base.size
+        color = try c.decodeIfPresent(RGBA.self, forKey: .color) ?? base.color
+        position = try c.decodeIfPresent(CGPoint.self, forKey: .position) ?? base.position
+        boxed = try c.decodeIfPresent(Bool.self, forKey: .boxed) ?? base.boxed
+        isAutoCaption = try c.decodeIfPresent(Bool.self, forKey: .isAutoCaption) ?? false
     }
 
     public var end: Double { at + duration }

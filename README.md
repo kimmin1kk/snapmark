@@ -104,6 +104,9 @@ Needs Xcode 26 or later. `UNIVERSAL=1` builds for Apple Silicon and Intel.
   Add your own zooms with <kbd>Z</kbd>, change the scale and length, or pin a zoom to a fixed spot.<br>
   Each click also shows a ripple, so viewers see what was clicked; change its color and size, or turn it off, under **Click highlight**.
 
+- **Captions from your voice.**<br>
+  **Auto captions** transcribes what you said on this Mac and lays it out as captions that follow your cuts and speed changes; edit and move them like any text. It uses the separate mic track when there is one.<br>
+
 - **Backgrounds that make it look finished.**<br>
   Eight gradients or any solid color, with padding, rounded corners and a soft shadow around the recording.
 
@@ -138,8 +141,8 @@ Needs Xcode 26 or later. `UNIVERSAL=1` builds for Apple Silicon and Intel.
   Or have the agent write the edit itself (`project.json`) and render clips, images and music with `Snapmark --export`. See [Make videos with an AI agent](docs/ai-video.md).
 
 - **Nothing leaves your Mac.** <a id="privacy"></a><br>
-  No network code, no analytics, no account.<br>
-  Permissions: screen recording, plus the microphone if you record your voice.
+  No analytics, no account, and nothing is uploaded. Auto captions run on-device; the first time you use a language, macOS downloads its speech model.<br>
+  Permissions: screen recording, the microphone if you record your voice, and speech recognition for auto captions.
 
 <br>
 
@@ -238,7 +241,7 @@ Shortcuts are read by key position, so they work with any input source (for exam
 - [x] Crossfade transitions between clips
 - [x] Click highlight (ripple)
 - [ ] Smoother cursor (re-drawn cursor, size)
-- [ ] Auto captions from speech
+- [x] Auto captions from speech (on-device)
 - [x] Separate mic and system audio volume
 - [ ] Webcam overlay
 
@@ -265,6 +268,7 @@ swift build                    # debug build
 .build/debug/Snapmark --open <recording folder>           # launch straight into the editor for that folder
 Snapmark --storyboard scripts/demo-storyboard.json         # record, drive, caption and export the README demo from a storyboard
 Snapmark --export <project folder> --format mp4             # render a project.json without the UI (see docs/ai-video.md)
+Snapmark --captions <project folder> --lang en-US           # transcribe speech into auto captions in project.json
 swift scripts/make-icon.swift  # regenerate the app icon
 swift scripts/make-brand.swift # regenerate the README wordmark
 ```

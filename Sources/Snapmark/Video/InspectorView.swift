@@ -68,6 +68,8 @@ struct InspectorView: View {
             Divider()
             clickEffectSection
             Divider()
+            captionSection
+            Divider()
             VStack(alignment: .leading, spacing: 8) {
                 Label(L("전체 소리", "Master audio"), systemImage: "speaker.wave.2").font(.subheadline.bold())
                 Toggle(L("음소거", "Mute"), isOn: Binding(get: { model.project.muted }, set: { v in model.edit { $0.muted = v } }))
@@ -123,6 +125,32 @@ struct InspectorView: View {
                 Button(L("모두 지우기", "Remove all")) { model.removeAutoZooms() }.disabled(autos == 0)
             }
             .controlSize(.small)
+        }
+    }
+
+    @State private var captionLanguage = SpeechCaptioner.language
+
+    private var captionSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label(L("자동 자막", "Auto captions"), systemImage: "captions.bubble").font(.subheadline.bold())
+            Picker(L("말하는 언어", "Spoken language"), selection: $captionLanguage) {
+                ForEach(SpeechCaptioner.languages, id: \.id) { Text($0.name).tag($0.id) }
+            }
+            .onChange(of: captionLanguage) { _, v in SpeechCaptioner.language = v }
+            let autos = model.project.texts.filter(\.isAutoCaption).count
+            HStack {
+                Button(autos > 0 ? L("다시 만들기", "Redo") : L("말로 자막 만들기", "Make captions")) { model.generateCaptions() }
+                    .disabled(model.captionStatus != nil)
+                Button(L("모두 지우기", "Remove all")) { model.removeAutoCaptions() }.disabled(autos == 0 || model.captionStatus != nil)
+            }
+            .controlSize(.small)
+            if let status = model.captionStatus {
+                HStack(spacing: 6) { ProgressView().controlSize(.small); Text(status).font(.caption) }
+            } else {
+                Text(autos > 0 ? L("자동 자막 \(autos)개. 텍스트처럼 고치고 옮길 수 있어요.", "\(autos) captions. Edit and move them like any text.")
+                               : L("이 맥에서 받아씁니다. 마이크를 따로 녹음했으면 마이크 소리를 씁니다.", "Transcribed on this Mac. Uses the separate mic track when there is one."))
+                    .font(.caption2).foregroundStyle(.secondary)
+            }
         }
     }
 
