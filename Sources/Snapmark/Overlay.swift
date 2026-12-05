@@ -96,6 +96,7 @@ final class CaptureSession {
 
     func complete(_ image: CGImage, scale: CGFloat, how: Finish) {
         close()
+        History.record(image, scale: scale)
         switch how {
         case .copy:
             Output.copy(image, scale: scale)

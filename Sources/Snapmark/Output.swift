@@ -11,8 +11,23 @@ enum Output {
         return rep
     }
 
+    /// 화면에서 본 크기(DPI)가 담긴 PNG
+    static func png(_ image: CGImage, scale: CGFloat) -> Data? {
+        rep(image, scale: scale).representation(using: .png, properties: [:])
+    }
+
     static func copy(_ image: CGImage, scale: CGFloat) {
-        let r = rep(image, scale: scale)
+        write(rep(image, scale: scale))
+    }
+
+    /// 기록에 남긴 PNG를 다시 복사한다 (PNG에 담긴 DPI로 크기를 되살린다)
+    static func copy(pngAt url: URL) -> Bool {
+        guard let data = try? Data(contentsOf: url), let r = NSBitmapImageRep(data: data) else { return false }
+        write(r)
+        return true
+    }
+
+    private static func write(_ r: NSBitmapImageRep) {
         let item = NSPasteboardItem()
         if let png = r.representation(using: .png, properties: [:]) { item.setData(png, forType: .png) }
         if let tiff = r.tiffRepresentation { item.setData(tiff, forType: .tiff) }
@@ -23,9 +38,13 @@ enum Output {
 
     @discardableResult
     static func save(_ image: CGImage, scale: CGFloat) throws -> URL {
-        guard let png = rep(image, scale: scale).representation(using: .png, properties: [:]) else {
-            throw CocoaError(.fileWriteUnknown)
-        }
+        guard let png = png(image, scale: scale) else { throw CocoaError(.fileWriteUnknown) }
+        return try save(png: png)
+    }
+
+    /// PNG 데이터를 스크린샷 폴더에 "Snapmark 날짜 시각.png"로 저장한다
+    @discardableResult
+    static func save(png: Data) throws -> URL {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let formatter = DateFormatter()
         formatter.dateFormat = "yyyy-MM-dd HH.mm.ss"

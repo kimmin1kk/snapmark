@@ -3,6 +3,18 @@
 Each release on GitHub uses its section below as release notes. A tag without a section here fails to release.
 GitHub 릴리스 노트는 아래 각 버전 항목에서 가져옵니다. 여기에 항목이 없는 태그는 배포되지 않습니다.
 
+## v0.11.0
+
+**Get your recent captures back.**
+
+- **Recent Captures** in the menu bar menu keeps your last 20 screenshots, including ones you only copied. Pick one to copy it again, save it to your screenshots folder, or open it.
+- They stay on this Mac only (`~/Library/Application Support/Snapmark/History`). Turn off **Keep Capture History** to stop keeping them; that also deletes what is there. **Clear History** deletes them and keeps recording new ones.
+
+**한국어**
+
+- 메뉴 막대 메뉴의 **최근 캡처**에 복사만 한 것까지 최근 스크린샷 20장이 남습니다. 골라서 다시 복사하거나, 스크린샷 폴더에 저장하거나, 열 수 있습니다.
+- 이 맥(`~/Library/Application Support/Snapmark/History`)에만 남습니다. **캡처 기록 남기기**를 끄면 더 남기지 않고 지금까지 기록도 지웁니다. **기록 지우기**는 지금까지 기록만 지웁니다.
+
 ## v0.10.0
 
 **Open the video editor without recording.**

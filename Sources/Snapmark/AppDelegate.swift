@@ -154,6 +154,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
         }
 
+        menu.addItem(historyMenu())
+
         let failed = ShortcutAction.allCases.filter { hotKeys[$0] == nil }
         if !failed.isEmpty {
             let which = failed.map { ShortcutStore.display($0) }.joined(separator: ", ")
@@ -252,6 +254,73 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(.separator())
         menu.addItem(NSMenuItem(title: L("Snapmark 종료", "Quit Snapmark"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
     }
+
+    /// 최근 캡처: 누르면 다시 복사, 각 항목의 하위 메뉴에서 저장·열기
+    private func historyMenu() -> NSMenuItem {
+        let item = NSMenuItem(title: L("최근 캡처", "Recent Captures"), action: nil, keyEquivalent: "")
+        let sub = NSMenu()
+        let entries = History.isEnabled ? History.store.entries() : []
+        if entries.isEmpty {
+            let empty = NSMenuItem(title: History.isEnabled ? L("아직 없음", "None yet") : L("기록이 꺼져 있음", "History is off"), action: nil, keyEquivalent: "")
+            empty.isEnabled = false
+            sub.addItem(empty)
+        }
+        for url in entries {
+            let entry = NSMenuItem(title: History.title(url), action: nil, keyEquivalent: "")
+            entry.image = History.thumbnail(url)
+            let actions = NSMenu()
+            for (title, action) in [
+                (L("복사", "Copy"), #selector(copyHistoryEntry(_:))),
+                (L("스크린샷 폴더에 저장", "Save to Screenshots Folder"), #selector(saveHistoryEntry(_:))),
+                (L("열기", "Open"), #selector(openHistoryEntry(_:))),
+            ] {
+                let a = NSMenuItem(title: title, action: action, keyEquivalent: "")
+                a.target = self
+                a.representedObject = url
+                actions.addItem(a)
+            }
+            entry.submenu = actions
+            sub.addItem(entry)
+        }
+        sub.addItem(.separator())
+        let toggle = NSMenuItem(title: L("캡처 기록 남기기", "Keep Capture History"), action: #selector(toggleHistory), keyEquivalent: "")
+        toggle.target = self
+        toggle.state = History.isEnabled ? .on : .off
+        toggle.toolTip = L("최근 \(History.limit)장을 이 맥에만 남깁니다. 끄면 지금까지 기록도 지웁니다.",
+                           "Keeps the last \(History.limit) captures on this Mac only. Turning it off deletes them.")
+        sub.addItem(toggle)
+        if !entries.isEmpty {
+            let clear = NSMenuItem(title: L("기록 지우기", "Clear History"), action: #selector(clearHistory), keyEquivalent: "")
+            clear.target = self
+            sub.addItem(clear)
+        }
+        item.submenu = sub
+        return item
+    }
+
+    @objc private func copyHistoryEntry(_ sender: NSMenuItem) {
+        guard let url = sender.representedObject as? URL else { return }
+        if !Output.copy(pngAt: url) { NSSound.beep() }
+    }
+
+    @objc private func saveHistoryEntry(_ sender: NSMenuItem) {
+        guard let url = sender.representedObject as? URL else { return }
+        do {
+            let saved = try Output.save(png: Data(contentsOf: url))
+            NSWorkspace.shared.activateFileViewerSelecting([saved])
+        } catch {
+            NSApp.activate()
+            NSAlert(error: error).runModal()
+        }
+    }
+
+    @objc private func openHistoryEntry(_ sender: NSMenuItem) {
+        guard let url = sender.representedObject as? URL else { return }
+        NSWorkspace.shared.open(url)
+    }
+
+    @objc private func toggleHistory() { History.isEnabled.toggle() }
+    @objc private func clearHistory() { History.store.clear() }
 
     @objc private func checkForUpdates() {
         NSWorkspace.shared.open(URL(string: "https://github.com/kimmin1kk/snapmark/releases/latest")!)

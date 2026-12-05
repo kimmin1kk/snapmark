@@ -91,6 +91,10 @@ Needs Xcode 26 or later. `UNIVERSAL=1` builds for Apple Silicon and Intel.
   <kbd>↩</kbd> copies to the clipboard as PNG and TIFF, sized for Retina so it pastes at the size you saw.<br>
   <kbd>⌘</kbd> <kbd>S</kbd> saves a PNG to `~/Pictures/Snapmark`, or any folder you pick under **Save Location** in the menu.
 
+- **Get it back later.**<br>
+  **Recent Captures** in the menu keeps your last 20 captures, including ones you only copied. Copy one again, save it, or open it.<br>
+  They stay in `~/Library/Application Support/Snapmark/History`. Turn off **Keep Capture History** to stop and delete them.
+
 - **What you see is what you save.**<br>
   The overlay and the exported image are drawn by the same renderer.<br>
   Cropping, flipping, mosaic and window compositing are covered by tests.
@@ -232,6 +236,7 @@ What changed in each release: [CHANGELOG.md](CHANGELOG.md).
 - [x] Choose where screenshots and recordings are saved
 - [x] Select, move, recolor, resize and delete annotations
 - [x] Custom global shortcuts
+- [x] Recent captures history
 - [x] English and Korean UI (follows the system, or pick one under **Language** in the menu)
 - [x] Screen recording with system audio and microphone
 - [x] Editor: split, delete, trim, per-clip speed, undo
@@ -250,6 +255,8 @@ What changed in each release: [CHANGELOG.md](CHANGELOG.md).
 - [x] Redrawn cursor: size, smoothing, hide
 - [x] Auto captions from speech (on-device)
 - [x] Separate mic and system audio volume
+- [ ] Caption style presets
+- [ ] Export presets (YouTube, Shorts, messengers)
 - [ ] Webcam overlay
 
 The video features take ideas from [Cap](https://github.com/CapSoftware/Cap). Cap is mostly AGPLv3, so Snapmark uses none of its code.
