@@ -89,10 +89,11 @@ Needs Xcode 26 or later. `UNIVERSAL=1` builds for Apple Silicon and Intel.
 
 - **One keystroke out.**<br>
   <kbd>↩</kbd> copies to the clipboard as PNG and TIFF, sized for Retina so it pastes at the size you saw.<br>
-  <kbd>⌘</kbd> <kbd>S</kbd> saves a PNG to `~/Pictures/Snapmark`, or any folder you pick under **Save Location** in the menu.
+  <kbd>⌘</kbd> <kbd>S</kbd> saves a PNG to `~/Pictures/Snapmark`, or any folder you pick under **Save Location** in the menu.<br>
+  <kbd>⌘</kbd> <kbd>P</kbd> pins it to the screen: it floats above other windows right where you took it, so you can keep a reference in view. Drag to move, scroll or pinch to resize, double-click or <kbd>Esc</kbd> to close; right-click to copy, save or make it see-through.
 
 - **Get it back later.**<br>
-  **Recent Captures** in the menu keeps your last 20 captures, including ones you only copied. Copy one again, save it, or open it.<br>
+  **Recent Captures** in the menu keeps your last 20 captures, including ones you only copied. Copy one again, pin it, save it, or open it.<br>
   They stay in `~/Library/Application Support/Snapmark/History`. Turn off **Keep Capture History** to stop and delete them.
 
 - **What you see is what you save.**<br>
@@ -168,7 +169,7 @@ The global shortcuts <kbd>⌥</kbd> <kbd>A</kbd>, <kbd>⌥</kbd> <kbd>⇧</kbd> 
 | drag | Area | <kbd>A</kbd> | Arrow | double-click | Copy |
 | drag inside | Move selection | <kbd>L</kbd> | Line | <kbd>⌘</kbd> <kbd>S</kbd> | Save PNG |
 | <kbd>⇧</kbd> | Square / 45° | <kbd>M</kbd> | Mosaic | <kbd>⌘</kbd> <kbd>Z</kbd> | Undo |
-| edge dots | Resize selection | <kbd>P</kbd> | Pen (freehand) | | |
+| edge dots | Resize selection | <kbd>P</kbd> | Pen (freehand) | <kbd>⌘</kbd> <kbd>P</kbd> | Pin to screen |
 | | | <kbd>V</kbd> | Select (no tool) | | |
 | | | <kbd>⌫</kbd> | Delete the selected shape | | |
 | | | <kbd>T</kbd> | Text (click a text to edit it) | <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>Z</kbd> | Redo |
@@ -240,6 +241,7 @@ What changed in each release: [CHANGELOG.md](CHANGELOG.md).
 - [x] Select, move, recolor, resize and delete annotations
 - [x] Custom global shortcuts
 - [x] Recent captures history
+- [x] Pin a capture to the screen
 - [x] English and Korean UI (follows the system, or pick one under **Language** in the menu)
 - [x] Screen recording with system audio and microphone
 - [x] Editor: split, delete, trim, per-clip speed, undo

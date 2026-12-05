@@ -271,6 +271,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             let actions = NSMenu()
             for (title, action) in [
                 (L("복사", "Copy"), #selector(copyHistoryEntry(_:))),
+                (L("화면에 고정", "Pin to Screen"), #selector(pinHistoryEntry(_:))),
                 (L("스크린샷 폴더에 저장", "Save to Screenshots Folder"), #selector(saveHistoryEntry(_:))),
                 (L("열기", "Open"), #selector(openHistoryEntry(_:))),
             ] {
@@ -301,6 +302,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func copyHistoryEntry(_ sender: NSMenuItem) {
         guard let url = sender.representedObject as? URL else { return }
         if !Output.copy(pngAt: url) { NSSound.beep() }
+    }
+
+    @objc private func pinHistoryEntry(_ sender: NSMenuItem) {
+        guard let url = sender.representedObject as? URL else { return }
+        if !Pins.show(pngAt: url) { NSSound.beep() }
     }
 
     @objc private func saveHistoryEntry(_ sender: NSMenuItem) {

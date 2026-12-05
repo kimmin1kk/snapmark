@@ -10,7 +10,8 @@ final class OverlayPanel: NSPanel {
 /// 캡처 한 번. 디스플레이마다 오버레이를 하나씩 띄우고, 영역을 고른 화면 하나만 활성으로 남긴다.
 @MainActor
 final class CaptureSession {
-    enum Finish { case copy, save }
+    /// pin의 사각형은 고정 창을 띄울 화면 좌표 (찍은 자리 그대로)
+    enum Finish { case copy, save, pin(CGRect) }
     /// 스크린샷이면 고른 뒤 그 자리에서 표시, 녹화면 고르자마자 녹화 대상으로 넘긴다
     enum Mode { case screenshot, record }
 
@@ -100,6 +101,8 @@ final class CaptureSession {
         switch how {
         case .copy:
             Output.copy(image, scale: scale)
+        case .pin(let frame):
+            Pins.show(image, scale: scale, at: frame)
         case .save:
             do {
                 try Output.save(image, scale: scale)

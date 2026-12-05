@@ -3,6 +3,20 @@
 Each release on GitHub uses its section below as release notes. A tag without a section here fails to release.
 GitHub 릴리스 노트는 아래 각 버전 항목에서 가져옵니다. 여기에 항목이 없는 태그는 배포되지 않습니다.
 
+## v0.15.0
+
+**Pin a capture to the screen.**
+
+- ⌘P (or the pin button on the toolbar) turns the capture into a small window that floats above everything, right where you took it. Keep a design, a number or an error message in view while you work in another app.
+- Drag it to move, scroll or pinch to resize (⌘0 for actual size), double-click or Esc to close. Right-click to copy, save, or make it see-through.
+- **Recent Captures** can pin an older capture too.
+
+**한국어**
+
+- ⌘P(또는 툴바의 핀 버튼)로 찍은 이미지를 찍은 자리에 떠 있는 작은 창으로 고정합니다. 다른 앱에서 일하면서 시안, 숫자, 오류 메시지를 계속 보이게 둘 때 씁니다.
+- 끌어서 옮기고, 스크롤·핀치로 크기를 바꾸고(⌘0은 원래 크기), 더블클릭이나 Esc로 닫습니다. 오른쪽 클릭으로 복사, 저장, 투명도를 고릅니다.
+- **최근 캡처**에서 예전 캡처도 고정할 수 있습니다.
+
 ## v0.14.0
 
 **Export presets.**

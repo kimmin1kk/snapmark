@@ -25,7 +25,7 @@ final class OverlayView: NSView, NSTextFieldDelegate {
     }
 
     private enum Item: Equatable {
-        case tool(Tool), color(Int), picker, undo, save, copy, close
+        case tool(Tool), color(Int), picker, undo, pin, save, copy, close
     }
 
     weak var session: CaptureSession?
@@ -574,6 +574,8 @@ final class OverlayView: NSView, NSTextFieldDelegate {
             finish(.copy)
         case "s":
             finish(.save)
+        case "p":
+            pin()
         case "w":
             session?.cancel()
         default:
@@ -599,6 +601,7 @@ final class OverlayView: NSView, NSTextFieldDelegate {
             commitText()
             undo()
         case .save: finish(.save)
+        case .pin: pin()
         case .copy: finish(.copy)
         case .close: session?.cancel()
         }
@@ -619,6 +622,12 @@ final class OverlayView: NSView, NSTextFieldDelegate {
         annotations = next
         selectedIndex = nil
         needsDisplay = true
+    }
+
+    /// 찍은 자리에 그대로 떠 있는 창으로 고정한다
+    private func pin() {
+        guard let sel = selection, let window else { return }
+        finish(.pin(window.convertToScreen(convert(sel, to: nil))))
     }
 
     private func finish(_ how: CaptureSession.Finish) {
@@ -886,7 +895,7 @@ final class OverlayView: NSView, NSTextFieldDelegate {
         let groups: [[Item]] = [
             Tool.allCases.map { .tool($0) },
             palette.indices.map { .color($0) } + [.picker],
-            [.undo, .close, .save, .copy],
+            [.undo, .close, .pin, .save, .copy],
         ]
         var width = pad * 2
         for (i, g) in groups.enumerated() {
@@ -1002,6 +1011,8 @@ final class OverlayView: NSView, NSTextFieldDelegate {
                 drawSymbol("xmark", in: rect, tint: NSColor(white: 0.2, alpha: 1))
             case .save:
                 drawSymbol("square.and.arrow.down", in: rect, tint: NSColor(white: 0.2, alpha: 1))
+            case .pin:
+                drawSymbol("pin", in: rect, tint: NSColor(white: 0.2, alpha: 1))
             case .copy:
                 drawSymbol("checkmark", in: rect, tint: .controlAccentColor)
             }
@@ -1022,6 +1033,7 @@ final class OverlayView: NSView, NSTextFieldDelegate {
         case .undo: return L("실행 취소  ⌘Z", "Undo  ⌘Z")
         case .close: return L("취소  Esc", "Cancel  Esc")
         case .save: return L("파일로 저장  ⌘S", "Save to file  ⌘S")
+        case .pin: return L("화면에 고정 (떠 있는 창)  ⌘P", "Pin to screen (floating)  ⌘P")
         case .copy: return L("클립보드에 복사  ↩", "Copy to clipboard  ↩")
         }
     }
