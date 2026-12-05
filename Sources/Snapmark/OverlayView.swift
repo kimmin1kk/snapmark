@@ -18,6 +18,8 @@ final class OverlayView: NSView, NSTextFieldDelegate {
         case moveAnnotation(index: Int, start: CGPoint, original: Annotation, before: [Annotation])
         /// 선택 영역 테두리 손잡이를 끄는 중
         case resize(handle: Geometry.Handle, original: CGRect)
+        /// 고른 상자 도형(사각형·원·모자이크)의 손잡이를 끄는 중
+        case resizeAnnotation(index: Int, handle: Geometry.Handle, original: CGRect, before: [Annotation])
         /// 툴바 아래 크기 슬라이더를 끄는 중
         case slider
     }
@@ -46,7 +48,9 @@ final class OverlayView: NSView, NSTextFieldDelegate {
     private var undoStack: [[Annotation]] = []
     private var redoStack: [[Annotation]] = []
     /// 도구 없이 클릭해 고른 주석. 고르면 색·크기·서체를 바꾸면 그 주석에 적용되고 ⌫로 지운다
-    private var selectedIndex: Int? { didSet { if selectedIndex != oldValue { propertyUndoPushed = false } } }
+    private var selectedIndex: Int? { didSet { if selectedIndex != oldValue { propertyUndoPushed = false; justDrawn = false } } }
+    /// 방금 그려서 저절로 고른 상태 (Esc는 고르기를 풀지 않고 예전처럼 캡처를 닫는다)
+    private var justDrawn = false
     /// 고른 주석의 색·크기를 바꿀 때 실행 취소 기록은 한 번만 남긴다 (슬라이더를 끌 때 수십 개 쌓이지 않게)
     private var propertyUndoPushed = false
     private var tool: Tool?
@@ -157,6 +161,17 @@ final class OverlayView: NSView, NSTextFieldDelegate {
         needsDisplay = true
     }
 
+    /// 고른 상자 도형의 손잡이 가운데 p 근처의 것
+    private func annotationHandle(at p: CGPoint) -> (index: Int, handle: Geometry.Handle, rect: CGRect)? {
+        guard phase == .editing, textField == nil, let i = selectedIndex, annotations.indices.contains(i),
+              let r = annotations[i].boxRect else { return nil }
+        guard let h = Geometry.Handle.allCases.first(where: {
+            let q = Geometry.handlePoint($0, of: r)
+            return abs(q.x - p.x) <= 6 && abs(q.y - p.y) <= 6
+        }) else { return nil }
+        return (i, h, r)
+    }
+
     /// p 근처의 선택 영역 손잡이
     private func handle(at p: CGPoint) -> Geometry.Handle? {
         guard phase == .editing, textField == nil, let sel = selection else { return nil }
@@ -238,10 +253,14 @@ final class OverlayView: NSView, NSTextFieldDelegate {
     private func updateCursor(at p: CGPoint) {
         if phase == .editing, toolbarHit(p) != nil || toolbarLayout()?.strip?.contains(p) == true {
             NSCursor.arrow.set()
+        } else if let a = annotationHandle(at: p) {
+            resizeCursor(for: a.handle).set()
         } else if let h = handle(at: p) {
             resizeCursor(for: h).set()
         } else if phase == .editing, tool == nil, annotationIndex(at: p, in: annotations) != nil {
             NSCursor.pointingHand.set()
+        } else if phase == .editing, let tool, boxAnnotationIndex(at: p, in: annotations, tool: tool) != nil {
+            NSCursor.openHand.set()
         } else if phase == .editing, tool == nil, selection?.contains(p) == true {
             NSCursor.openHand.set()
         } else if phase == .editing, tool == .text, selection?.contains(p) == true {
@@ -299,6 +318,12 @@ final class OverlayView: NSView, NSTextFieldDelegate {
 
         case .editing:
             guard let sel = selection else { return }
+            // 고른 상자 도형의 손잡이: 도형 크기 바꾸기 (영역 손잡이보다 먼저)
+            if let (i, h, r) = annotationHandle(at: p) {
+                drag = .resizeAnnotation(index: i, handle: h, original: r, before: annotations)
+                needsDisplay = true
+                return
+            }
             // 선택 영역 테두리 손잡이: 영역 크기 바꾸기
             if let h = handle(at: p) {
                 drag = .resize(handle: h, original: sel)
@@ -316,8 +341,9 @@ final class OverlayView: NSView, NSTextFieldDelegate {
                 finish(.copy)
                 return
             }
-            // 도구 없이 이미 그린 주석을 누르면 고르고, 끌면 옮긴다
-            if tool == nil, let i = annotationIndex(at: p, in: annotations) {
+            // 도구 없이 이미 그린 주석을 누르거나, 상자 도구를 켠 채 같은 도구로 그린 상자 안을 누르면 고르고, 끌면 옮긴다
+            let hit = tool.map { boxAnnotationIndex(at: p, in: annotations, tool: $0) } ?? annotationIndex(at: p, in: annotations)
+            if let i = hit {
                 select(i)
                 drag = .moveAnnotation(index: i, start: p, original: annotations[i], before: annotations)
                 NSCursor.closedHand.set()
@@ -385,6 +411,9 @@ final class OverlayView: NSView, NSTextFieldDelegate {
             annotations[i] = original.offsetBy(dx: p.x - start.x, dy: p.y - start.y)
         case .resize(let h, let original):
             selection = Geometry.resize(original, handle: h, to: p).intersection(bounds)
+        case .resizeAnnotation(let i, let h, let original, _):
+            guard annotations.indices.contains(i), let sel = selection else { return }
+            annotations[i].boxRect = Geometry.resize(original, handle: h, to: Geometry.clamp(p, to: sel), minSize: 4)
         case .move(let start, let original):
             var moved = original.offsetBy(dx: p.x - start.x, dy: p.y - start.y)
             moved.origin.x = min(max(moved.minX, 0), bounds.width - moved.width)
@@ -429,10 +458,17 @@ final class OverlayView: NSView, NSTextFieldDelegate {
             if let d = draft, d.isMeaningful {
                 pushUndo()
                 annotations.append(d)
+                // 상자 도형은 바로 골라 두어 손잡이로 크기를 바꾸고 안을 끌어 옮길 수 있게 한다
+                if d.boxRect != nil {
+                    select(annotations.count - 1)
+                    justDrawn = true
+                }
             }
         case .moveAnnotation(let i, _, let original, let before):
             // 실제로 옮겼을 때만 실행 취소 기록
             if annotations.indices.contains(i), annotations[i] != original { pushUndo(before) }
+        case .resizeAnnotation(let i, _, let original, let before):
+            if annotations.indices.contains(i), annotations[i].boxRect != original { pushUndo(before) }
         case .move, .resize:
             break
         case .slider:
@@ -492,7 +528,7 @@ final class OverlayView: NSView, NSTextFieldDelegate {
             if fontListOpen {
                 fontListOpen = false
                 needsDisplay = true
-            } else if selectedIndex != nil {
+            } else if selectedIndex != nil, !justDrawn {
                 select(nil)
             } else {
                 session?.cancel()
@@ -1212,6 +1248,18 @@ final class OverlayView: NSView, NSTextFieldDelegate {
                 outline.setLineDash([5, 3], count: 2, phase: 5)
                 NSColor.controlAccentColor.setStroke()
                 outline.stroke()
+                // 상자 도형은 손잡이 8개 (끌어서 크기 바꾸기)
+                if let r = a.boxRect, textField == nil {
+                    for h in Geometry.Handle.allCases {
+                        let q = Geometry.handlePoint(h, of: r)
+                        let dot = NSBezierPath(rect: CGRect(x: q.x - 3.5, y: q.y - 3.5, width: 7, height: 7))
+                        NSColor.white.setFill()
+                        dot.fill()
+                        dot.lineWidth = 1.5
+                        NSColor.controlAccentColor.setStroke()
+                        dot.stroke()
+                    }
+                }
             }
             ctx.restoreGState()
         }

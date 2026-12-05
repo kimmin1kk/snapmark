@@ -177,7 +177,8 @@ The global shortcuts <kbd>⌥</kbd> <kbd>A</kbd>, <kbd>⌥</kbd> <kbd>⇧</kbd> 
 
 </div>
 
-Press a tool key again (or <kbd>V</kbd>) to put the tool down. With no tool, click a shape you drew to select it: drag to move it, change its color or size from the toolbar, number keys, <kbd>[</kbd> <kbd>]</kbd> or scrolling, and press <kbd>⌫</kbd> to delete it. Dragging elsewhere inside the selection moves the selection. Undo covers all of these.
+Press a tool key again (or <kbd>V</kbd>) to put the tool down. With no tool, click a shape you drew to select it: drag to move it, change its color or size from the toolbar, number keys, <kbd>[</kbd> <kbd>]</kbd> or scrolling, and press <kbd>⌫</kbd> to delete it. Dragging elsewhere inside the selection moves the selection. Undo covers all of these.<br>
+Rectangles, ellipses and mosaics don't need the tool put down: one you just drew stays selected with eight handles to resize it, and with the same tool still on, dragging inside one moves it instead of drawing a new one.
 
 <div align="center">
 

@@ -260,3 +260,32 @@ extension Annotation {
 public func annotationIndex(at p: CGPoint, in annotations: [Annotation]) -> Int? {
     annotations.indices.reversed().first { annotations[$0].hitTest(p) }
 }
+
+extension Annotation {
+    /// 사각형으로 정해지는 도형(사각형·원·모자이크)의 영역. 손잡이로 크기를 바꿀 때 쓴다
+    public var boxRect: CGRect? {
+        get {
+            switch shape {
+            case .rectangle(let r), .ellipse(let r), .mosaic(let r): return r
+            default: return nil
+            }
+        }
+        set {
+            guard let r = newValue?.standardized else { return }
+            switch shape {
+            case .rectangle: shape = .rectangle(r)
+            case .ellipse: shape = .ellipse(r)
+            case .mosaic: shape = .mosaic(r)
+            default: break
+            }
+        }
+    }
+}
+
+/// 이 도구로 그린 상자 도형 가운데 p를 안에 품은 맨 위의 것.
+/// 도구를 켠 채로 그 안을 누르면 새로 그리지 않고 옮기게 한다 (다른 도구의 도형 위에는 그대로 그린다)
+public func boxAnnotationIndex(at p: CGPoint, in annotations: [Annotation], tool: Tool) -> Int? {
+    annotations.indices.reversed().first {
+        annotations[$0].tool == tool && (annotations[$0].boxRect?.contains(p) ?? false)
+    }
+}

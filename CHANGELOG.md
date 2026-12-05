@@ -3,6 +3,20 @@
 Each release on GitHub uses its section below as release notes. A tag without a section here fails to release.
 GitHub 릴리스 노트는 아래 각 버전 항목에서 가져옵니다. 여기에 항목이 없는 태그는 배포되지 않습니다.
 
+## v0.13.0
+
+**Move and resize boxes and mosaics without putting the tool down.**
+
+- A rectangle, ellipse or mosaic you just drew stays selected, with eight handles to resize it. Change its color or size right away, or press ⌫ to delete it. Esc still closes the capture.
+- With the same tool still on, drag inside one you drew to move it instead of drawing a new one. Other tools keep drawing on top, so you can still put a mosaic inside a box.
+- Select any of them later (with no tool, or the same tool) to get the handles back.
+
+**한국어**
+
+- 방금 그린 사각형, 원, 모자이크는 골라진 채로 손잡이 8개가 생겨 크기를 바꿀 수 있습니다. 바로 색·굵기를 바꾸거나 ⌫로 지울 수 있고, Esc는 예전처럼 캡처를 닫습니다.
+- 같은 도구를 켠 채로 그린 도형 안을 끌면 새로 그리지 않고 옮겨집니다. 다른 도구는 그 위에 그대로 그려지므로 사각형 안에 모자이크를 넣을 수 있습니다.
+- 나중에 다시 고르면(도구 없이, 또는 같은 도구로) 손잡이가 다시 생깁니다.
+
 ## v0.12.0
 
 **Caption styles.**
