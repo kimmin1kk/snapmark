@@ -3,6 +3,20 @@
 Each release on GitHub uses its section below as release notes. A tag without a section here fails to release.
 GitHub 릴리스 노트는 아래 각 버전 항목에서 가져옵니다. 여기에 항목이 없는 태그는 배포되지 않습니다.
 
+## v0.16.0
+
+**Scrolling capture.**
+
+- Select an area and press **S** (or the new scroll button on the toolbar). The overlay steps aside and leaves a red frame; scroll down inside it and Snapmark stitches each new part into one tall image. A header or footer that stays put is kept once, not repeated.
+- **Auto** scrolls the area for you and stops at the end (needs Accessibility permission). Scrolling too fast or back up is skipped, with a hint to go slower.
+- ↩ copies, ⌘S saves, Esc cancels. The result also goes to **Recent Captures**.
+
+**한국어**
+
+- 영역을 고르고 **S**(또는 툴바의 새 스크롤 버튼)를 누르면 오버레이가 비키고 빨간 테두리만 남습니다. 그 안을 아래로 스크롤하면 새로 보이는 부분을 이어 붙여 긴 한 장으로 만듭니다. 고정된 머리글·바닥글은 반복하지 않고 한 번만 넣습니다.
+- **자동**은 대신 스크롤하고 끝에 닿으면 멈춥니다(손쉬운 사용 권한 필요). 너무 빨리 넘기거나 위로 올린 부분은 건너뛰고 천천히 하라고 알려 줍니다.
+- ↩ 복사, ⌘S 저장, Esc 취소. 결과는 **최근 캡처**에도 남습니다.
+
 ## v0.15.0
 
 **Pin a capture to the screen.**

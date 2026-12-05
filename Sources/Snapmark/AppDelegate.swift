@@ -527,7 +527,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func startCapture(mode: CaptureSession.Mode) {
         // 이미 캡처 중이거나 녹화 중이면 무시
-        guard session == nil, !capturing, !isRecording else { return }
+        guard session == nil, !capturing, !isRecording, !ScrollCapture.isRunning else { return }
         guard CGPreflightScreenCaptureAccess() else {
             CGRequestScreenCaptureAccess()
             let alert = NSAlert()

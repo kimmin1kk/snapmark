@@ -25,7 +25,7 @@ final class OverlayView: NSView, NSTextFieldDelegate {
     }
 
     private enum Item: Equatable {
-        case tool(Tool), color(Int), picker, undo, pin, save, copy, close
+        case tool(Tool), color(Int), picker, undo, scroll, pin, save, copy, close
     }
 
     weak var session: CaptureSession?
@@ -547,6 +547,9 @@ final class OverlayView: NSView, NSTextFieldDelegate {
         if let t = Tool.forShortcut(key) {
             select(nil)
             tool = (tool == t) ? nil : t
+        } else if key == "s" {
+            startScroll()
+            return
         } else if key == "v" {
             // 고르기 모드: 도구를 끄고 이미 그린 주석을 누르면 고른다
             tool = nil
@@ -602,6 +605,7 @@ final class OverlayView: NSView, NSTextFieldDelegate {
             undo()
         case .save: finish(.save)
         case .pin: pin()
+        case .scroll: startScroll()
         case .copy: finish(.copy)
         case .close: session?.cancel()
         }
@@ -622,6 +626,13 @@ final class OverlayView: NSView, NSTextFieldDelegate {
         annotations = next
         selectedIndex = nil
         needsDisplay = true
+    }
+
+    /// 스크롤 캡처로 넘어간다 (그려 둔 도형은 쓰지 않는다)
+    private func startScroll() {
+        guard let sel = selection, sel.width >= 20, sel.height >= 40 else { return }
+        commitText()
+        session?.startScrollCapture(rect: sel, shot: shot)
     }
 
     /// 찍은 자리에 그대로 떠 있는 창으로 고정한다
@@ -895,7 +906,7 @@ final class OverlayView: NSView, NSTextFieldDelegate {
         let groups: [[Item]] = [
             Tool.allCases.map { .tool($0) },
             palette.indices.map { .color($0) } + [.picker],
-            [.undo, .close, .pin, .save, .copy],
+            [.undo, .close, .scroll, .pin, .save, .copy],
         ]
         var width = pad * 2
         for (i, g) in groups.enumerated() {
@@ -1013,6 +1024,8 @@ final class OverlayView: NSView, NSTextFieldDelegate {
                 drawSymbol("square.and.arrow.down", in: rect, tint: NSColor(white: 0.2, alpha: 1))
             case .pin:
                 drawSymbol("pin", in: rect, tint: NSColor(white: 0.2, alpha: 1))
+            case .scroll:
+                drawSymbol("arrow.down.document", in: rect, tint: NSColor(white: 0.2, alpha: 1))
             case .copy:
                 drawSymbol("checkmark", in: rect, tint: .controlAccentColor)
             }
@@ -1034,6 +1047,7 @@ final class OverlayView: NSView, NSTextFieldDelegate {
         case .close: return L("취소  Esc", "Cancel  Esc")
         case .save: return L("파일로 저장  ⌘S", "Save to file  ⌘S")
         case .pin: return L("화면에 고정 (떠 있는 창)  ⌘P", "Pin to screen (floating)  ⌘P")
+        case .scroll: return L("스크롤 캡처 (긴 화면 이어 찍기)  S", "Scrolling capture (stitch a long page)  S")
         case .copy: return L("클립보드에 복사  ↩", "Copy to clipboard  ↩")
         }
     }

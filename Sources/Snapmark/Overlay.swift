@@ -87,6 +87,12 @@ final class CaptureSession {
 
     func cancel() { close() }
 
+    /// 스크롤 캡처: 오버레이를 닫고 고른 영역에 테두리만 남겨 스크롤하는 동안 이어 찍는다
+    func startScrollCapture(rect: CGRect, shot: DisplayShot) {
+        close()
+        ScrollCapture.start(displayID: shot.displayID, displayFrame: shot.frame, rect: rect)
+    }
+
     /// 녹화 모드: 고른 영역(창이면 그 창)을 녹화 대상으로 넘기고 오버레이를 닫는다
     func chooseRecordTarget(rect: CGRect, windowID: CGWindowID?, shot: DisplayShot) {
         let target = RecordTarget(displayID: shot.displayID, displayFrame: shot.frame, rect: rect, windowID: windowID)

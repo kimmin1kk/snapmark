@@ -72,6 +72,9 @@ Needs Xcode 26 or later. `UNIVERSAL=1` builds for Apple Silicon and Intel.
   Click to take that window only. Windows stacked on top of it are left out.<br>
   Drag to take an area; hold <kbd>⇧</kbd> for a square.
 
+- **Long pages in one shot.**<br>
+  Select an area and press <kbd>S</kbd> (or the scroll button): the overlay steps aside, leaving a frame. Scroll down inside it and Snapmark stitches what comes into view into one tall image, keeping a fixed header and footer only once. **Auto** scrolls for you (needs Accessibility permission). <kbd>↩</kbd> copies, <kbd>⌘</kbd> <kbd>S</kbd> saves.
+
 - **Mark it up in place.**<br>
   The toolbar sticks to your selection: rectangle, ellipse, arrow, line, pen, mosaic, text.<br>
   One key per tool, <kbd>1</kbd>–<kbd>6</kbd> for preset colors, <kbd>⇧</kbd> snaps lines to 45° and shapes to squares.<br>
@@ -152,7 +155,7 @@ Needs Xcode 26 or later. `UNIVERSAL=1` builds for Apple Silicon and Intel.
 
 - **Nothing leaves your Mac.** <a id="privacy"></a><br>
   No analytics, no account, and nothing is uploaded. Auto captions run on-device; the first time you use a language, macOS downloads its speech model.<br>
-  Permissions: screen recording, the microphone if you record your voice, and speech recognition for auto captions.
+  Permissions: screen recording, the microphone if you record your voice, and speech recognition for auto captions, and Accessibility only if you use auto scroll in scrolling capture.
 
 <br>
 
@@ -169,6 +172,7 @@ The global shortcuts <kbd>⌥</kbd> <kbd>A</kbd>, <kbd>⌥</kbd> <kbd>⇧</kbd> 
 | drag | Area | <kbd>A</kbd> | Arrow | double-click | Copy |
 | drag inside | Move selection | <kbd>L</kbd> | Line | <kbd>⌘</kbd> <kbd>S</kbd> | Save PNG |
 | <kbd>⇧</kbd> | Square / 45° | <kbd>M</kbd> | Mosaic | <kbd>⌘</kbd> <kbd>Z</kbd> | Undo |
+| <kbd>S</kbd> | Scrolling capture | | | | |
 | edge dots | Resize selection | <kbd>P</kbd> | Pen (freehand) | <kbd>⌘</kbd> <kbd>P</kbd> | Pin to screen |
 | | | <kbd>V</kbd> | Select (no tool) | | |
 | | | <kbd>⌫</kbd> | Delete the selected shape | | |
@@ -242,6 +246,7 @@ What changed in each release: [CHANGELOG.md](CHANGELOG.md).
 - [x] Custom global shortcuts
 - [x] Recent captures history
 - [x] Pin a capture to the screen
+- [x] Scrolling capture
 - [x] English and Korean UI (follows the system, or pick one under **Language** in the menu)
 - [x] Screen recording with system audio and microphone
 - [x] Editor: split, delete, trim, per-clip speed, undo
