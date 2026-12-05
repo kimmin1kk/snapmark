@@ -324,7 +324,7 @@ public enum FrameCompositor {
             var setting = CTParagraphStyleSetting(spec: .alignment, valueSize: MemoryLayout<CTTextAlignment>.size, value: raw.baseAddress!)
             return CTParagraphStyleCreate(&setting, 1)
         }
-        var attributes: [NSAttributedString.Key: Any] = [
+        let attributes: [NSAttributedString.Key: Any] = [
             NSAttributedString.Key(kCTFontAttributeName as String): font,
             NSAttributedString.Key(kCTForegroundColorAttributeName as String): o.color.cgColor,
             NSAttributedString.Key(kCTParagraphStyleAttributeName as String): paragraph,
@@ -334,12 +334,19 @@ public enum FrameCompositor {
         generator.text = NSAttributedString(string: text, attributes: attributes)
         guard var image = generator.outputImage, image.extent.width > 0 else { return nil }
         if o.outline {
-            // 테두리만 그린 글자(양수 = 선만, 값은 글자 크기의 %)를 깔고 그 위에 글자를 얹는다
-            attributes[NSAttributedString.Key(kCTStrokeWidthAttributeName as String)] = 16.0
-            attributes[NSAttributedString.Key(kCTStrokeColorAttributeName as String)] = CGColor(srgbRed: 0, green: 0, blue: 0, alpha: 0.9)
-            generator.text = NSAttributedString(string: text, attributes: attributes)
-            if let stroke = generator.outputImage {
-                image = image.composited(over: stroke)
+            // 글자 모양을 검게 칠해 바깥으로 넓힌 것을 깔고 그 위에 글자를 얹는다
+            // (CoreText 선 속성은 macOS 버전에 따라 이 생성기에서 그려지지 않는다)
+            let black = CIFilter.colorMatrix()
+            black.inputImage = image
+            black.rVector = CIVector(x: 0, y: 0, z: 0, w: 0)
+            black.gVector = CIVector(x: 0, y: 0, z: 0, w: 0)
+            black.bVector = CIVector(x: 0, y: 0, z: 0, w: 0)
+            black.aVector = CIVector(x: 0, y: 0, z: 0, w: 0.9)
+            let grow = CIFilter.morphologyMaximum()
+            grow.inputImage = black.outputImage
+            grow.radius = Float(max(1, fontSize * 0.07))
+            if let edge = grow.outputImage {
+                image = image.composited(over: edge)
             }
         }
         image = image.transformed(by: CGAffineTransform(translationX: -image.extent.minX, y: -image.extent.minY))
