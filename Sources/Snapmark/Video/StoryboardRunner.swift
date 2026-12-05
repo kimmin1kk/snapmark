@@ -44,12 +44,18 @@ struct Storyboard: Decodable {
         var resign: Bool?
         var wait: Double?
         var seconds: Double?
+        /// 커서 아래 창을 이만큼(포인트, 양수 = 아래로) 마우스 휠로 부드럽게 스크롤한다. 키 입력과 달리 앞에 있는 앱과 상관없다
+        var scroll: Double?
     }
 
     var stage: Bool?
     /// true면 녹화하지 않고 무대만 dryRunSeconds초 띄운다 (좌표를 정하려고 화면을 찍을 때)
     var dryRun: Bool?
     var dryRunSeconds: Double?
+    /// false면 녹화 없이 동작만 한다 (로그인처럼 영상에 남기면 안 되는 준비 단계)
+    var record: Bool?
+    /// false면 녹화 폴더(project.json)만 남기고 demo.mp4·gif는 만들지 않는다 (나중에 여러 녹화를 엮을 때)
+    var export: Bool?
     var coords: String?
     var region: [Double]?
     var aspect: AspectRatio?
@@ -131,6 +137,12 @@ final class StoryboardRunner {
         defer {
             NSPasteboard.general.clearContents()
             if !savedClipboard.isEmpty { NSPasteboard.general.writeObjects(savedClipboard) }
+        }
+        // 클립보드를 되돌린 뒤에 끝나도록 defer 다음에 둔다 (붙여 넣은 비밀번호가 남지 않게)
+        if board.record == false {
+            for step in board.steps { for action in step.actions { await perform(action) } }
+            print("done (not recorded)")
+            return 0
         }
         // 영상 속 녹화가 마이크 권한을 묻지 않게 잠시 끈다 (끝나면 되돌린다)
         let micKey = "recordMicrophone"
@@ -239,6 +251,10 @@ final class StoryboardRunner {
                                              size: 0.075, position: CGPoint(x: 0.5, y: 0.5)))
         }
         RecordingStore.save(project, to: RecordingStore.projectURL(in: folder))
+        if board.export == false {
+            print("project \(folder.path)")
+            return 0
+        }
 
         let out = board.output.map { URL(fileURLWithPath: ($0 as NSString).expandingTildeInPath, isDirectory: true) } ?? folder
         try? FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
@@ -284,6 +300,22 @@ final class StoryboardRunner {
             post(.leftMouseUp, at: to)
             try? await Task.sleep(for: .milliseconds(150))
         }
+        if let amount = a.scroll {
+            // seconds 동안 60분의 1초마다 나눠 보낸다
+            let n = max(1, Int(((a.seconds ?? 0.6) * 60).rounded()))
+            var sent = 0.0
+            for i in 1...n {
+                let target = amount * Double(i) / Double(n)
+                let delta = Int32((target - sent).rounded())
+                sent += Double(delta)
+                if delta != 0, let e = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: -delta, wheel2: 0, wheel3: 0) {
+                    e.location = cursor
+                    e.post(tap: .cghidEventTap)
+                }
+                try? await Task.sleep(for: .milliseconds(16))
+            }
+            try? await Task.sleep(for: .milliseconds(200))
+        }
         if let k = a.keys {
             if Self.isGlobalShortcut(k) || canType() {
                 press(Self.isGlobalShortcut(k) ? Self.resolvedCombo(k) : k)
@@ -300,6 +332,9 @@ final class StoryboardRunner {
             let pb = NSPasteboard.general
             pb.clearContents()
             pb.setString(text, forType: .string)
+            // 클립보드 기록 앱이 남기지 않게 (비밀번호를 붙여 넣을 때도 쓴다)
+            pb.setString("", forType: NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType"))
+            pb.setString("", forType: NSPasteboard.PasteboardType("org.nspasteboard.TransientType"))
             press("cmd+a"); try? await Task.sleep(for: .milliseconds(150))
             press("cmd+v"); try? await Task.sleep(for: .milliseconds(250))
         }

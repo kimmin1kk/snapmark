@@ -59,6 +59,8 @@ Snapmark records a region of the screen while it plays the storyboard's steps wi
 | `outro` | Text shown large for the last 2 seconds |
 | `output` | Folder for `demo.mp4` (1080p) and `demo.gif` (720p). Default: the recording folder in `~/Movies/Snapmark` |
 | `allowKeysTo` | Bundle IDs of apps that may receive key presses. Keys are never sent to any other app; Snapmark's own windows and its global shortcuts are always allowed. |
+| `record` | `false` runs the steps without recording: signing in, setting up a page, anything that must not be on video. Pasted text is marked so clipboard managers skip it, and the clipboard is restored afterwards |
+| `export` | `false` keeps only the recording folder (`project.json` with one caption per step as time markers) and skips `demo.mp4`/`demo.gif`, for takes you will stitch together later |
 | `dryRun`, `dryRunSeconds` | Show the stage only (no recording, no input) so you can screenshot it and pick coordinates |
 | `steps[].caption` | Caption shown while the step runs |
 | `steps[].zoom` | Zoom scale that follows the cursor during the step, e.g. `1.6` |
@@ -69,6 +71,7 @@ Snapmark records a region of the screen while it plays the storyboard's steps wi
 | `{"move": [x, y], "seconds": 0.6}` | Glide the cursor there |
 | `{"click": [x, y]}` | Glide, then click |
 | `{"drag": [[x1, y1], [x2, y2]], "seconds": 0.8}` | Press, glide, release |
+| `{"scroll": 400, "seconds": 1.5}` | Scroll the window under the cursor by that many points (positive = down) with the mouse wheel. Works whatever app is in front, unlike key presses, so use it for web pages |
 | `{"keys": "opt+shift+r"}` | Press a key with modifiers: `cmd`, `opt`, `shift`, `ctrl` + a letter, digit, `[`, `]`, `return`, `esc`, `space`, `tab`, `delete`, `left`, `right`, `up`, `down` |
 | `{"paste": "text"}` | Replace the focused field's text via the clipboard (⌘A, ⌘V). Use this for anything but plain ASCII: typing through an input method such as Korean is unreliable |
 | `{"type": "text"}` | Type character by character (plain ASCII) |
