@@ -145,7 +145,7 @@ Rules that keep a hand-written project valid:
 - A recording asset may have `"micPath": "mic.m4a"` (the microphone, recorded separately). It follows the clip's cuts and speed; set its level with `clips[].micVolume` (0–2), while `clips[].volume` is the system audio in the video file.
 - Recordings made with **Redraw Cursor** on have `"cursorOverlay": true` on their asset: the video has no cursor, and `cursor` (`{ "visible": true, "size": 1.5, "smoothing": 0.5 }`, size 0.5–4, smoothing 0–1) draws an arrow from `cursor.json`.
 - `clickEffect` is `{ "enabled": true, "color": { "r": 1, "g": 0.47, "b": 0.36, "a": 1 }, "size": 0.035 }`: a ripple at each recorded click (recordings only; `size` is a fraction of the video's short side). New recordings have it on; hand-written projects default to off.
-- `texts[].boxed` puts a translucent box behind the text; `texts[].outline` draws a black outline around the letters instead, readable without a box.
+- `texts[].boxed` puts a translucent box behind the text; `texts[].outline` draws a black outline around the letters instead, readable without a box. `texts[].boxOpacity` (0–1, default 0.55) darkens the box; frames blend in linear light, so a dark box over a white page needs about 0.95 or more.
 - `captionStyle` is the look of auto captions: `{ "id": "classic", "name": "", "size": 0.045, "color": {…}, "boxed": true, "outline": false, "y": 0.88 }` plus an optional `fontName`. `--captions` uses it for new captions. Built-in looks in the editor: classic (box), bold yellow (outline), minimal (outline), top title.
 - `look.background` is `{ "none": {} }`, `{ "gradient": { "_0": 0…7 } }` or `{ "solid": { "_0": { "r": 1, "g": 1, "b": 1, "a": 1 } } }`.
 

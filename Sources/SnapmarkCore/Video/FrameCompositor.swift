@@ -354,7 +354,7 @@ public enum FrameCompositor {
         if o.boxed {
             let pad = fontSize * 0.35
             let box = CGRect(x: -pad, y: -pad * 0.7, width: image.extent.width + pad * 2, height: image.extent.height + pad * 1.4)
-            image = image.composited(over: roundedRect(box, radius: fontSize * 0.3, color: CIColor(red: 0, green: 0, blue: 0, alpha: 0.55)))
+            image = image.composited(over: roundedRect(box, radius: fontSize * 0.3, color: CIColor(red: 0, green: 0, blue: 0, alpha: CGFloat(min(max(o.boxOpacity ?? 0.55, 0), 1)))))
             image = image.transformed(by: CGAffineTransform(translationX: -image.extent.minX, y: -image.extent.minY))
         }
         let cx = o.position.x * canvas.width

@@ -195,6 +195,8 @@ public struct TextOverlay: Codable, Equatable, Identifiable {
     public var isAutoCaption: Bool
     /// 글자 둘레에 검은 테두리 (상자 없이도 밝은 화면에서 읽히게)
     public var outline: Bool
+    /// 상자의 불투명도 (없으면 0.55). 밝은 화면 위의 큰 강조 문구는 더 진하게
+    public var boxOpacity: Double?
 
     public init(id: UUID = UUID(), text: String, at: Double, duration: Double = 3, fontName: String? = nil,
                 size: Double = 0.06, color: RGBA = .white, position: CGPoint = CGPoint(x: 0.5, y: 0.85), boxed: Bool = true,
@@ -204,7 +206,7 @@ public struct TextOverlay: Codable, Equatable, Identifiable {
         self.isAutoCaption = isAutoCaption; self.outline = outline
     }
 
-    private enum CodingKeys: String, CodingKey { case id, text, at, duration, fontName, size, color, position, boxed, isAutoCaption, outline }
+    private enum CodingKeys: String, CodingKey { case id, text, at, duration, fontName, size, color, position, boxed, isAutoCaption, outline, boxOpacity }
     public init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
         let base = TextOverlay(text: "", at: 0)
@@ -219,6 +221,7 @@ public struct TextOverlay: Codable, Equatable, Identifiable {
         boxed = try c.decodeIfPresent(Bool.self, forKey: .boxed) ?? base.boxed
         isAutoCaption = try c.decodeIfPresent(Bool.self, forKey: .isAutoCaption) ?? false
         outline = try c.decodeIfPresent(Bool.self, forKey: .outline) ?? false
+        boxOpacity = try c.decodeIfPresent(Double.self, forKey: .boxOpacity)
     }
 
     public var end: Double { at + duration }
