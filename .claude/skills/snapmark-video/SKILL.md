@@ -30,7 +30,7 @@ Binary: `/Applications/Snapmark.app/Contents/MacOS/Snapmark` (Homebrew) or `~/Ap
 1. Collect the media paths. Leave `duration`/`width`/`height` as 0; Snapmark fills them.
 2. Write `project.json` in a new folder, following the rules in the doc (UUID ids, times in seconds, positions as fractions).
 3. `Snapmark --export <folder> --format mp4 --resolution 1080p`, then review frames.
-4. Tell the user they can open the folder in Snapmark's editor (menu: Open Recording to Edit…) to fine-tune.
+4. Tell the user they can open the folder in Snapmark's editor (menu: Open Video to Edit…, or Recent Videos) to fine-tune.
 
 ## Never
 

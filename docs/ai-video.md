@@ -98,7 +98,7 @@ Snapmark's own shortcuts work inside a storyboard: `opt+a` captures, `opt+shift+
 
 ## B. Timeline as data
 
-The editor saves everything in `project.json`. An agent can write that file directly and render it, with no clicking at all. Open the folder in the editor afterwards to fine-tune by hand (menu **Open Recording to Edit…**).
+The editor saves everything in `project.json`. An agent can write that file directly and render it, with no clicking at all. Open the folder in the editor afterwards to fine-tune by hand (menu **Open Video to Edit…** or **Recent Videos**).
 
 ```json
 {

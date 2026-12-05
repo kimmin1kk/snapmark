@@ -213,7 +213,7 @@ Shortcuts are read by key position, so they work with any input source (for exam
 ## Troubleshooting
 
 - **<kbd>⌥</kbd> <kbd>A</kbd>, <kbd>⌥</kbd> <kbd>⇧</kbd> <kbd>R</kbd> or <kbd>⌥</kbd> <kbd>⇧</kbd> <kbd>P</kbd> does nothing.** Another app (iShot, for example) already owns the shortcut. Quit it or change its shortcut, then choose **Register Shortcuts Again** from the Snapmark menu.
-- **Where are my recordings?** Each recording is a folder in `~/Movies/Snapmark` (change it under **Save Location** in the menu; existing recordings stay where they are) with the raw `recording.mov` (screen and system audio), `mic.m4a` (your microphone, when it was on), `cursor.json` (cursor and clicks) and `project.json` (your edits). Exports land next to them. Reopen one with **Open Recording to Edit…** in the menu.
+- **Where are my recordings?** Each recording is a folder in `~/Movies/Snapmark` (change it under **Save Location** in the menu; existing recordings stay where they are) with the raw `recording.mov` (screen and system audio), `mic.m4a` (your microphone, when it was on), `cursor.json` (cursor and clicks) and `project.json` (your edits). Exports land next to them. Reopen one from **Recent Videos** or **Open Video to Edit…** in the menu. To edit without recording, choose **New Video Edit…** and bring in your own clips.
 - **Screen recording is on in System Settings, but capture still fails.** The app was rebuilt with a different signature, and macOS keeps the permission tied to the old build. Run `scripts/setup-signing.sh` once so every build is signed with the same local certificate, rebuild, then run `tccutil reset ScreenCapture dev.snapmark.app`, reopen Snapmark and allow it again.
 - **Start at login.** Toggle **Open at Login** in the Snapmark menu.
 

@@ -186,7 +186,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                                "Records the cursor separately and redraws it in the editor, so you can enlarge and smooth it. It is always drawn as an arrow.")
             menu.addItem(cursor)
 
-            let open = NSMenuItem(title: L("녹화 열어서 편집…", "Open Recording to Edit…"), action: #selector(openRecording), keyEquivalent: "")
+            let newVideo = NSMenuItem(title: L("새 영상 편집…", "New Video Edit…"), action: #selector(newVideoEdit), keyEquivalent: "")
+            newVideo.target = self
+            newVideo.toolTip = L("녹화 없이 빈 편집기를 엽니다. 영상·이미지·음악을 가져와 편집하세요.", "Opens an empty editor. Bring in videos, images and music to edit.")
+            menu.addItem(newVideo)
+
+            // 최근 녹화·편집을 바로 연다
+            let recent = RecordingStore.recent()
+            if !recent.isEmpty {
+                let item = NSMenuItem(title: L("최근 영상", "Recent Videos"), action: nil, keyEquivalent: "")
+                let sub = NSMenu()
+                for folder in recent {
+                    let entry = NSMenuItem(title: folder.lastPathComponent, action: #selector(openRecentVideo(_:)), keyEquivalent: "")
+                    entry.target = self
+                    entry.representedObject = folder
+                    sub.addItem(entry)
+                }
+                item.submenu = sub
+                menu.addItem(item)
+            }
+
+            let open = NSMenuItem(title: L("영상 열어서 편집…", "Open Video to Edit…"), action: #selector(openRecording), keyEquivalent: "")
             open.target = self
             menu.addItem(open)
 
@@ -374,6 +394,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func openRecordingsFolder() {
         try? FileManager.default.createDirectory(at: RecordingStore.root, withIntermediateDirectories: true)
         NSWorkspace.shared.open(RecordingStore.root)
+    }
+
+    /// 녹화 없이 빈 프로젝트를 만들어 편집기를 연다
+    @objc private func newVideoEdit() {
+        guard #available(macOS 26.0, *) else { return }
+        do {
+            let folder = try RecordingStore.newFolder(prefix: "Snapmark Edit")
+            RecordingStore.save(VideoProject(), to: RecordingStore.projectURL(in: folder))
+            openEditor(folder: folder)
+        } catch {
+            let alert = NSAlert()
+            alert.messageText = L("새 영상 폴더를 만들지 못했습니다", "Couldn't create a folder for the new video")
+            alert.informativeText = error.localizedDescription
+            alert.runModal()
+        }
+    }
+
+    @objc private func openRecentVideo(_ sender: NSMenuItem) {
+        guard #available(macOS 26.0, *), let folder = sender.representedObject as? URL else { return }
+        openEditor(folder: folder)
     }
 
     @objc private func openRecording() {

@@ -3,6 +3,20 @@
 Each release on GitHub uses its section below as release notes. A tag without a section here fails to release.
 GitHub 릴리스 노트는 아래 각 버전 항목에서 가져옵니다. 여기에 항목이 없는 태그는 배포되지 않습니다.
 
+## v0.10.0
+
+**Open the video editor without recording.**
+
+- **New Video Edit…** in the menu bar menu opens an empty editor: bring in videos, images and music and edit them, no recording needed.
+- **Recent Videos** lists your latest recordings and edits so you can reopen one in a click.
+- **Open Recording to Edit…** is now **Open Video to Edit…**.
+
+**한국어**
+
+- 메뉴 막대 메뉴의 **새 영상 편집…**으로 빈 편집기를 엽니다. 녹화 없이 가진 영상·이미지·음악을 가져와 편집할 수 있습니다.
+- **최근 영상**에서 최근 녹화와 편집을 바로 다시 엽니다.
+- **녹화 열어서 편집…**은 **영상 열어서 편집…**으로 이름이 바뀌었습니다.
+
 ## v0.9.0
 
 **A redrawn cursor you can enlarge, smooth and hide.**

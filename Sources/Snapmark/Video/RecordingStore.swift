@@ -21,10 +21,11 @@ enum RecordingStore {
     /// 녹화 폴더: 기본 ~/Movies/Snapmark, 메뉴의 저장 위치에서 바꿀 수 있다
     static var root: URL { SaveLocation.recordings.url }
 
-    static func newFolder() throws -> URL {
+    /// prefix: 녹화는 "Snapmark", 녹화 없이 새로 만든 편집은 "Snapmark Edit"
+    static func newFolder(prefix: String = "Snapmark") throws -> URL {
         let formatter = DateFormatter()
         formatter.dateFormat = "yyyy-MM-dd HH.mm.ss"
-        let base = "Snapmark \(formatter.string(from: Date()))"
+        let base = "\(prefix) \(formatter.string(from: Date()))"
         var url = root.appendingPathComponent(base, isDirectory: true)
         var n = 2
         while FileManager.default.fileExists(atPath: url.path) {
@@ -33,6 +34,21 @@ enum RecordingStore {
         }
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         return url
+    }
+
+    /// 저장 위치에 있는 녹화·편집 폴더, 최근에 고친 것부터
+    static func recent(limit: Int = 8) -> [URL] {
+        let fm = FileManager.default
+        guard let items = try? fm.contentsOfDirectory(at: root, includingPropertiesForKeys: [.isDirectoryKey],
+                                                      options: [.skipsHiddenFiles]) else { return [] }
+        func modified(_ folder: URL) -> Date {
+            let files = [projectURL(in: folder), recordingURL(in: folder), folder]
+            return files.compactMap { (try? fm.attributesOfItem(atPath: $0.path))?[.modificationDate] as? Date }.max() ?? .distantPast
+        }
+        return items.filter(isRecordingFolder)
+            .map { ($0, modified($0)) }
+            .sorted { $0.1 > $1.1 }
+            .prefix(limit).map(\.0)
     }
 
     static func recordingURL(in folder: URL) -> URL { folder.appendingPathComponent("recording.mov") }
