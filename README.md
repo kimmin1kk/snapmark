@@ -113,6 +113,7 @@ Needs Xcode 26 or later. `UNIVERSAL=1` builds for Apple Silicon and Intel.
 
 - **Captions from your voice.**<br>
   **Auto captions** transcribes what you said on this Mac and lays it out as captions that follow your cuts and speed changes; edit and move them like any text. It uses the separate mic track when there is one.<br>
+  Pick a caption **Style** (boxed, bold yellow with an outline, minimal, top title) and every auto caption changes at once; save any text's look as your own style.<br>
 
 - **Backgrounds that make it look finished.**<br>
   Eight gradients or any solid color, with padding, rounded corners and a soft shadow around the recording.
@@ -255,7 +256,7 @@ What changed in each release: [CHANGELOG.md](CHANGELOG.md).
 - [x] Redrawn cursor: size, smoothing, hide
 - [x] Auto captions from speech (on-device)
 - [x] Separate mic and system audio volume
-- [ ] Caption style presets
+- [x] Caption style presets, text outline
 - [ ] Export presets (YouTube, Shorts, messengers)
 - [ ] Webcam overlay
 

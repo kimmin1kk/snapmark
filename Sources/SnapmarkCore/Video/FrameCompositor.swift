@@ -324,15 +324,24 @@ public enum FrameCompositor {
             var setting = CTParagraphStyleSetting(spec: .alignment, valueSize: MemoryLayout<CTTextAlignment>.size, value: raw.baseAddress!)
             return CTParagraphStyleCreate(&setting, 1)
         }
-        let attributed = NSAttributedString(string: text, attributes: [
+        var attributes: [NSAttributedString.Key: Any] = [
             NSAttributedString.Key(kCTFontAttributeName as String): font,
             NSAttributedString.Key(kCTForegroundColorAttributeName as String): o.color.cgColor,
             NSAttributedString.Key(kCTParagraphStyleAttributeName as String): paragraph,
-        ])
+        ]
         let generator = CIFilter.attributedTextImageGenerator()
-        generator.text = attributed
         generator.scaleFactor = 1
+        generator.text = NSAttributedString(string: text, attributes: attributes)
         guard var image = generator.outputImage, image.extent.width > 0 else { return nil }
+        if o.outline {
+            // 테두리만 그린 글자(양수 = 선만, 값은 글자 크기의 %)를 깔고 그 위에 글자를 얹는다
+            attributes[NSAttributedString.Key(kCTStrokeWidthAttributeName as String)] = 16.0
+            attributes[NSAttributedString.Key(kCTStrokeColorAttributeName as String)] = CGColor(srgbRed: 0, green: 0, blue: 0, alpha: 0.9)
+            generator.text = NSAttributedString(string: text, attributes: attributes)
+            if let stroke = generator.outputImage {
+                image = image.composited(over: stroke)
+            }
+        }
         image = image.transformed(by: CGAffineTransform(translationX: -image.extent.minX, y: -image.extent.minY))
 
         if o.boxed {

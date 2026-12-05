@@ -133,6 +133,8 @@ struct InspectorView: View {
     }
 
     @State private var captionLanguage = SpeechCaptioner.language
+    /// 저장한 스타일 목록이 바뀌면 다시 그리게 한다 (UserDefaults는 SwiftUI가 지켜보지 않는다)
+    @State private var styleListVersion = 0
 
     private var captionSection: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -141,6 +143,27 @@ struct InspectorView: View {
                 ForEach(SpeechCaptioner.languages, id: \.id) { Text($0.name).tag($0.id) }
             }
             .onChange(of: captionLanguage) { _, v in SpeechCaptioner.language = v }
+            HStack {
+                Picker(L("모양", "Style"), selection: Binding(get: { model.project.captionStyle.id }, set: { id in
+                    guard let style = CaptionStyles.all.first(where: { $0.id == id }) else { return }
+                    model.edit { style.restyleAutoCaptions(in: &$0) }
+                })) {
+                    ForEach(CaptionStyles.all, id: \.id) { Text(CaptionStyles.title($0)).tag($0.id) }
+                    if !CaptionStyles.all.contains(where: { $0.id == model.project.captionStyle.id }) {
+                        Text(L("지운 스타일", "Deleted style")).tag(model.project.captionStyle.id)
+                    }
+                }
+                if !CaptionStyles.custom.isEmpty {
+                    Menu {
+                        ForEach(CaptionStyles.custom, id: \.id) { style in
+                            Button(L("\(style.name) 지우기", "Delete \(style.name)")) { CaptionStyles.delete(style); styleListVersion += 1 }
+                        }
+                    } label: { Image(systemName: "trash") }
+                    .menuStyle(.borderlessButton).fixedSize()
+                    .help(L("내가 저장한 스타일 지우기", "Delete a saved style"))
+                }
+            }
+            .id(styleListVersion)
             let autos = model.project.texts.filter(\.isAutoCaption).count
             HStack {
                 Button(autos > 0 ? L("다시 만들기", "Redo") : L("말로 자막 만들기", "Make captions")) { model.generateCaptions() }
@@ -271,8 +294,30 @@ struct InspectorView: View {
                     model.editContinuously { p in if let i = p.texts.firstIndex(where: { $0.id == id }) { p.texts[i].color = rgba } }
                 }), supportsOpacity: false).labelsHidden()
                 Spacer()
-                Toggle(L("뒤에 상자", "Box behind"), isOn: textBinding(id, \.boxed)).toggleStyle(.checkbox)
+                Toggle(L("상자", "Box"), isOn: textBinding(id, \.boxed)).toggleStyle(.checkbox)
+                Toggle(L("테두리", "Outline"), isOn: textBinding(id, \.outline)).toggleStyle(.checkbox)
             }
+            HStack {
+                Menu(L("스타일 입히기", "Apply style")) {
+                    ForEach(CaptionStyles.all, id: \.id) { style in
+                        Button(CaptionStyles.title(style)) {
+                            model.edit { p in if let i = p.texts.firstIndex(where: { $0.id == id }) { style.apply(to: &p.texts[i], position: false) } }
+                        }
+                    }
+                }
+                .fixedSize()
+                Menu(L("저장", "Save")) {
+                    Button(L("이 모양을 스타일로 저장", "Save this look as a style")) {
+                        CaptionStyles.save(from: text); styleListVersion += 1
+                    }
+                    Button(L("저장하고 모든 자동 자막에 쓰기", "Save and use for all auto captions")) {
+                        let style = CaptionStyles.save(from: text); styleListVersion += 1
+                        model.edit { style.restyleAutoCaptions(in: &$0) }
+                    }
+                }
+                .fixedSize()
+            }
+            .controlSize(.small)
             VStack(alignment: .leading, spacing: 4) {
                 Text(L("위치: 미리보기에서 글자를 끌어 옮기세요 (가운데에 붙어요)", "Position: drag the text on the preview (it snaps to the center)")).font(.caption).foregroundStyle(.secondary)
                 slider(L("가로", "Horizontal"), value: positionBinding(id, x: true), range: 0...1, format: { "\(Int($0 * 100))%" })

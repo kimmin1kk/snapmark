@@ -49,17 +49,18 @@ public enum Captions {
 
     /// 자막 줄(미디어 원본 시간)을 그 미디어를 쓰는 클립마다 결과 영상 시간으로 옮겨 텍스트로 만든다.
     /// 잘려 나간 부분은 빠지고, 배속은 그만큼 짧아진다. 바로 이어지는 자막은 틈 없이 붙여 깜빡이지 않게 한다
-    public static func overlays(for lines: [SpokenWord], asset: UUID, in project: VideoProject,
-                                size: Double = 0.045, position: CGPoint = CGPoint(x: 0.5, y: 0.88)) -> [TextOverlay] {
+    public static func overlays(for lines: [SpokenWord], asset: UUID, in project: VideoProject) -> [TextOverlay] {
+        let style = project.captionStyle
         let starts = project.outputStarts
         var out: [TextOverlay] = []
         for (i, clip) in project.clips.enumerated() where clip.assetID == asset {
             for line in lines {
                 let s = max(line.start, clip.start), e = min(line.end, clip.end)
                 guard e - s >= 0.15 else { continue }
-                out.append(TextOverlay(text: line.text, at: starts[i] + (s - clip.start) / clip.speed,
-                                       duration: (e - s) / clip.speed, size: size, position: position,
-                                       boxed: true, isAutoCaption: true))
+                var text = TextOverlay(text: line.text, at: starts[i] + (s - clip.start) / clip.speed,
+                                       duration: (e - s) / clip.speed, isAutoCaption: true)
+                style.apply(to: &text, position: true)
+                out.append(text)
             }
         }
         out.sort { $0.at < $1.at }
@@ -71,5 +72,64 @@ public enum Captions {
             out[k].duration = min(d, next - out[k].at)
         }
         return out
+    }
+}
+
+/// 자막 모양 프리셋. 서체·크기·색·상자·테두리와 세로 위치를 한 번에 바꾼다
+public struct CaptionStyle: Codable, Equatable {
+    /// 기본 프리셋은 "classic"처럼 고정 이름, 내가 저장한 것은 UUID 문자열
+    public var id: String
+    /// 내가 저장한 프리셋의 이름 (기본 프리셋은 앱이 언어에 맞춰 이름을 붙인다)
+    public var name: String
+    public var fontName: String?
+    public var size: Double
+    public var color: RGBA
+    public var boxed: Bool
+    public var outline: Bool
+    /// 세로 위치 (0 위 ... 1 아래). 가로는 늘 가운데
+    public var y: Double
+
+    public init(id: String = UUID().uuidString, name: String = "", fontName: String? = nil, size: Double = 0.045,
+                color: RGBA = .white, boxed: Bool = true, outline: Bool = false, y: Double = 0.88) {
+        self.id = id; self.name = name; self.fontName = fontName; self.size = size; self.color = color
+        self.boxed = boxed; self.outline = outline; self.y = y
+    }
+
+    /// 텍스트 하나의 지금 모양으로 프리셋을 만든다
+    public init(from text: TextOverlay, name: String) {
+        self.init(name: name, fontName: text.fontName, size: text.size, color: text.color,
+                  boxed: text.boxed, outline: text.outline, y: text.position.y)
+    }
+
+    /// 검은 반투명 상자 위 흰 글자 (예전 자동 자막 모양)
+    public static let classic = CaptionStyle(id: "classic")
+    /// 테두리 두른 굵은 노란 글자, 상자 없음
+    public static let bold = CaptionStyle(id: "bold", fontName: "AppleSDGothicNeo-Heavy", size: 0.055,
+                                          color: RGBA(r: 1, g: 0.86, b: 0.2), boxed: false, outline: true)
+    /// 테두리만 두른 작은 흰 글자
+    public static let minimal = CaptionStyle(id: "minimal", size: 0.04, boxed: false, outline: true, y: 0.9)
+    /// 화면 위쪽 큰 제목
+    public static let top = CaptionStyle(id: "top", size: 0.06, y: 0.12)
+
+    public static let builtIn: [CaptionStyle] = [classic, bold, minimal, top]
+
+    public var isBuiltIn: Bool { Self.builtIn.contains { $0.id == id } }
+
+    /// position이 false면 위치는 그대로 두고 모양만 바꾼다
+    public func apply(to text: inout TextOverlay, position: Bool) {
+        text.fontName = fontName
+        text.size = size
+        text.color = color
+        text.boxed = boxed
+        text.outline = outline
+        if position { text.position = CGPoint(x: 0.5, y: y) }
+    }
+
+    /// 프로젝트의 모든 자동 자막을 이 모양으로 바꾼다
+    public func restyleAutoCaptions(in project: inout VideoProject) {
+        project.captionStyle = self
+        for i in project.texts.indices where project.texts[i].isAutoCaption {
+            apply(to: &project.texts[i], position: true)
+        }
     }
 }

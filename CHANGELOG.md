@@ -3,6 +3,20 @@
 Each release on GitHub uses its section below as release notes. A tag without a section here fails to release.
 GitHub 릴리스 노트는 아래 각 버전 항목에서 가져옵니다. 여기에 항목이 없는 태그는 배포되지 않습니다.
 
+## v0.12.0
+
+**Caption styles.**
+
+- Pick a **Style** under **Auto captions** in the editor: classic (box), bold yellow with an outline, minimal with an outline, or a top title. Every auto caption changes at once, and new captions use it.
+- Texts get an **Outline** option: a black edge around the letters that reads on any background without a box.
+- **Save** on a text keeps its look (font, size, color, box, outline, height) as your own style for every project. **Apply style** puts a style's look on one text without moving it.
+
+**한국어**
+
+- 편집기 **자동 자막**의 **모양**에서 기본(상자), 테두리 두른 굵은 노랑, 테두리 두른 작은 흰 글자, 위쪽 제목을 고릅니다. 자동 자막이 한꺼번에 바뀌고, 새로 만드는 자막도 이 모양을 씁니다.
+- 텍스트에 **테두리**가 생겼습니다. 글자 둘레에 검은 테두리를 둘러 상자 없이도 어떤 화면에서든 읽힙니다.
+- 텍스트의 **저장**으로 그 모양(서체, 크기, 색, 상자, 테두리, 높이)을 내 스타일로 남겨 모든 프로젝트에서 씁니다. **스타일 입히기**는 텍스트 하나에 모양만 입히고 자리는 그대로 둡니다.
+
 ## v0.11.0
 
 **Get your recent captures back.**

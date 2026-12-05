@@ -193,16 +193,18 @@ public struct TextOverlay: Codable, Equatable, Identifiable {
     public var boxed: Bool
     /// 음성에서 자동으로 만든 자막 (다시 만들 때 이것만 바꾼다)
     public var isAutoCaption: Bool
+    /// 글자 둘레에 검은 테두리 (상자 없이도 밝은 화면에서 읽히게)
+    public var outline: Bool
 
     public init(id: UUID = UUID(), text: String, at: Double, duration: Double = 3, fontName: String? = nil,
                 size: Double = 0.06, color: RGBA = .white, position: CGPoint = CGPoint(x: 0.5, y: 0.85), boxed: Bool = true,
-                isAutoCaption: Bool = false) {
+                isAutoCaption: Bool = false, outline: Bool = false) {
         self.id = id; self.text = text; self.at = at; self.duration = duration; self.fontName = fontName
         self.size = size; self.color = color; self.position = position; self.boxed = boxed
-        self.isAutoCaption = isAutoCaption
+        self.isAutoCaption = isAutoCaption; self.outline = outline
     }
 
-    private enum CodingKeys: String, CodingKey { case id, text, at, duration, fontName, size, color, position, boxed, isAutoCaption }
+    private enum CodingKeys: String, CodingKey { case id, text, at, duration, fontName, size, color, position, boxed, isAutoCaption, outline }
     public init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
         let base = TextOverlay(text: "", at: 0)
@@ -216,6 +218,7 @@ public struct TextOverlay: Codable, Equatable, Identifiable {
         position = try c.decodeIfPresent(CGPoint.self, forKey: .position) ?? base.position
         boxed = try c.decodeIfPresent(Bool.self, forKey: .boxed) ?? base.boxed
         isAutoCaption = try c.decodeIfPresent(Bool.self, forKey: .isAutoCaption) ?? false
+        outline = try c.decodeIfPresent(Bool.self, forKey: .outline) ?? false
     }
 
     public var end: Double { at + duration }
@@ -439,14 +442,18 @@ public struct VideoProject: Codable, Equatable {
     public var clickEffect: ClickEffect
     /// 다시 그리는 커서 (커서를 따로 기록한 녹화에만 보인다)
     public var cursor: CursorStyle
+    /// 자동 자막 모양 (자막을 만들거나 다시 만들 때, 스타일을 바꿀 때 모든 자동 자막에 쓴다)
+    public var captionStyle: CaptionStyle
 
     public init(assets: [MediaAsset] = [], clips: [Clip] = [], audioClips: [AudioClip] = [], texts: [TextOverlay] = [],
                 blurs: [BlurRegion] = [], zooms: [ZoomSegment] = [], look: Look = Look(), aspect: AspectRatio = .original,
-                volume: Double = 1, muted: Bool = false, clickEffect: ClickEffect = ClickEffect(), cursor: CursorStyle = CursorStyle()) {
+                volume: Double = 1, muted: Bool = false, clickEffect: ClickEffect = ClickEffect(), cursor: CursorStyle = CursorStyle(),
+                captionStyle: CaptionStyle = .classic) {
         self.assets = assets; self.clips = clips; self.audioClips = audioClips; self.texts = texts; self.blurs = blurs
         self.zooms = zooms; self.look = look; self.aspect = aspect; self.volume = volume; self.muted = muted
         self.clickEffect = clickEffect
         self.cursor = cursor
+        self.captionStyle = captionStyle
     }
 
     /// 녹화 하나로 시작하는 새 프로젝트
@@ -467,7 +474,7 @@ public struct VideoProject: Codable, Equatable {
         aspect.canvasSize(for: primaryAsset?.size ?? CGSize(width: 1920, height: 1080))
     }
 
-    private enum CodingKeys: String, CodingKey { case assets, clips, audioClips, texts, blurs, zooms, look, aspect, volume, muted, clickEffect, cursor, sourceDuration }
+    private enum CodingKeys: String, CodingKey { case assets, clips, audioClips, texts, blurs, zooms, look, aspect, volume, muted, clickEffect, cursor, captionStyle, sourceDuration }
     public init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
         assets = try c.decodeIfPresent([MediaAsset].self, forKey: .assets) ?? []
@@ -482,6 +489,7 @@ public struct VideoProject: Codable, Equatable {
         muted = try c.decodeIfPresent(Bool.self, forKey: .muted) ?? false
         clickEffect = try c.decodeIfPresent(ClickEffect.self, forKey: .clickEffect) ?? ClickEffect()
         cursor = try c.decodeIfPresent(CursorStyle.self, forKey: .cursor) ?? CursorStyle()
+        captionStyle = try c.decodeIfPresent(CaptionStyle.self, forKey: .captionStyle) ?? .classic
         // 예전(v0.3) 형식: 녹화 하나 + sourceDuration. 녹화 자산을 만들어 이어 준다 (크기는 앱이 파일을 읽어 채운다)
         if assets.isEmpty, let duration = try c.decodeIfPresent(Double.self, forKey: .sourceDuration) {
             assets = [MediaAsset(id: Self.recordingAssetID, kind: .video, path: "recording.mov", name: "녹화",
@@ -503,5 +511,6 @@ public struct VideoProject: Codable, Equatable {
         try c.encode(muted, forKey: .muted)
         try c.encode(clickEffect, forKey: .clickEffect)
         try c.encode(cursor, forKey: .cursor)
+        try c.encode(captionStyle, forKey: .captionStyle)
     }
 }
