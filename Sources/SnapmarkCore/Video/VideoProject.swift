@@ -357,6 +357,19 @@ public enum AspectRatio: String, Codable, CaseIterable, Identifiable {
         return r >= 1 ? CGSize(width: even(long), height: even(long / r)) : CGSize(width: even(long * r), height: even(long))
     }
 
+    /// 내보내기 해상도: 짧은 변을 shortSide로 맞춘다. 비율이 정해져 있으면 긴 변을 비율로 다시 계산해
+    /// 반올림이 쌓이지 않게 한다 (16:9 1080p가 정확히 1920×1080)
+    public func exportSize(canvas: CGSize, shortSide: CGFloat) -> CGSize {
+        let short = even(shortSide)
+        let long: CGFloat
+        if let r = ratio {
+            long = even(short * CGFloat(max(r, 1 / r)))
+        } else {
+            long = even(short * max(canvas.width, canvas.height) / max(min(canvas.width, canvas.height), 1))
+        }
+        return canvas.width >= canvas.height ? CGSize(width: long, height: short) : CGSize(width: short, height: long)
+    }
+
     private func even(_ v: CGFloat) -> CGFloat { CGFloat(max(2, Int(v.rounded()) & ~1)) }
 }
 

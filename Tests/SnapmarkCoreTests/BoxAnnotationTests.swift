@@ -24,3 +24,16 @@ import Testing
         #expect(a == arrow)
     }
 }
+
+@Suite struct ExportSizeTests {
+    @Test func fixedRatiosHitStandardSizes() {
+        #expect(AspectRatio.landscape16x9.exportSize(canvas: CGSize(width: 1414, height: 794), shortSide: 1080) == CGSize(width: 1920, height: 1080))
+        #expect(AspectRatio.portrait9x16.exportSize(canvas: CGSize(width: 794, height: 1414), shortSide: 1080) == CGSize(width: 1080, height: 1920))
+        #expect(AspectRatio.square.exportSize(canvas: CGSize(width: 900, height: 900), shortSide: 720) == CGSize(width: 720, height: 720))
+    }
+
+    @Test func originalKeepsItsShape() {
+        let s = AspectRatio.original.exportSize(canvas: CGSize(width: 720, height: 1414), shortSide: 720)
+        #expect(s == CGSize(width: 720, height: 1414))
+    }
+}

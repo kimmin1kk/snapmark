@@ -125,7 +125,10 @@ The editor saves everything in `project.json`. An agent can write that file dire
 
 ```sh
 Snapmark --export ~/Desktop/episode1 --format mp4 --resolution 1080p   # mp4 | hevc | gif, original | 1080p | 720p
+Snapmark --export ~/Desktop/episode1 --preset shorts                   # youtube | shorts | messenger | gif
 ```
+
+`--preset` sets the format and resolution in one go; `youtube` and `shorts` also set the aspect ratio (16:9, 9:16) for this export without changing `project.json`, and `messenger` writes 720p H.264 at a lower bitrate. `--format` and `--resolution` given alongside override the preset.
 
 Rules that keep a hand-written project valid:
 

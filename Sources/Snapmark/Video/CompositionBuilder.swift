@@ -252,8 +252,7 @@ enum CompositionBuilder {
         // 캔버스
         var canvas = project.canvasSize
         if let shortSide {
-            let s = shortSide / min(canvas.width, canvas.height)
-            canvas = CGSize(width: CGFloat(Int(canvas.width * s) & ~1), height: CGFloat(Int(canvas.height * s) & ~1))
+            canvas = project.aspect.exportSize(canvas: canvas, shortSide: shortSide)
         }
 
         settings.update(project: project)

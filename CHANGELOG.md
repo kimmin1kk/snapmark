@@ -3,6 +3,22 @@
 Each release on GitHub uses its section below as release notes. A tag without a section here fails to release.
 GitHub 릴리스 노트는 아래 각 버전 항목에서 가져옵니다. 여기에 항목이 없는 태그는 배포되지 않습니다.
 
+## v0.14.0
+
+**Export presets.**
+
+- Pick what the video is for above the export button: **YouTube** (16:9, 1080p), **Shorts, Reels, TikTok** (9:16, 1080p), **Messenger, email** (720p) or **GIF**. YouTube and Shorts also set the aspect ratio, which you can undo.
+- **Messenger, email** keeps 720p but encodes at a lower bitrate, so files come out about a third of the size.
+- Exporting at 1080p in 16:9 or 9:16 now gives exactly 1920×1080 or 1080×1920 (it could be off by a couple of pixels).
+- For agents: `Snapmark --export <folder> --preset youtube|shorts|messenger|gif`.
+
+**한국어**
+
+- 내보내기 버튼 위 **용도**에서 **유튜브**(16:9, 1080p), **쇼츠·릴스·틱톡**(9:16, 1080p), **메신저·메일**(720p), **GIF**를 고릅니다. 유튜브와 쇼츠는 화면 비율도 맞추고, 실행 취소할 수 있습니다.
+- **메신저·메일**은 720p를 유지하면서 비트레이트를 낮춰 용량이 약 3분의 1로 줄어듭니다.
+- 16:9·9:16을 1080p로 내보내면 정확히 1920×1080, 1080×1920이 나옵니다 (몇 픽셀 어긋날 때가 있었습니다).
+- 에이전트용: `Snapmark --export <폴더> --preset youtube|shorts|messenger|gif`.
+
 ## v0.13.0
 
 **Move and resize boxes and mosaics without putting the tool down.**

@@ -2,7 +2,8 @@ import AppKit
 import SnapmarkCore
 
 /// 편집 폴더(project.json)를 화면 없이 영상으로 내보낸다. AI가 편집 내용을 직접 써서 렌더링할 때 쓴다.
-///   Snapmark --export <폴더> [--format mp4|hevc|gif] [--resolution original|1080p|720p] [--out <파일>]
+///   Snapmark --export <폴더> [--preset youtube|shorts|messenger|gif] [--format mp4|hevc|gif] [--resolution original|1080p|720p] [--out <파일>]
+///   --preset은 형식·해상도(와 유튜브·쇼츠는 화면 비율)를 한 번에 정하고, 함께 준 --format·--resolution이 그 위에 덮어쓴다
 @available(macOS 26.0, *)
 @MainActor
 enum ProjectExport {
@@ -13,21 +14,29 @@ enum ProjectExport {
             guard let j = args.firstIndex(of: flag), j + 1 < args.count else { return nil }
             return args[j + 1]
         }
-        let format: ExportFormat = switch value("--format") ?? "mp4" {
+        let preset = value("--preset").flatMap(ExportPreset.init(rawValue:))
+        if let name = value("--preset"), preset == nil {
+            print("unknown --preset \(name): use youtube, shorts, messenger or gif")
+            return 1
+        }
+        let format: ExportFormat = switch value("--format") {
         case "gif": .gif
         case "hevc": .hevc
-        default: .h264
+        case "mp4": .h264
+        default: preset?.format ?? .h264
         }
-        let resolution: ExportResolution = switch value("--resolution") ?? "original" {
+        let resolution: ExportResolution = switch value("--resolution") {
         case "1080p": .p1080
         case "720p": .p720
-        default: .original
+        case "original": .original
+        default: preset?.resolution ?? .original
         }
         guard let loaded = RecordingStore.load(VideoProject.self, from: RecordingStore.projectURL(in: folder)) else {
             print("could not read \(RecordingStore.projectURL(in: folder).path)")
             return 1
         }
-        let project = await MediaLoader.fillMissingInfo(loaded, folder: folder)
+        var project = await MediaLoader.fillMissingInfo(loaded, folder: folder)
+        if let aspect = preset?.aspect { project.aspect = aspect }
         let out = value("--out").map { URL(fileURLWithPath: ($0 as NSString).expandingTildeInPath) }
             ?? folder.appendingPathComponent("export.\(format.fileExtension)")
         do {
@@ -35,7 +44,8 @@ enum ProjectExport {
                                           cursors: MediaLoader.cursors(for: project, folder: folder))
             let built = try await CompositionBuilder.build(project: project, folder: folder, settings: settings,
                                                            shortSide: resolution.shortSide)
-            try await Exporter.export(built, format: format, resolution: resolution, to: out) { _ in }
+            let light = ExportPreset.matching(format: format, resolution: resolution, aspect: project.aspect)?.light ?? false
+            try await Exporter.export(built, format: format, resolution: resolution, light: light, to: out) { _ in }
             print("exported \(out.path) (\(Int(built.renderSize.width))x\(Int(built.renderSize.height)), \(String(format: "%.2f", project.outputDuration))s)")
             return 0
         } catch {

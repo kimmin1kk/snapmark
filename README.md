@@ -142,7 +142,8 @@ Needs Xcode 26 or later. `UNIVERSAL=1` builds for Apple Silicon and Intel.
 - **Any shape.** Original, 16:9, 9:16 for Shorts and Reels, 1:1 or 4:3; the recording is fitted onto the background.
 
 - **Export the way you need it.**<br>
-  MP4 in H.264 or HEVC at original, 1080p or 720p (short side), or a looping GIF. Volume and mute apply to the export.
+  MP4 in H.264 or HEVC at original, 1080p or 720p (short side), or a looping GIF. Volume and mute apply to the export.<br>
+  Or pick what it's for: **YouTube** (16:9, 1080p), **Shorts, Reels, TikTok** (9:16, 1080p), **Messenger, email** (720p at a lower bitrate, about a third of the size) or **GIF**.
 
 - **Let an AI agent make the video.** <a id="ai"></a><br>
   Describe a storyboard to Claude Code or another agent: it writes a storyboard file, Snapmark records it while driving the mouse and keyboard, then captions, zooms and exports it. The demo above was made this way.<br>
@@ -258,7 +259,7 @@ What changed in each release: [CHANGELOG.md](CHANGELOG.md).
 - [x] Auto captions from speech (on-device)
 - [x] Separate mic and system audio volume
 - [x] Caption style presets, text outline
-- [ ] Export presets (YouTube, Shorts, messengers)
+- [x] Export presets (YouTube, Shorts, messengers, GIF)
 - [ ] Webcam overlay
 
 The video features take ideas from [Cap](https://github.com/CapSoftware/Cap). Cap is mostly AGPLv3, so Snapmark uses none of its code.
@@ -283,7 +284,7 @@ swift build                    # debug build
 .build/debug/Snapmark --render-check <recording folder>   # run the editor's compositing and export (MP4 + GIF) without the UI
 .build/debug/Snapmark --open <recording folder>           # launch straight into the editor for that folder
 Snapmark --storyboard scripts/demo-storyboard.json         # record, drive, caption and export the README demo from a storyboard
-Snapmark --export <project folder> --format mp4             # render a project.json without the UI (see docs/ai-video.md)
+Snapmark --export <project folder> --preset youtube         # render a project.json without the UI (see docs/ai-video.md)
 Snapmark --captions <project folder> --lang en-US           # transcribe speech into auto captions in project.json
 swift scripts/make-icon.swift  # regenerate the app icon
 swift scripts/make-brand.swift # regenerate the README wordmark

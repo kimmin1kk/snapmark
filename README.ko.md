@@ -142,7 +142,8 @@ Xcode 26 이상이 필요합니다. `UNIVERSAL=1`을 주면 Apple Silicon과 Int
 - **원하는 화면 비율.** 원본, 16:9, 쇼츠·릴스용 9:16, 1:1, 4:3. 녹화는 배경 위에 맞춰 들어갑니다.
 
 - **필요한 형식으로 내보내기.**<br>
-  MP4(H.264 / HEVC) 원본·1080p·720p(짧은 변 기준), 또는 반복 재생 GIF. 볼륨과 음소거도 반영됩니다.
+  MP4(H.264 / HEVC) 원본·1080p·720p(짧은 변 기준), 또는 반복 재생 GIF. 볼륨과 음소거도 반영됩니다.<br>
+  용도로 고를 수도 있습니다: **유튜브**(16:9, 1080p), **쇼츠·릴스·틱톡**(9:16, 1080p), **메신저·메일**(720p를 낮은 비트레이트로, 용량 약 3분의 1), **GIF**.
 
 - **AI 에이전트에게 영상 맡기기.**<br>
   Claude Code 같은 에이전트에게 콘티를 말하면, 에이전트가 콘티 파일을 쓰고 Snapmark가 마우스·키보드를 움직이며 녹화한 뒤 자막·확대를 입혀 내보냅니다. 위 데모가 이렇게 만들어졌습니다.<br>
@@ -258,7 +259,7 @@ Xcode 26 이상이 필요합니다. `UNIVERSAL=1`을 주면 Apple Silicon과 Int
 - [x] 음성으로 자동 자막 (기기 안에서)
 - [x] 마이크와 시스템 소리 볼륨 따로
 - [x] 자막 스타일 프리셋, 글자 테두리
-- [ ] 내보내기 프리셋 (유튜브, 쇼츠, 메신저)
+- [x] 내보내기 프리셋 (유튜브, 쇼츠, 메신저, GIF)
 - [ ] 웹캠 화면
 
 영상 기능은 [Cap](https://github.com/CapSoftware/Cap)에서 아이디어를 얻었습니다. Cap은 대부분 AGPLv3라서 코드는 가져오지 않습니다.
@@ -283,7 +284,7 @@ swift build                    # 디버그 빌드
 .build/debug/Snapmark --render-check <녹화 폴더>   # 편집기의 합성·내보내기(MP4 + GIF)를 화면 없이 확인
 .build/debug/Snapmark --open <녹화 폴더>           # 실행하자마자 그 녹화를 편집기로 열기
 Snapmark --storyboard scripts/demo-storyboard.json   # 콘티대로 녹화·조작·자막·내보내기 (README 데모 영상용)
-Snapmark --export <편집 폴더> --format mp4            # project.json을 화면 없이 렌더링 (docs/ai-video.ko.md 참고)
+Snapmark --export <편집 폴더> --preset youtube        # project.json을 화면 없이 렌더링 (docs/ai-video.ko.md 참고)
 Snapmark --captions <편집 폴더> --lang ko-KR          # 말을 받아써 project.json에 자동 자막 넣기
 swift scripts/make-icon.swift  # 앱 아이콘 다시 만들기
 swift scripts/make-brand.swift # README 워드마크 다시 만들기

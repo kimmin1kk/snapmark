@@ -104,7 +104,10 @@ Snapmark는 녹화하고 편집할 뿐 영상을 생성하지는 않습니다. �
 
 ```sh
 Snapmark --export ~/Desktop/episode1 --format mp4 --resolution 1080p   # mp4 | hevc | gif, original | 1080p | 720p
+Snapmark --export ~/Desktop/episode1 --preset shorts                   # youtube | shorts | messenger | gif
 ```
+
+`--preset`은 형식과 해상도를 한 번에 정합니다. `youtube`, `shorts`는 이번 내보내기의 화면 비율(16:9, 9:16)도 맞추고 `project.json`은 바꾸지 않습니다. `messenger`는 720p H.264를 낮은 비트레이트로 씁니다. 함께 준 `--format`, `--resolution`이 프리셋보다 우선합니다.
 
 손으로 쓴 프로젝트가 깨지지 않게 하는 규칙:
 

@@ -447,6 +447,18 @@ struct InspectorView: View {
 
     private var exportSection: some View {
         VStack(alignment: .leading, spacing: 8) {
+            Picker(L("용도", "For"), selection: Binding(
+                get: { ExportPreset.matching(format: model.exportFormat, resolution: model.exportResolution, aspect: model.project.aspect)?.rawValue ?? "" },
+                set: { v in
+                    guard let preset = ExportPreset(rawValue: v) else { return }
+                    model.exportFormat = preset.format
+                    model.exportResolution = preset.resolution
+                    if let aspect = preset.aspect, aspect != model.project.aspect { model.edit { $0.aspect = aspect } }
+                })) {
+                Text(L("직접 고르기", "Custom")).tag("")
+                ForEach(ExportPreset.allCases) { Text($0.title).tag($0.rawValue) }
+            }
+            .help(L("유튜브·쇼츠는 화면 비율도 맞춥니다 (실행 취소 가능)", "YouTube and Shorts also set the aspect ratio (undoable)"))
             HStack {
                 Picker("", selection: $model.exportFormat) { ForEach(ExportFormat.allCases) { Text($0.title).tag($0) } }
                     .labelsHidden()

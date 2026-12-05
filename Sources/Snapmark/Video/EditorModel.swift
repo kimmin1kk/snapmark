@@ -537,12 +537,13 @@ final class EditorModel {
         player.pause()
         let url = exportURL
         let format = exportFormat, resolution = exportResolution
+        let light = ExportPreset.matching(format: format, resolution: resolution, aspect: project.aspect)?.light ?? false
         Task {
             do {
                 // 내보내기는 지금 편집 상태와 고른 해상도로 새로 합성한다 (미리보기와 같은 합성기)
                 let b = try await CompositionBuilder.build(project: project, folder: folder, settings: settings,
                                                            shortSide: resolution.shortSide)
-                try await Exporter.export(b, format: format, resolution: resolution, to: url) { p in
+                try await Exporter.export(b, format: format, resolution: resolution, light: light, to: url) { p in
                     Task { @MainActor in self.exportProgress = p }
                 }
                 exportedURL = url
