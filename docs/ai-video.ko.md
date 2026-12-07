@@ -124,6 +124,7 @@ Snapmark --export ~/Desktop/episode1 --preset shorts                   # youtube
 - 위치와 크기는 비율입니다. `texts[].position`은 캔버스 위 글자 가운데(`[0.5, 0.85]`는 아래 가운데), `size`는 캔버스 높이 대비, `blurs[].rect`는 영상 내용 기준 `[[x, y], [너비, 높이]]`, `zooms[]`는 미디어 자체 시간에 `scale`과 `center`.
 - Snapmark 녹화 여러 개(예: 장면마다 콘티 한 번씩 실행한 결과)를 이어 붙이려면, 각 `recording.mov`를 `"isRecording": true`, 절대 경로 `path`인 `video` 미디어로 넣으세요. 그 옆의 `cursor.json`으로 자동 확대와 클릭 표시가 되고, `micPath`에 그 폴더의 `mic.m4a`를 적을 수 있습니다.
 - 녹화 미디어에는 `"micPath": "mic.m4a"`(따로 녹음한 마이크)가 있을 수 있습니다. 클립을 자르고 빠르게 해도 따라가고, 크기는 `clips[].micVolume`(0–2)으로, 영상 파일에 든 시스템 소리는 `clips[].volume`으로 조절합니다.
+- 녹화 미디어에는 `"cameraPath": "camera.mov"`와 `"cameraOffset"`(카메라 파일이 화면보다 늦게 시작한 초)도 있을 수 있습니다. 맨 위 `camera`가 그 녹화의 모든 클립에 카메라 창을 놓습니다: `{ "visible": true, "position": [0.86, 0.8], "size": 0.26, "shape": "circle", "mirrored": true }` (`position`은 캔버스 안 창 가운데 비율, `size`는 캔버스 짧은 변 대비 높이 0.1–0.5, `shape`는 `"circle"`이나 `"rounded"`). 콘티 녹화는 카메라를 찍지 않습니다.
 - **커서 다시 그리기**를 켜고 찍은 녹화는 미디어에 `"cursorOverlay": true`가 있습니다. 영상에는 커서가 없고, `cursor`(`{ "visible": true, "size": 1.5, "smoothing": 0.5 }`, 크기 0.5–4, 부드럽게 0–1)대로 `cursor.json`의 위치에 화살표를 그립니다.
 - `texts[].boxed`는 글자 뒤에 반투명 상자를 깔고, `texts[].outline`은 상자 대신 글자 둘레에 검은 테두리를 둘러 상자 없이도 읽히게 합니다. `texts[].boxOpacity`(0–1, 기본 0.55)로 상자를 더 진하게 합니다. 화면을 선형 빛으로 섞기 때문에 흰 화면 위에서 어두운 상자를 내려면 0.95 이상이 필요합니다.
 - `blurs[]`는 `at`과 `rect`만 있으면 됩니다. `style`은 `"pixelate"`(모자이크, 기본)나 `"blur"`(흐림), `strength`는 0–1(기본 0.5), `duration`은 기본 3초입니다.

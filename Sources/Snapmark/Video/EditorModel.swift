@@ -156,6 +156,12 @@ final class EditorModel {
                 // 그 녹화가 커서를 따로 기록했는지는 그 폴더의 project.json에 있다
                 let theirs = RecordingStore.load(VideoProject.self, from: RecordingStore.projectURL(in: recordingFolder))
                 asset.cursorOverlay = theirs?.asset(VideoProject.recordingAssetID)?.cursorOverlay
+                // 카메라도 같이 찍었으면 이어 준다
+                let camera = recordingFolder.appendingPathComponent(CameraRecorder.fileName)
+                if FileManager.default.fileExists(atPath: camera.path) {
+                    asset.cameraPath = camera.path
+                    asset.cameraOffset = theirs?.asset(VideoProject.recordingAssetID)?.cameraOffset
+                }
                 added.append(asset)
                 continue
             }

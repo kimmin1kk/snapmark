@@ -72,6 +72,10 @@ struct InspectorView: View {
                 cursorSection
                 Divider()
             }
+            if model.project.hasCamera {
+                cameraSection
+                Divider()
+            }
             captionSection
             Divider()
             VStack(alignment: .leading, spacing: 8) {
@@ -198,6 +202,40 @@ struct InspectorView: View {
                 .disabled(!model.project.cursor.visible)
             Text(L("커서를 따로 기록한 녹화에서만 다시 그립니다. 모양은 늘 화살표입니다.", "Redrawn only for recordings that recorded the cursor separately. Always drawn as an arrow."))
                 .font(.caption2).foregroundStyle(.secondary)
+        }
+    }
+
+    /// 같이 찍은 카메라를 얹는 작은 창
+    private var cameraSection: some View {
+        let cam = model.project.camera
+        let canvas = model.project.canvasSize
+        return VStack(alignment: .leading, spacing: 8) {
+            Label(L("카메라", "Camera"), systemImage: "person.crop.circle").font(.subheadline.bold())
+            Toggle(L("카메라 창 보이기", "Show camera"), isOn: Binding(get: { cam.visible }, set: { v in model.edit { $0.camera.visible = v } }))
+            Group {
+                Picker(L("모양", "Shape"), selection: Binding(get: { cam.shape }, set: { v in model.edit { $0.camera.shape = v } })) {
+                    Text(L("원", "Circle")).tag(CameraOverlay.Shape.circle)
+                    Text(L("둥근 사각형", "Rounded")).tag(CameraOverlay.Shape.rounded)
+                }
+                .pickerStyle(.segmented)
+                slider(L("크기", "Size"), value: Binding(get: { cam.size }, set: { v in model.editContinuously { $0.camera.size = v } }),
+                       range: CameraOverlay.sizeRange, format: { "\(Int(($0 * 100).rounded()))%" })
+                HStack(spacing: 6) {
+                    Text(L("자리", "Place")).font(.caption)
+                    ForEach([(L("↖", "↖"), false, false), (L("↗", "↗"), true, false), (L("↙", "↙"), false, true), (L("↘", "↘"), true, true)], id: \.0) { title, right, bottom in
+                        Button(title) {
+                            model.edit { $0.camera.position = CameraOverlay.corner(right: right, bottom: bottom, size: cam.size, shape: cam.shape, canvas: canvas) }
+                        }
+                    }
+                }
+                .controlSize(.small)
+                slider(L("가로", "Horizontal"), value: Binding(get: { cam.position.x }, set: { v in model.editContinuously { $0.camera.position.x = v } }),
+                       range: 0...1, format: { "\(Int($0 * 100))%" })
+                slider(L("세로", "Vertical"), value: Binding(get: { cam.position.y }, set: { v in model.editContinuously { $0.camera.position.y = v } }),
+                       range: 0...1, format: { "\(Int($0 * 100))%" })
+                Toggle(L("거울처럼 뒤집기", "Mirror"), isOn: Binding(get: { cam.mirrored }, set: { v in model.edit { $0.camera.mirrored = v } }))
+            }
+            .disabled(!cam.visible)
         }
     }
 

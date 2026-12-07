@@ -22,6 +22,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// 실행하자마자 돌릴 콘티 (개발용 --storyboard)
     var storyboardToRun: URL?
 
+    private static let cameraKey = "recordCamera"
+    /// 녹화할 때 카메라도 따로 찍는다 (편집기에서 작은 창으로 얹는다). 처음엔 꺼져 있다
+    private var recordCamera: Bool {
+        get { UserDefaults.standard.bool(forKey: Self.cameraKey) }
+        set { UserDefaults.standard.set(newValue, forKey: Self.cameraKey) }
+    }
     private static let micKey = "recordMicrophone"
     private var recordMicrophone: Bool {
         get { UserDefaults.standard.object(forKey: Self.micKey) as? Bool ?? true }
@@ -180,6 +186,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             mic.target = self
             mic.state = recordMicrophone ? .on : .off
             menu.addItem(mic)
+            let cam = NSMenuItem(title: L("녹화할 때 카메라도 찍기", "Record Camera Too"), action: #selector(toggleCamera), keyEquivalent: "")
+            cam.target = self
+            cam.state = recordCamera ? .on : .off
+            menu.addItem(cam)
 
             let cursor = NSMenuItem(title: L("커서 다시 그리기 (크기·부드럽게)", "Redraw Cursor (size, smoothing)"), action: #selector(toggleRedrawCursor), keyEquivalent: "")
             cursor.target = self
@@ -383,6 +393,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func toggleMicrophone() { recordMicrophone.toggle() }
+    @objc private func toggleCamera() { recordCamera.toggle() }
     @objc private func toggleRedrawCursor() { redrawCursor.toggle() }
 
     @objc private func resetPalette() { PaletteMemory.reset() }
@@ -581,6 +592,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         Task { @MainActor [weak self] in
             guard let self else { return }
             let mic = await self.microphoneAllowed()
+            // 콘티 녹화는 카메라를 찍지 않는다 (지켜보는 사람이 없다)
+            let camera = self.recordCamera && !StoryboardRunner.isRunning
             // 녹화 영역 테두리와 3초 카운트다운
             let indicator = RecordingIndicator(target: target)
             self.indicator = indicator
@@ -612,7 +625,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 showRecordingIcon(clock: r.clock)
                 indicator.showRecording(clock: r.clock)
                 // 콘티 실행 중에는 Snapmark 창도 녹화 (빼면 데모 무대 뒤 화면이 찍힌다)
-                try await r.start(microphone: mic, redrawCursor: redrawCursor, includeSelf: StoryboardRunner.isRunning)
+                try await r.start(microphone: mic, camera: camera, redrawCursor: redrawCursor, includeSelf: StoryboardRunner.isRunning)
             } catch {
                 recorder = nil
                 recordTimer?.invalidate()

@@ -43,12 +43,15 @@ final class SnapInstruction: NSObject, AVVideoCompositionInstructionProtocol, @u
     let passthroughTrackID = kCMPersistentTrackID_Invalid
     /// 영상 트랙 A/B (클립을 번갈아 놓는다)
     let videoTrackIDs: [CMPersistentTrackID]
+    /// 카메라 트랙 A/B (영상 트랙과 같은 자리에). 카메라를 찍은 녹화가 없으면 비어 있다
+    let cameraTrackIDs: [CMPersistentTrackID]
     let settings: RenderSettings
 
-    init(timeRange: CMTimeRange, videoTrackIDs: [CMPersistentTrackID], settings: RenderSettings) {
+    init(timeRange: CMTimeRange, videoTrackIDs: [CMPersistentTrackID], cameraTrackIDs: [CMPersistentTrackID] = [], settings: RenderSettings) {
         self.timeRange = timeRange
         self.videoTrackIDs = videoTrackIDs
-        self.requiredSourceTrackIDs = videoTrackIDs.map { NSNumber(value: $0) }
+        self.cameraTrackIDs = cameraTrackIDs
+        self.requiredSourceTrackIDs = (videoTrackIDs + cameraTrackIDs).map { NSNumber(value: $0) }
         self.settings = settings
     }
 }
@@ -77,10 +80,13 @@ final class SnapCompositor: NSObject, AVVideoCompositing, @unchecked Sendable {
         let frames: [CIImage?] = instruction.videoTrackIDs.map { id in
             request.sourceReadOnlyPixelBuffer(byTrackID: id).map { buffer in buffer.withUnsafeBuffer { CIImage(cvPixelBuffer: $0) } }
         }
+        let cameras: [CIImage?] = instruction.cameraTrackIDs.map { id in
+            request.sourceReadOnlyPixelBuffer(byTrackID: id).map { buffer in buffer.withUnsafeBuffer { CIImage(cvPixelBuffer: $0) } }
+        }
         let (project, images, cursors) = instruction.settings.snapshot()
         let size = request.renderContext.size
         let image = FrameCompositor.render(outputTime: request.compositionTime.seconds, canvas: size, project: project,
-                                           inputs: FrameInputs(trackFrames: frames, images: images, cursors: cursors))
+                                           inputs: FrameInputs(trackFrames: frames, images: images, cursors: cursors, cameraFrames: cameras))
         do {
             let output = try request.renderContext.makeMutablePixelBuffer()
             output.withUnsafeBuffer { buffer in
@@ -134,6 +140,11 @@ enum CompositionBuilder {
         let videoTracks = (0..<(project.clips.count > 1 ? 2 : 1)).map { _ in
             composition.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid)!
         }
+        // 카메라도 A/B (카메라를 찍은 녹화가 있을 때만)
+        let cameraTracks: [AVMutableCompositionTrack] = project.hasCamera ? videoTracks.map { _ in
+            composition.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid)!
+        } : []
+        var openedCameras: [UUID: AVURLAsset] = [:]
         // 클립 소리와 따로 녹음한 마이크도 A/B로 나눈다 (겹치는 동안 둘 다 들리며 섞이게)
         var clipAudio: [[AVMutableCompositionTrack]] = [[], []]
         var micTracks: [AVMutableCompositionTrack?] = [nil, nil]
@@ -208,6 +219,24 @@ enum CompositionBuilder {
                         }
                     }
                 }
+                // 카메라: 녹화 시각 - cameraOffset이 카메라 파일 시각. 파일에 없는 앞뒤는 빈 구간
+                if !cameraTracks.isEmpty, let camURL = media.cameraURL(relativeTo: folder) {
+                    let camAsset = openedCameras[media.id] ?? AVURLAsset(url: camURL)
+                    openedCameras[media.id] = camAsset
+                    if let camSource = try? await camAsset.loadTracks(withMediaType: .video).first,
+                       let camEnd = try? await camSource.load(.timeRange).end.seconds {
+                        let cam = cameraTracks[lane]
+                        pad(cam, to: cursor)
+                        let offset = media.cameraOffset ?? 0
+                        let from = max(clip.start - offset, 0), to = min(clip.end - offset, camEnd)
+                        if to - from > 0.01 {
+                            let lead = from - (clip.start - offset)   // 카메라가 늦게 시작해 앞이 비는 만큼
+                            if lead > 0.0001 { cam.insertEmptyTimeRange(CMTimeRange(start: cursor, duration: time(lead))) }
+                            try? cam.insertTimeRange(CMTimeRange(start: time(from), end: time(to)), of: camSource, at: cursor + time(lead))
+                            filled.append(cam)
+                        }
+                    }
+                }
                 // 소리 파일이 영상보다 짧으면 모자란 만큼 빈 구간으로 채워 조각 길이를 영상과 맞춘다
                 // (안 그러면 배속과 다음 조각 자리가 어긋난다)
                 for t in filled where t !== video {
@@ -245,7 +274,7 @@ enum CompositionBuilder {
 
         // 영상 트랙을 텍스트·오디오 끝까지 늘린다 (그 뒤에도 텍스트와 배경이 보이게)
         let compositionEnd = composition.duration.isNumeric ? composition.duration : .zero
-        for video in videoTracks { pad(video, to: max(time(max(project.outputDuration, 0.1)), compositionEnd)) }
+        for video in videoTracks + cameraTracks { pad(video, to: max(time(max(project.outputDuration, 0.1)), compositionEnd)) }
         // 합성 지시는 컴포지션 전체를 빈틈없이 덮어야 한다 (모자라면 "could not be composed"로 전부 실패)
         let total = composition.duration
 
@@ -257,7 +286,8 @@ enum CompositionBuilder {
 
         settings.update(project: project)
         let instruction = SnapInstruction(timeRange: CMTimeRange(start: .zero, duration: total),
-                                          videoTrackIDs: videoTracks.map(\.trackID), settings: settings)
+                                          videoTrackIDs: videoTracks.map(\.trackID), cameraTrackIDs: cameraTracks.map(\.trackID),
+                                          settings: settings)
         let config = AVVideoComposition.Configuration(
             customVideoCompositorClass: SnapCompositor.self,
             frameDuration: CMTime(value: 1, timescale: 60),

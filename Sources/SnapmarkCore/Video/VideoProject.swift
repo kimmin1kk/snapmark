@@ -89,6 +89,10 @@ public struct MediaAsset: Codable, Equatable, Identifiable {
     public var cursorOverlay: Bool?
     /// 녹화와 함께 따로 녹음한 마이크 파일 (프로젝트 폴더 기준 상대 경로이거나 절대 경로). 영상 클립과 같이 잘리고 빨라진다
     public var micPath: String?
+    /// 녹화와 함께 따로 찍은 카메라 파일 (micPath와 같은 규칙). 편집기가 화면 위에 작은 창으로 얹는다
+    public var cameraPath: String?
+    /// 카메라 파일이 녹화보다 늦게 시작한 시간 (초). 녹화 시각 t의 카메라 프레임은 카메라 파일의 t - cameraOffset
+    public var cameraOffset: Double?
 
     public init(id: UUID = UUID(), kind: Kind, path: String, name: String, duration: Double = 0,
                 width: Double = 0, height: Double = 0, hasAudio: Bool = false, isRecording: Bool = false,
@@ -100,6 +104,10 @@ public struct MediaAsset: Codable, Equatable, Identifiable {
 
     public func micURL(relativeTo folder: URL) -> URL? {
         micPath.map { $0.hasPrefix("/") ? URL(fileURLWithPath: $0) : folder.appendingPathComponent($0) }
+    }
+
+    public func cameraURL(relativeTo folder: URL) -> URL? {
+        cameraPath.map { $0.hasPrefix("/") ? URL(fileURLWithPath: $0) : folder.appendingPathComponent($0) }
     }
 
     public var size: CGSize { CGSize(width: width, height: height) }
@@ -519,6 +527,48 @@ public struct CursorStyle: Codable, Equatable {
     }
 }
 
+/// 녹화와 함께 찍은 카메라를 화면 위에 얹는 작은 창 (카메라 파일이 있는 녹화에만 보인다)
+public struct CameraOverlay: Codable, Equatable {
+    public enum Shape: String, Codable, CaseIterable { case circle, rounded }
+
+    public var visible: Bool
+    /// 창 가운데 위치 (캔버스 안 비율, y는 위에서부터)
+    public var position: CGPoint
+    /// 창 크기, 캔버스 짧은 변 대비 (0.1...0.5). 둥근 사각형은 가로 4:3
+    public var size: Double
+    public var shape: Shape
+    /// 거울처럼 좌우를 뒤집는다 (카메라 앱처럼 보이게)
+    public var mirrored: Bool
+
+    public static let sizeRange = 0.1...0.5
+
+    public init(visible: Bool = true, position: CGPoint = CGPoint(x: 0.86, y: 0.8), size: Double = 0.26,
+                shape: Shape = .circle, mirrored: Bool = true) {
+        self.visible = visible; self.position = position; self.size = size; self.shape = shape; self.mirrored = mirrored
+    }
+
+    /// 네 귀퉁이 자리 (여백을 두고). 창 크기와 캔버스 비율에 맞춘다
+    public static func corner(right: Bool, bottom: Bool, size: Double, shape: Shape, canvas: CGSize) -> CGPoint {
+        let short = min(canvas.width, canvas.height)
+        let h = size * short, w = shape == .rounded ? h * 4 / 3 : h
+        let margin = 0.04 * short
+        let x = right ? canvas.width - margin - w / 2 : margin + w / 2
+        let y = bottom ? canvas.height - margin - h / 2 : margin + h / 2
+        return CGPoint(x: x / canvas.width, y: y / canvas.height)
+    }
+
+    private enum CodingKeys: String, CodingKey { case visible, position, size, shape, mirrored }
+    public init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        let base = CameraOverlay()
+        visible = try c.decodeIfPresent(Bool.self, forKey: .visible) ?? base.visible
+        position = try c.decodeIfPresent(CGPoint.self, forKey: .position) ?? base.position
+        size = try c.decodeIfPresent(Double.self, forKey: .size) ?? base.size
+        shape = try c.decodeIfPresent(Shape.self, forKey: .shape) ?? base.shape
+        mirrored = try c.decodeIfPresent(Bool.self, forKey: .mirrored) ?? base.mirrored
+    }
+}
+
 /// 녹화 중 클릭한 곳에 퍼지는 파동 표시
 public struct ClickEffect: Codable, Equatable {
     public var enabled: Bool
@@ -577,16 +627,19 @@ public struct VideoProject: Codable, Equatable {
     public var cursor: CursorStyle
     /// 자동 자막 모양 (자막을 만들거나 다시 만들 때, 스타일을 바꿀 때 모든 자동 자막에 쓴다)
     public var captionStyle: CaptionStyle
+    /// 카메라 창 (카메라를 같이 찍은 녹화에만 보인다)
+    public var camera: CameraOverlay
 
     public init(assets: [MediaAsset] = [], clips: [Clip] = [], audioClips: [AudioClip] = [], texts: [TextOverlay] = [],
                 blurs: [BlurRegion] = [], zooms: [ZoomSegment] = [], look: Look = Look(), aspect: AspectRatio = .original,
                 volume: Double = 1, muted: Bool = false, clickEffect: ClickEffect = ClickEffect(), cursor: CursorStyle = CursorStyle(),
-                captionStyle: CaptionStyle = .classic) {
+                captionStyle: CaptionStyle = .classic, camera: CameraOverlay = CameraOverlay()) {
         self.assets = assets; self.clips = clips; self.audioClips = audioClips; self.texts = texts; self.blurs = blurs
         self.zooms = zooms; self.look = look; self.aspect = aspect; self.volume = volume; self.muted = muted
         self.clickEffect = clickEffect
         self.cursor = cursor
         self.captionStyle = captionStyle
+        self.camera = camera
     }
 
     /// 녹화 하나로 시작하는 새 프로젝트
@@ -603,11 +656,14 @@ public struct VideoProject: Codable, Equatable {
         assets.first { $0.isRecording } ?? clips.lazy.compactMap { asset($0.assetID) }.first { $0.kind != .audio }
     }
 
+    /// 카메라를 같이 찍은 녹화가 있는지 (편집기가 카메라 설정을 보여 줄지)
+    public var hasCamera: Bool { assets.contains { $0.cameraPath != nil } }
+
     public var canvasSize: CGSize {
         aspect.canvasSize(for: primaryAsset?.size ?? CGSize(width: 1920, height: 1080))
     }
 
-    private enum CodingKeys: String, CodingKey { case assets, clips, audioClips, texts, blurs, zooms, look, aspect, volume, muted, clickEffect, cursor, captionStyle, sourceDuration }
+    private enum CodingKeys: String, CodingKey { case assets, clips, audioClips, texts, blurs, zooms, look, aspect, volume, muted, clickEffect, cursor, captionStyle, camera, sourceDuration }
     public init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
         assets = try c.decodeIfPresent([MediaAsset].self, forKey: .assets) ?? []
@@ -623,6 +679,7 @@ public struct VideoProject: Codable, Equatable {
         clickEffect = try c.decodeIfPresent(ClickEffect.self, forKey: .clickEffect) ?? ClickEffect()
         cursor = try c.decodeIfPresent(CursorStyle.self, forKey: .cursor) ?? CursorStyle()
         captionStyle = try c.decodeIfPresent(CaptionStyle.self, forKey: .captionStyle) ?? .classic
+        camera = try c.decodeIfPresent(CameraOverlay.self, forKey: .camera) ?? CameraOverlay()
         // 예전(v0.3) 형식: 녹화 하나 + sourceDuration. 녹화 자산을 만들어 이어 준다 (크기는 앱이 파일을 읽어 채운다)
         if assets.isEmpty, let duration = try c.decodeIfPresent(Double.self, forKey: .sourceDuration) {
             assets = [MediaAsset(id: Self.recordingAssetID, kind: .video, path: "recording.mov", name: "녹화",
@@ -645,5 +702,6 @@ public struct VideoProject: Codable, Equatable {
         try c.encode(clickEffect, forKey: .clickEffect)
         try c.encode(cursor, forKey: .cursor)
         try c.encode(captionStyle, forKey: .captionStyle)
+        try c.encode(camera, forKey: .camera)
     }
 }

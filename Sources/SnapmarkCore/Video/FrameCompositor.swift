@@ -14,9 +14,19 @@ public struct FrameInputs {
     public var images: [UUID: CIImage]
     /// 녹화별 커서 기록 (자동 확대·커서 따라가기)
     public var cursors: [UUID: CursorTrack]
+    /// 카메라 트랙 A/B의 지금 프레임 (영상 트랙과 같은 순서로 번갈아 놓인다)
+    public var cameraFrames: [CIImage?]
 
-    public init(mainFrame: CIImage? = nil, trackFrames: [CIImage?] = [], images: [UUID: CIImage] = [:], cursors: [UUID: CursorTrack] = [:]) {
+    public init(mainFrame: CIImage? = nil, trackFrames: [CIImage?] = [], images: [UUID: CIImage] = [:], cursors: [UUID: CursorTrack] = [:],
+                cameraFrames: [CIImage?] = []) {
         self.mainFrame = mainFrame; self.trackFrames = trackFrames; self.images = images; self.cursors = cursors
+        self.cameraFrames = cameraFrames
+    }
+
+    /// i번째 클립의 카메라 프레임
+    func camera(forClip i: Int) -> CIImage? {
+        guard !cameraFrames.isEmpty else { return nil }
+        return cameraFrames[i % cameraFrames.count]
     }
 
     /// i번째 클립의 영상 프레임 (그 트랙이 비었으면 다른 트랙: 반올림으로 경계가 한 칸 어긋날 때)
@@ -52,6 +62,15 @@ public enum FrameCompositor {
             }
             if let current = layer(loc, t: t, canvas: canvas, project: project, inputs: inputs) {
                 result = composite(current, mix: transition?.progress ?? 1, over: result)
+            }
+            // 5.5 카메라 창 (확대와 상관없이 제자리)
+            if project.camera.visible, let frame = inputs.camera(forClip: loc.index),
+               project.asset(loc.clip.assetID)?.cameraPath != nil {
+                let local = t - loc.outputStart
+                var alpha = transition?.progress ?? 1
+                if loc.clip.fadeIn > 0.01 { alpha = min(alpha, local / loc.clip.fadeIn) }
+                if loc.clip.fadeOut > 0.01 { alpha = min(alpha, (loc.clip.outputDuration - local) / loc.clip.fadeOut) }
+                result = drawCamera(frame, overlay: project.camera, alpha: min(max(alpha, 0), 1), over: result, canvas: size)
             }
         }
 
@@ -145,6 +164,35 @@ public enum FrameCompositor {
     }
 
     // MARK: - 조각
+
+    /// 카메라 프레임을 가운데로 꽉 채워 자르고(뒤집기), 원이나 둥근 사각형 창으로 얹는다. 흰 테두리와 옅은 그림자
+    static func drawCamera(_ frame: CIImage, overlay: CameraOverlay, alpha: Double, over base: CIImage, canvas: CGSize) -> CIImage {
+        let short = min(canvas.width, canvas.height)
+        let h = min(max(overlay.size, CameraOverlay.sizeRange.lowerBound), CameraOverlay.sizeRange.upperBound) * short
+        let w = overlay.shape == .rounded ? h * 4 / 3 : h
+        let rect = CGRect(x: overlay.position.x * canvas.width - w / 2, y: (1 - overlay.position.y) * canvas.height - h / 2, width: w, height: h)
+        var img = frame.transformed(by: CGAffineTransform(translationX: -frame.extent.minX, y: -frame.extent.minY))
+        let src = img.extent.size
+        guard src.width > 0, src.height > 0 else { return base }
+        if overlay.mirrored {
+            img = img.transformed(by: CGAffineTransform(scaleX: -1, y: 1).translatedBy(x: -src.width, y: 0))
+        }
+        // 꽉 채우기 (넘치는 쪽을 자른다)
+        let scale = max(w / src.width, h / src.height)
+        img = img.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
+        img = img.transformed(by: CGAffineTransform(translationX: rect.midX - src.width * scale / 2, y: rect.midY - src.height * scale / 2))
+        let radius = overlay.shape == .circle ? h / 2 : h * 0.12
+        let border = max(2, short * 0.004)
+        let masked = img.applyingFilter("CIBlendWithMask", parameters: [
+            kCIInputBackgroundImageKey: CIImage(color: CIColor.clear).cropped(to: rect),
+            kCIInputMaskImageKey: roundedRect(rect, radius: radius, color: CIColor.white),
+        ]).cropped(to: rect)
+        let ring = roundedRect(rect.insetBy(dx: -border, dy: -border), radius: radius + border, color: CIColor(red: 1, green: 1, blue: 1, alpha: 0.9))
+        let shadow = roundedRect(rect.offsetBy(dx: 0, dy: -short * 0.008), radius: radius, color: CIColor(red: 0, green: 0, blue: 0, alpha: 0.45))
+            .applyingGaussianBlur(sigma: short * 0.012)
+        let bubble = masked.composited(over: ring).composited(over: shadow)
+        return fade(bubble, alpha).composited(over: base)
+    }
 
     /// macOS 기본 화살표처럼 생긴 커서 (흰 몸통, 검은 테두리, 옅은 그림자). point는 화살표 끝, y 아래 비율
     static func drawCursor(at point: CGPoint, height: Double, over img: CIImage, size: CGSize) -> CIImage {

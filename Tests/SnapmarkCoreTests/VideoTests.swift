@@ -634,3 +634,63 @@ private let size = CGSize(width: 400, height: 300)
     let m = p.audioClips[1]
     #expect(abs(m.levels[0].t - 8) < 1e-9 && abs(m.levels[1].t - 24) < 1e-9 && abs(m.duration - 56) < 1e-9)
 }
+
+// MARK: - 카메라
+
+private func pixel(_ img: CIImage, _ x: CGFloat, _ y: CGFloat) -> [UInt8] {
+    var px = [UInt8](repeating: 0, count: 4)
+    CIContext().render(img, toBitmap: &px, rowBytes: 4, bounds: CGRect(x: x, y: y, width: 1, height: 1),
+                       format: .RGBA8, colorSpace: CGColorSpace(name: CGColorSpace.sRGB))
+    return px
+}
+
+@Test func cameraSettingsDecodeWithDefaultsAndOldProjectsHaveNoCamera() throws {
+    let old = try JSONDecoder().decode(VideoProject.self, from: Data(#"{"clips":[]}"#.utf8))
+    #expect(old.camera == CameraOverlay() && !old.hasCamera)
+    let p = try JSONDecoder().decode(VideoProject.self, from: Data(#"{"camera":{"shape":"rounded"}}"#.utf8))
+    #expect(p.camera.shape == .rounded && p.camera.visible && p.camera.size == CameraOverlay().size)
+    var r = VideoProject.recording(duration: 5, width: 100, height: 100, hasAudio: false)
+    r.assets[0].cameraPath = "camera.mov"; r.assets[0].cameraOffset = 0.3; r.camera.mirrored = false
+    let back = try JSONDecoder().decode(VideoProject.self, from: JSONEncoder().encode(r))
+    #expect(back == r && back.hasCamera)
+}
+
+@Test func cameraCornersKeepAMargin() {
+    let canvas = CGSize(width: 1600, height: 900)
+    let p = CameraOverlay.corner(right: true, bottom: true, size: 0.2, shape: .circle, canvas: canvas)
+    // 지름 180, 여백 36 → 가운데 (1600-36-90, 900-36-90)
+    #expect(abs(p.x * 1600 - 1474) < 1e-6 && abs(p.y * 900 - 774) < 1e-6)
+    let q = CameraOverlay.corner(right: false, bottom: false, size: 0.2, shape: .rounded, canvas: canvas)
+    #expect(abs(q.x * 1600 - (36 + 120)) < 1e-6 && abs(q.y * 900 - 126) < 1e-6)
+}
+
+@Test func cameraIsDrawnAsACircleWhereItIsPlaced() {
+    let size = CGSize(width: 400, height: 200)
+    let base = CIImage(color: CIColor(red: 0, green: 0, blue: 1)).cropped(to: CGRect(origin: .zero, size: size))
+    // 왼쪽 반은 빨강, 오른쪽 반은 초록인 카메라 프레임
+    let cam = CIImage(color: CIColor(red: 1, green: 0, blue: 0)).cropped(to: CGRect(x: 0, y: 0, width: 32, height: 24))
+        .composited(over: CIImage(color: CIColor(red: 0, green: 1, blue: 0)).cropped(to: CGRect(x: 0, y: 0, width: 64, height: 24)))
+    // 가운데 (0.5, 0.5), 지름 100
+    var overlay = CameraOverlay(position: CGPoint(x: 0.5, y: 0.5), size: 0.5, shape: .circle, mirrored: false)
+    var img = FrameCompositor.drawCamera(cam, overlay: overlay, alpha: 1, over: base, canvas: size)
+    #expect(pixel(img, 170, 100)[0] > 200)            // 원 안 왼쪽: 빨강
+    #expect(pixel(img, 230, 100)[1] > 200)            // 원 안 오른쪽: 초록
+    #expect(pixel(img, 160, 145)[2] > 200)            // 원 밖 귀퉁이: 바탕 파랑 (사각형이면 가려졌을 자리)
+    overlay.mirrored = true
+    img = FrameCompositor.drawCamera(cam, overlay: overlay, alpha: 1, over: base, canvas: size)
+    #expect(pixel(img, 170, 100)[1] > 200 && pixel(img, 230, 100)[0] > 200)   // 뒤집으면 바뀐다
+}
+
+@Test func cameraShowsOnlyOnClipsOfACameraRecording() {
+    var p = VideoProject.recording(duration: 5, width: 400, height: 200, hasAudio: false)
+    p.camera = CameraOverlay(position: CGPoint(x: 0.5, y: 0.5), size: 0.5, mirrored: false)
+    let screen = CIImage(color: CIColor(red: 0, green: 0, blue: 1)).cropped(to: CGRect(x: 0, y: 0, width: 400, height: 200))
+    let cam = CIImage(color: CIColor(red: 1, green: 0, blue: 0)).cropped(to: CGRect(x: 0, y: 0, width: 64, height: 48))
+    let inputs = FrameInputs(trackFrames: [screen], cameraFrames: [cam])
+    let size = CGSize(width: 400, height: 200)
+    #expect(pixel(FrameCompositor.render(outputTime: 1, canvas: size, project: p, inputs: inputs), 200, 100)[2] > 200) // 카메라 파일 없음
+    p.assets[0].cameraPath = "camera.mov"
+    #expect(pixel(FrameCompositor.render(outputTime: 1, canvas: size, project: p, inputs: inputs), 200, 100)[0] > 200)
+    p.camera.visible = false
+    #expect(pixel(FrameCompositor.render(outputTime: 1, canvas: size, project: p, inputs: inputs), 200, 100)[2] > 200)
+}

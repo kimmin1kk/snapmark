@@ -104,7 +104,7 @@ Needs Xcode 26 or later. `UNIVERSAL=1` builds for Apple Silicon and Intel.
   Cropping, flipping, mosaic and window compositing are covered by tests.
 
 - **Record, then polish.** <sub>macOS 26+</sub><br>
-  <kbd>⌥</kbd> <kbd>⇧</kbd> <kbd>R</kbd> picks a window, an area or the whole screen the same way, and records it with system audio and your microphone, kept separate so you can set their levels independently in the editor.<br>
+  <kbd>⌥</kbd> <kbd>⇧</kbd> <kbd>R</kbd> picks a window, an area or the whole screen the same way, and records it with system audio and your microphone, kept separate so you can set their levels independently in the editor. Turn on **Record Camera Too** in the menu to film yourself as well: the editor puts the camera in a circle or rounded box you can resize, move to any corner or turn off afterwards.<br>
   A 3-second countdown, a dashed red frame around what is being recorded, and a floating bar with the timer, **Pause**, **Stop** and **Discard** (none of it ends up in the video).<br>
   While recording, the screen stays awake. If it locks anyway, the recording pauses so the lock screen never ends up in the video; resume when you are back.<br>
   Pause and resume as often as you like with the bar, the menu or <kbd>⌥</kbd> <kbd>⇧</kbd> <kbd>P</kbd>; the pieces are joined into one recording without re-encoding, and cursor clicks stay in sync.<br>
@@ -158,7 +158,7 @@ Needs Xcode 26 or later. `UNIVERSAL=1` builds for Apple Silicon and Intel.
 
 - **Nothing leaves your Mac.** <a id="privacy"></a><br>
   No analytics, no account, and nothing is uploaded. Auto captions run on-device; the first time you use a language, macOS downloads its speech model.<br>
-  Permissions: screen recording, the microphone if you record your voice, and speech recognition for auto captions, and Accessibility only if you use auto scroll in scrolling capture.
+  Permissions: screen recording, the microphone if you record your voice, the camera if you record yourself, and speech recognition for auto captions, and Accessibility only if you use auto scroll in scrolling capture.
 
 <br>
 
@@ -228,7 +228,7 @@ Shortcuts are read by key position, so they work with any input source (for exam
 ## Troubleshooting
 
 - **<kbd>⌥</kbd> <kbd>A</kbd>, <kbd>⌥</kbd> <kbd>⇧</kbd> <kbd>R</kbd> or <kbd>⌥</kbd> <kbd>⇧</kbd> <kbd>P</kbd> does nothing.** Another app (iShot, for example) already owns the shortcut. Quit it or change its shortcut, then choose **Register Shortcuts Again** from the Snapmark menu.
-- **Where are my recordings?** Each recording is a folder in `~/Movies/Snapmark` (change it under **Save Location** in the menu; existing recordings stay where they are) with the raw `recording.mov` (screen and system audio), `mic.m4a` (your microphone, when it was on), `cursor.json` (cursor and clicks) and `project.json` (your edits). Exports land next to them. Reopen one from **Recent Videos** or **Open Video to Edit…** in the menu. To edit without recording, choose **New Video Edit…** and bring in your own clips.
+- **Where are my recordings?** Each recording is a folder in `~/Movies/Snapmark` (change it under **Save Location** in the menu; existing recordings stay where they are) with the raw `recording.mov` (screen and system audio), `mic.m4a` (your microphone, when it was on), `camera.mov` (your camera, when it was on), `cursor.json` (cursor and clicks) and `project.json` (your edits). Exports land next to them. Reopen one from **Recent Videos** or **Open Video to Edit…** in the menu. To edit without recording, choose **New Video Edit…** and bring in your own clips.
 - **Screen recording is on in System Settings, but capture still fails.** The app was rebuilt with a different signature, and macOS keeps the permission tied to the old build. Run `scripts/setup-signing.sh` once so every build is signed with the same local certificate, rebuild, then run `tccutil reset ScreenCapture dev.snapmark.app`, reopen Snapmark and allow it again.
 - **Start at login.** Toggle **Open at Login** in the Snapmark menu.
 
@@ -270,7 +270,7 @@ What changed in each release: [CHANGELOG.md](CHANGELOG.md).
 - [x] Separate mic and system audio volume
 - [x] Caption style presets, text outline
 - [x] Export presets (YouTube, Shorts, messengers, GIF)
-- [ ] Webcam overlay
+- [x] Webcam overlay
 - [x] Keep the screen awake while recording, pause when it locks
 - [x] Export the edit to Final Cut, Premiere and DaVinci (FCPXML)
 - [x] Text box opacity and pixel mosaic as the default in the editor

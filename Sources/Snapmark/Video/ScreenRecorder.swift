@@ -47,6 +47,8 @@ final class ScreenRecorder: NSObject, SCRecordingOutputDelegate {
     private let tracker: CursorTracker
     /// 마이크를 켰고 권한이 있으면 있다
     private var mic: MicRecorder?
+    /// 카메라를 켰고 권한·카메라가 있으면 있다
+    private var camera: CameraRecorder?
     private var redrawCursor = false
     /// 녹화 화면의 픽셀/포인트 배율 (다시 그리는 커서 크기용)
     private var pixelScale = 2.0
@@ -83,7 +85,7 @@ final class ScreenRecorder: NSObject, SCRecordingOutputDelegate {
 
     /// includeSelf: Snapmark 자신의 창도 녹화한다 (콘티 실행기가 Snapmark 화면을 찍을 때)
     /// redrawCursor: 커서를 영상에 넣지 않고 위치만 기록한다 (편집기가 다시 그린다)
-    func start(microphone: Bool, redrawCursor: Bool = false, includeSelf: Bool = false) async throws {
+    func start(microphone: Bool, camera useCamera: Bool = false, redrawCursor: Bool = false, includeSelf: Bool = false) async throws {
         self.redrawCursor = redrawCursor
         let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
         let config = SCStreamConfiguration()
@@ -119,11 +121,20 @@ final class ScreenRecorder: NSObject, SCRecordingOutputDelegate {
             let recorder = MicRecorder(folder: folder)
             if await recorder.prepare() { mic = recorder }
         }
+        if useCamera {
+            let recorder = CameraRecorder(folder: folder)
+            if await recorder.prepare() { camera = recorder }
+        }
 
         let stream = SCStream(filter: filter, configuration: config, delegate: nil)
         let output = makeSegmentOutput()
-        try stream.addRecordingOutput(output)
-        try await stream.startCapture()
+        do {
+            try stream.addRecordingOutput(output)
+            try await stream.startCapture()
+        } catch {
+            await camera?.stop()
+            throw error
+        }
         self.stream = stream
         self.output = output
         keepAwake()
@@ -196,6 +207,7 @@ final class ScreenRecorder: NSObject, SCRecordingOutputDelegate {
         clock.pause()
         tracker.pause()
         mic?.pause()
+        camera?.pause()
         try? stream.removeRecordingOutput(output)
         self.output = nil
     }
@@ -253,6 +265,7 @@ final class ScreenRecorder: NSObject, SCRecordingOutputDelegate {
             if self.trackerStarted { self.tracker.resume() } else { self.tracker.start(); self.trackerStarted = true }
             // 커서 기록과 같은 순간에 마이크도 시작·계속한다 (영상과 시간이 맞게)
             self.mic?.record()
+            self.camera?.record()
         }
     }
 
@@ -260,6 +273,7 @@ final class ScreenRecorder: NSObject, SCRecordingOutputDelegate {
         Task { @MainActor in
             self.tracker.stop()
             self.mic?.stop()
+            await self.camera?.stop()
             self.report(.failure(error))
         }
     }
@@ -278,6 +292,7 @@ final class ScreenRecorder: NSObject, SCRecordingOutputDelegate {
         guard stopping, unfinished == 0, !finalized else { return }
         finalized = true
         Task { @MainActor in
+            await camera?.stop()
             if discarding {
                 try? FileManager.default.removeItem(at: folder)
                 report(.failure(CancellationError()))
@@ -349,6 +364,10 @@ final class ScreenRecorder: NSObject, SCRecordingOutputDelegate {
                                              name: L("녹화", "Recording"))
         project.zooms = Zoom.autoSegments(from: tracker.track.clicks, duration: duration)
         if let mic, mic.hasRecording { project.assets[0].micPath = MicRecorder.fileName }
+        if let camera, camera.hasRecording {
+            project.assets[0].cameraPath = CameraRecorder.fileName
+            project.assets[0].cameraOffset = camera.offset
+        }
         if redrawCursor { project.assets[0].cursorOverlay = true }
         RecordingStore.save(project, to: RecordingStore.projectURL(in: folder))
     }

@@ -58,6 +58,7 @@ Recording folders are in `~/Movies/Snapmark/<name>/` with a `project.json`. To c
 - Zooms on what matters (`zooms[]`, media time).
 - Narration: one audio clip per scene at the scene's start. Make each scene as long as its narration: set `speed` = scene source length ÷ (narration length + 0.5 s), or tell the user to press **Fit** on the narration clip in the editor.
 - Music: `audioClips[]` with `loopLength` to fill the video, and `levels` to bring layers in and out by scene (several loops of one song at `at: 0`, switched at scene times). Keep music around 0.2 volume under a voice.
+- Presenter camera: recordings made with **Record Camera Too** have `cameraPath`; place it with the top-level `camera` (corner, size, circle or rounded). Storyboard runs never film the camera, so ask the user to record talking-head takes themselves.
 - Captions from the voice: `Snapmark --captions <folder> --lang ko-KR` after the cuts are final.
 
 Render: `Snapmark --export <folder> --preset youtube` (or `shorts`, `messenger`, `gif`; or `--format mp4 --resolution 1080p`). For another editor: `Snapmark --handoff <folder>`.
