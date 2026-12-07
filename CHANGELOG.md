@@ -3,6 +3,18 @@
 Each release on GitHub uses its section below as release notes. A tag without a section here fails to release.
 GitHub 릴리스 노트는 아래 각 버전 항목에서 가져옵니다. 여기에 항목이 없는 태그는 배포되지 않습니다.
 
+## v0.19.0
+
+**Storyboard keys reach the app you opened, even while recording.**
+
+- Since macOS 14 an app in the background can't bring another app to the front, so a storyboard's `open` step sometimes left the previous app in front and its key presses were skipped. Snapmark now brings the opened app forward through the Accessibility permission it already has, and brings it back before typing if Snapmark's own recording bar took focus.
+- Keys still go only to apps in `allowKeysTo`; if you switch to another app yourself, nothing is typed into it.
+
+**한국어**
+
+- macOS 14부터 뒤에 있는 앱은 다른 앱을 앞으로 데려올 수 없어서, 콘티의 `open` 단계가 앞 앱을 그대로 두는 바람에 키 입력이 건너뛰어지곤 했습니다. 이제 이미 가진 손쉬운 사용 권한으로 연 앱을 맨 앞으로 올리고, Snapmark 녹화 막대가 포커스를 가져가면 입력하기 전에 다시 올립니다.
+- 키는 여전히 `allowKeysTo`에 있는 앱에만 갑니다. 사용자가 직접 다른 앱으로 옮기면 그 앱에는 아무것도 입력하지 않습니다.
+
 ## v0.18.0
 
 **Recording survives a screen lock.**

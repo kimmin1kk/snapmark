@@ -82,6 +82,8 @@ final class StoryboardRunner {
     private var stageWindow: NSWindow?
     private var origin = CGPoint.zero
     private var cursor = CGPoint.zero
+    /// open으로 마지막에 앞으로 올린 앱 (키 입력 대상)
+    private var lastOpened: NSRunningApplication?
 
     init(url: URL) throws {
         boardURL = url
@@ -319,6 +321,7 @@ final class StoryboardRunner {
             try? await Task.sleep(for: .milliseconds(200))
         }
         if let k = a.keys {
+            await refocusForKeys()
             if Self.isGlobalShortcut(k) || canType() {
                 press(Self.isGlobalShortcut(k) ? Self.resolvedCombo(k) : k)
             } else {
@@ -327,6 +330,7 @@ final class StoryboardRunner {
             try? await Task.sleep(for: .milliseconds(250))
         }
         if let text = a.paste {
+            await refocusForKeys()
             guard canType() else {
                 print("건너뜀: Snapmark가 앞에 없어서 붙여 넣지 않음")
                 return
@@ -345,6 +349,7 @@ final class StoryboardRunner {
             try? await Task.sleep(for: .milliseconds(150))
         }
         if let text = a.type {
+            await refocusForKeys()
             guard canType() else {
                 print("건너뜀: Snapmark가 앞에 없어서 글자를 보내지 않음")
                 return
@@ -375,6 +380,18 @@ final class StoryboardRunner {
     }
 
     /// 일반 키를 보내도 되는지: Snapmark가 활성 앱이거나 Snapmark 창(스크린샷 오버레이 포함)이 키 입력을 받는 중
+    /// 마지막으로 연 앱이 키를 받아도 되는 앱인데 다른 앱(녹화 막대 등)에 밀려 있으면 다시 앞으로 올린다.
+    /// 다른 앱은 건드리지 않는다: 사용자가 직접 다른 앱으로 옮겼다면 그 앱이 allowKeysTo에 없으니 키는 여전히 보내지 않는다
+    private func refocusForKeys() async {
+        guard let app = lastOpened, !app.isTerminated,
+              let id = app.bundleIdentifier, board.allowKeysTo?.contains(id) == true,
+              NSWorkspace.shared.frontmostApplication?.processIdentifier != app.processIdentifier,
+              NSWorkspace.shared.frontmostApplication?.bundleIdentifier == Bundle.main.bundleIdentifier
+        else { return }
+        bringToFront(app)
+        try? await Task.sleep(for: .milliseconds(200))
+    }
+
     private func canType() -> Bool {
         if NSApp.isActive || NSApp.keyWindow != nil { return true }
         guard let front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier else { return false }
@@ -389,8 +406,21 @@ final class StoryboardRunner {
         guard let url else { print("app not found: \(target)"); return }
         let config = NSWorkspace.OpenConfiguration()
         config.activates = true
-        _ = try? await NSWorkspace.shared.openApplication(at: url, configuration: config)
-        try? await Task.sleep(for: .seconds(1))
+        let app = try? await NSWorkspace.shared.openApplication(at: url, configuration: config)
+        try? await Task.sleep(for: .seconds(0.6))
+        // macOS 14부터는 뒤에 있는 앱이 다른 앱을 앞으로 데려올 수 없어서(협력형 활성화) activates가 무시될 수 있다.
+        // 손쉬운 사용 API로 그 앱을 맨 앞으로 올린다 (콘티 실행기는 이미 손쉬운 사용 권한이 있다)
+        if let app, NSWorkspace.shared.frontmostApplication?.processIdentifier != app.processIdentifier {
+            bringToFront(app)
+        }
+        try? await Task.sleep(for: .seconds(0.4))
+    }
+
+    /// 앱을 맨 앞으로 올린다 (키 입력이 그 앱으로 가게)
+    private func bringToFront(_ app: NSRunningApplication) {
+        let element = AXUIElementCreateApplication(app.processIdentifier)
+        AXUIElementSetAttributeValue(element, kAXFrontmostAttribute as CFString, kCFBooleanTrue)
+        lastOpened = app
     }
 
     /// 사람처럼 부드럽게 (60Hz, 천천히 시작해 천천히 멈춤)

@@ -76,7 +76,7 @@ Snapmark records a region of the screen while it plays the storyboard's steps wi
 | `{"paste": "text"}` | Replace the focused field's text via the clipboard (⌘A, ⌘V). Use this for anything but plain ASCII: typing through an input method such as Korean is unreliable |
 | `{"type": "text"}` | Type character by character (plain ASCII) |
 | `{"resign": true}` | Take focus out of a text field, so following shortcuts are not typed into it |
-| `{"open": "com.apple.TextEdit"}` | Open or bring forward an app by bundle ID or `.app` path |
+| `{"open": "com.apple.TextEdit"}` | Open or bring forward an app by bundle ID or `.app` path. It is brought to the front through Accessibility, so following keys reach it even while recording |
 | `{"wait": 1.0}` | Pause |
 
 Snapmark's own shortcuts work inside a storyboard: `opt+a` captures, `opt+shift+r` starts and stops a recording (its editor opens inside the recorded area), and the editor's single-key shortcuts (`t`, `m`, `z`, `space`…) work once its window is in front. If the user changed these global shortcuts, keep writing the defaults (`opt+a`, `opt+shift+r`, `opt+shift+p`): the runner presses whatever is set now.
