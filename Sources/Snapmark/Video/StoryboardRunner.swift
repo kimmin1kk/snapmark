@@ -493,7 +493,7 @@ private struct DemoStage: View {
                 HStack {
                     Text("Release overview").font(.system(size: 26, weight: .bold))
                     Spacer()
-                    Text("v0.5.0").font(.system(size: 14, weight: .semibold, design: .monospaced))
+                    Text("v0.21.0").font(.system(size: 14, weight: .semibold, design: .monospaced))
                         .padding(.horizontal, 10).padding(.vertical, 4)
                         .background(Capsule().fill(Color.green.opacity(0.18)))
                 }

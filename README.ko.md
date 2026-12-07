@@ -28,7 +28,7 @@
 
 <br>
 
-<img src="assets/demo.gif" alt="Snapmark 데모: ⌥A로 영역을 찍고 화살표, API 키 모자이크, 텍스트를 넣어 복사하고, ⌥⇧R로 화면 일부를 녹화하며 클릭한 곳이 자동 확대되고, 편집기에서 그라데이션 배경, 미리보기에서 끌어 옮긴 자막, 모자이크를 넣고 재생하는 장면" width="880">
+<img src="assets/demo.gif" alt="Snapmark 데모: ⌥A로 영역을 찍고 화살표, API 키 모자이크, 텍스트를 넣고, 상자를 그려 바로 크기를 바꾸고, ⌘P로 화면에 고정하고, ⌥⇧R로 화면 일부를 녹화하며 클릭한 곳이 자동 확대되고, 편집기에서 그라데이션 배경, 미리보기에서 끌어 옮긴 자막, 모자이크를 넣고 재생하는 장면" width="880">
 
 <sub>🎬 <b>Made with Snapmark.</b> Snapmark로 녹화하고, Snapmark 편집기로 편집·내보내기 했습니다. 콘티는 <a href="scripts/demo-storyboard.json">scripts/demo-storyboard.json</a>입니다.</sub>
 

@@ -28,7 +28,7 @@ Or record it and finish the video in a multitrack editor with auto zoom, backgro
 
 <br>
 
-<img src="assets/demo.gif" alt="Snapmark demo: Option+A captures an area, an arrow, a mosaic over an API key and a text are added and copied; Option+Shift+R records part of the screen with auto zoom on clicks; the editor opens, a gradient background, a caption dragged on the preview and a mosaic region are added, and it plays" width="880">
+<img src="assets/demo.gif" alt="Snapmark demo: Option+A captures an area, an arrow, a mosaic over an API key and a text are added, a box is drawn and resized, and Command+P pins it on screen; Option+Shift+R records part of the screen with auto zoom on clicks; the editor opens, a gradient background, a caption dragged on the preview and a mosaic region are added, and it plays" width="880">
 
 <sub>🎬 <b>Made with Snapmark.</b> Recorded with Snapmark, edited and exported by Snapmark's own editor. The storyboard is <a href="scripts/demo-storyboard.json">scripts/demo-storyboard.json</a>.</sub>
 
