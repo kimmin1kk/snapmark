@@ -295,6 +295,91 @@ extension VideoProject {
         audioClips[i].levels = levels.sorted { $0.t < $1.t }
     }
 
+    // MARK: - 내레이션에 맞추기
+
+    /// 내레이션에 맞출 영상 클립 범위: 소리가 시작할 때 보이는 클립부터, 다음 내레이션이 시작하는 클립 바로 앞까지
+    /// (다음 내레이션이 없으면 영상 끝까지). 다음 내레이션은 이 소리보다 뒤에 시작하는 되풀이하지 않는 오디오 클립
+    public func narrationScene(for audioID: UUID) -> ClosedRange<Int>? {
+        guard let a = audioClips.first(where: { $0.id == audioID }), !clips.isEmpty else { return nil }
+        let starts = outputStarts
+        let first = starts.lastIndex(where: { $0 <= a.at + 0.0001 }) ?? 0
+        var last = clips.count - 1
+        if let next = audioClips.filter({ $0.id != audioID && $0.loopLength == nil && $0.at > a.at + 0.01 }).map(\.at).min(),
+           let nextClip = starts.lastIndex(where: { $0 <= next + 0.0001 }) {
+            last = nextClip - 1
+        }
+        return first...max(first, last)
+    }
+
+    public struct NarrationFit: Equatable {
+        public var clips: ClosedRange<Int>
+        public var oldLength: Double
+        public var newLength: Double
+        /// 0.25×–8× 끝에 걸려 다 맞추지 못했다
+        public var limited: Bool
+    }
+
+    /// 내레이션(오디오 클립)이 덮는 장면의 영상 클립 속도를 같은 비율로 바꿔, 장면이 내레이션 끝 + tail초에 끝나게 한다.
+    /// 영상은 자르지 않고(이미지는 길이를 바꾼다) 클립끼리의 빠르기 비율은 그대로 둔다.
+    /// 장면 뒤의 텍스트·가리기·오디오는 늘어난 만큼 밀고, 장면 안의 것은 같은 비율로 늘이거나 줄인다. 내레이션 자신은 그대로 둔다
+    @discardableResult
+    public mutating func fitScene(toNarration audioID: UUID, tail: Double = 0.5) -> NarrationFit? {
+        guard let a = audioClips.first(where: { $0.id == audioID }), a.loopLength == nil,
+              let range = narrationScene(for: audioID) else { return nil }
+        func sceneEnd() -> Double { outputStarts[range.upperBound] + clips[range.upperBound].outputDuration }
+        let sceneStart = outputStarts[range.lowerBound]
+        let oldEnd = sceneEnd()
+        let target = a.outputEnd + max(tail, 0) - sceneStart
+        guard target > Self.minimumClip, oldEnd - sceneStart > 0.001 else { return nil }
+
+        // 전환 겹침 때문에 한 번에 딱 맞지 않을 수 있어 몇 번 되풀이한다
+        for _ in 0..<8 {
+            let current = sceneEnd() - sceneStart
+            if abs(current - target) < 0.002 { break }
+            let k = target / current
+            var changed = false
+            for i in range {
+                if asset(clips[i].assetID)?.kind == .image {
+                    let end = clips[i].start + max(clips[i].sourceDuration * k, Self.minimumClip)
+                    changed = changed || abs(end - clips[i].end) > 1e-9
+                    clips[i].end = end
+                } else {
+                    let speed = min(max(clips[i].speed / k, 0.25), 8)
+                    changed = changed || abs(speed - clips[i].speed) > 1e-9
+                    clips[i].speed = speed
+                }
+            }
+            if !changed { break }
+        }
+
+        // 다른 항목의 시각을 옮긴다
+        let newEnd = sceneEnd()
+        let scale = (newEnd - sceneStart) / (oldEnd - sceneStart)
+        func map(_ t: Double) -> Double {
+            if t <= sceneStart { return t }
+            if t < oldEnd { return sceneStart + (t - sceneStart) * scale }
+            return t + (newEnd - oldEnd)
+        }
+        for i in texts.indices {
+            let s = map(texts[i].at), e = map(texts[i].end)
+            texts[i].at = s; texts[i].duration = max(e - s, Self.minimumClip)
+        }
+        for i in blurs.indices {
+            let s = map(blurs[i].at), e = map(blurs[i].end)
+            blurs[i].at = s; blurs[i].duration = max(e - s, Self.minimumClip)
+        }
+        for i in audioClips.indices where audioClips[i].id != audioID {
+            let c = audioClips[i]
+            let at = map(c.at)
+            audioClips[i].at = at
+            // 볼륨 변화는 장면에 붙어 있으므로 같이 옮기고, 되풀이 음악은 끝도 따라간다
+            audioClips[i].levels = c.levels.map { var l = $0; l.t = map(c.at + l.t) - at; return l }
+            if c.loopLength != nil { audioClips[i].loopLength = max(map(c.outputEnd) - at, Self.minimumClip) }
+        }
+        return NarrationFit(clips: range, oldLength: oldEnd - sceneStart, newLength: newEnd - sceneStart,
+                            limited: abs(newEnd - sceneStart - target) > 0.05)
+    }
+
     // MARK: - 확대 구간
 
     /// 확대 구간이 쓰는 미디어에서 확대가 갈 수 있는 끝 (이미지는 그 클립 길이)

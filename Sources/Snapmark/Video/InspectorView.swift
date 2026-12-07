@@ -137,6 +137,8 @@ struct InspectorView: View {
     @State private var styleListVersion = 0
     /// 장면마다 켜고 끌 때 넘어가는 시간 (초)
     @State private var levelRamp = 1.0
+    /// 내레이션에 맞출 때 소리 뒤에 남길 여유 (초)
+    @State private var fitTail = 0.5
 
     private var captionSection: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -358,11 +360,40 @@ struct InspectorView: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
             audioLevelSection(clip)
+            narrationFitSection(clip)
             HStack {
                 Spacer()
                 Button(role: .destructive) { model.deleteSelection() } label: { Label(L("삭제", "Delete"), systemImage: "trash") }
             }
             .controlSize(.small)
+        }
+    }
+
+    /// 내레이션에 맞추기: 이 소리가 덮는 장면의 클립 속도를 같은 비율로 바꿔 소리 끝 + 여유에 끝나게 한다
+    private func narrationFitSection(_ clip: AudioClip) -> some View {
+        var preview = model.project
+        let fit = clip.loopLength == nil ? preview.fitScene(toNarration: clip.id, tail: fitTail) : nil
+        return VStack(alignment: .leading, spacing: 6) {
+            Text(L("영상을 이 내레이션에 맞추기", "Fit the video to this narration")).font(.caption.weight(.semibold))
+            if let fit {
+                let count = fit.clips.count
+                Text(L("클립 \(count)개(다음 내레이션 앞까지)의 속도를 같은 비율로 바꿉니다. \(timecode(fit.oldLength)) → \(timecode(fit.newLength))",
+                       "Changes the speed of \(count) clips (up to the next narration) by the same ratio. \(timecode(fit.oldLength)) → \(timecode(fit.newLength))"))
+                    .font(.caption).foregroundStyle(.secondary)
+                if fit.limited {
+                    Text(L("0.25×–8× 안에서는 다 맞출 수 없어 가장 가까운 길이로 맞춥니다.", "It can't fit within 0.25×–8×, so it gets as close as it can."))
+                        .font(.caption).foregroundStyle(.orange)
+                }
+                slider(L("끝 여유", "Tail"), value: $fitTail, range: 0...3, format: { String(format: L("%.1f초", "%.1fs"), $0) })
+                Button(L("맞추기", "Fit")) { model.edit { $0.fitScene(toNarration: clip.id, tail: fitTail) } }
+                    .controlSize(.small)
+                    .disabled(abs(fit.newLength - fit.oldLength) < 0.01)
+            } else {
+                Text(clip.loopLength != nil
+                     ? L("되풀이하는 음악에는 쓸 수 없습니다.", "Not for looping music.")
+                     : L("영상 트랙에 클립이 있어야 합니다.", "Needs clips on the video track."))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
         }
     }
 

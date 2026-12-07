@@ -587,3 +587,50 @@ private let size = CGSize(width: 400, height: 300)
     #expect(c.duration == 30 && c.levels.map(\.t) == [2, 12] && c.levels[1].ramp == 1)
     #expect(try JSONDecoder().decode(AudioClip.self, from: JSONEncoder().encode(c)) == c)
 }
+
+@Test func sceneFitsItsNarrationAndLaterItemsFollow() throws {
+    let rec = MediaAsset(kind: .video, path: "/tmp/r.mov", name: "r", duration: 100, hasAudio: false)
+    let img = MediaAsset(kind: .image, path: "/tmp/i.png", name: "i", duration: 0, hasAudio: false)
+    let vo1 = MediaAsset(kind: .audio, path: "/tmp/1.m4a", name: "vo1", duration: 15, hasAudio: true)
+    let vo2 = MediaAsset(kind: .audio, path: "/tmp/2.m4a", name: "vo2", duration: 4, hasAudio: true)
+    var p = VideoProject(); p.assets = [rec, img, vo1, vo2]
+    // 장면 1: 영상 10초(2배속으로 5초) + 영상 5초 = 10초, 장면 2: 이미지 3초
+    p.clips = [Clip(assetID: rec.id, start: 0, end: 10, speed: 2), Clip(assetID: rec.id, start: 20, end: 25),
+               Clip(assetID: img.id, start: 0, end: 3)]
+    p.audioClips = [AudioClip(assetID: vo1.id, start: 0, end: 15, at: 0.5), AudioClip(assetID: vo2.id, start: 0, end: 4, at: 10.2)]
+    p.texts = [TextOverlay(text: "a", at: 5, duration: 2), TextOverlay(text: "b", at: 11, duration: 1)]
+    let n1 = p.audioClips[0].id, n2 = p.audioClips[1].id
+    #expect(p.narrationScene(for: n1) == 0...1)
+
+    let r1 = p.fitScene(toNarration: n1, tail: 0.5)
+    let fit = try #require(r1)
+    #expect(abs(fit.oldLength - 10) < 1e-9 && abs(fit.newLength - 16) < 1e-6 && !fit.limited)
+    #expect(abs(p.clips[0].speed - 2 / 1.6) < 1e-6 && abs(p.clips[1].speed - 1 / 1.6) < 1e-6)  // 같은 비율
+    #expect(abs(p.outputStarts[2] - 16) < 1e-6)
+    #expect(abs(p.texts[0].at - 8) < 1e-6 && abs(p.texts[0].duration - 3.2) < 1e-6)   // 장면 안: 같은 비율
+    #expect(abs(p.texts[1].at - 17) < 1e-6 && p.texts[1].duration == 1)               // 장면 뒤: 민다
+    #expect(p.audioClips[0].at == 0.5 && abs(p.audioClips[1].at - 16.2) < 1e-6)      // 내레이션 자신은 그대로
+
+    // 장면 2(이미지)는 길이를 바꾼다
+    let r2 = p.fitScene(toNarration: n2, tail: 0.3)
+    let fit2 = try #require(r2)
+    #expect(fit2.clips == 2...2 && abs(p.clips[2].sourceDuration - 4.5) < 1e-6 && p.clips[2].speed == 1)
+}
+
+@Test func fitStopsAtTheSpeedLimitsAndMovesMusicLevels() throws {
+    let rec = MediaAsset(kind: .video, path: "/tmp/r.mov", name: "r", duration: 100, hasAudio: false)
+    let vo = MediaAsset(kind: .audio, path: "/tmp/1.m4a", name: "vo", duration: 100, hasAudio: true)
+    let music = MediaAsset(kind: .audio, path: "/tmp/m.m4a", name: "m", duration: 8, hasAudio: true)
+    var p = VideoProject(); p.assets = [rec, vo, music]
+    p.clips = [Clip(assetID: rec.id, start: 0, end: 4), Clip(assetID: rec.id, start: 10, end: 20)]
+    p.audioClips = [AudioClip(assetID: vo.id, start: 0, end: 100, at: 0),
+                    AudioClip(assetID: music.id, start: 0, end: 8, at: 0, loopLength: 14, levels: [AudioLevel(t: 2, volume: 0), AudioLevel(t: 6, volume: 1)])]
+    // 다음 내레이션이 없으면 영상 끝까지 (되풀이 음악은 내레이션으로 치지 않는다)
+    #expect(p.narrationScene(for: p.audioClips[0].id) == 0...1)
+    let r = p.fitScene(toNarration: p.audioClips[0].id, tail: 0)
+    let fit = try #require(r)
+    // 14초를 100초로: 0.25배속(56초)에서 멈춘다
+    #expect(fit.limited && p.clips.allSatisfy { $0.speed == 0.25 } && abs(fit.newLength - 56) < 1e-9)
+    let m = p.audioClips[1]
+    #expect(abs(m.levels[0].t - 8) < 1e-9 && abs(m.levels[1].t - 24) < 1e-9 && abs(m.duration - 56) < 1e-9)
+}
