@@ -626,6 +626,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 indicator.showRecording(clock: r.clock)
                 // 콘티 실행 중에는 Snapmark 창도 녹화 (빼면 데모 무대 뒤 화면이 찍힌다)
                 try await r.start(microphone: mic, camera: camera, redrawCursor: redrawCursor, includeSelf: StoryboardRunner.isRunning)
+                if let session = r.cameraSession { indicator.showCamera(session) }
             } catch {
                 recorder = nil
                 recordTimer?.invalidate()

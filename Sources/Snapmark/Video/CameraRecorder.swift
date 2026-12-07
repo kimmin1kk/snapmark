@@ -9,6 +9,8 @@ final class CameraRecorder: NSObject {
     static let fileName = "camera.mov"
 
     private let box = SessionBox()
+    /// 녹화하는 동안 보여 줄 미리보기용
+    var session: AVCaptureSession { box.session }
     private(set) var url: URL
     /// 화면 녹화가 시작한 순간 (CACurrentMediaTime)
     private var screenStart: Double?

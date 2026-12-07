@@ -63,6 +63,8 @@ final class ScreenRecorder: NSObject, SCRecordingOutputDelegate {
     private var trackerStarted = false
 
     var isPaused: Bool { clock.isPaused }
+    /// 카메라를 찍고 있으면 그 세션 (녹화 중 미리보기)
+    var cameraSession: AVCaptureSession? { camera?.session }
 
     /// 화면이 잠겨 저절로 일시정지했을 때 (true) 와 잠금이 풀려 저절로 이어 갈 때 (false) 불린다
     var onLockPause: ((Bool) -> Void)?

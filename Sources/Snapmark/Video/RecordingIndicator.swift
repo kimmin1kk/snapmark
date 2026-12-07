@@ -1,3 +1,4 @@
+import AVFoundation
 import AppKit
 import SwiftUI
 
@@ -8,6 +9,7 @@ final class RecordingIndicator {
     private var border: NSPanel?
     private var controls: NSPanel?
     private var countdownPanel: NSPanel?
+    private var cameraPanel: NSPanel?
     private let screenRect: CGRect
     private let screenFrame: CGRect
 
@@ -61,14 +63,41 @@ final class RecordingIndicator {
         controls = panel
     }
 
+    /// 카메라를 찍는 동안 내 얼굴을 녹화 영역 오른쪽 아래에 작은 원으로 보여 준다 (끌어 옮길 수 있고, 영상에는 안 찍힌다.
+    /// 영상 속 카메라 창의 자리·크기는 편집기에서 정한다)
+    func showCamera(_ session: AVCaptureSession) {
+        let d: CGFloat = 150
+        var origin = CGPoint(x: screenRect.maxX - d - 24, y: screenRect.minY + 80)
+        origin.x = min(max(origin.x, screenFrame.minX + 6), screenFrame.maxX - d - 6)
+        let panel = makePanel(CGRect(origin: origin, size: CGSize(width: d, height: d)), clickThrough: false)
+        panel.isMovableByWindowBackground = true
+        let view = NSView(frame: CGRect(x: 0, y: 0, width: d, height: d))
+        view.wantsLayer = true
+        let preview = AVCaptureVideoPreviewLayer(session: session)
+        preview.videoGravity = .resizeAspectFill
+        preview.frame = view.bounds
+        preview.cornerRadius = d / 2
+        preview.masksToBounds = true
+        preview.borderWidth = 3
+        preview.borderColor = NSColor.white.withAlphaComponent(0.9).cgColor
+        if let c = preview.connection, c.isVideoMirroringSupported {
+            c.automaticallyAdjustsVideoMirroring = false
+            c.isVideoMirrored = true
+        }
+        view.layer?.addSublayer(preview)
+        panel.contentView = view
+        panel.orderFrontRegardless()
+        cameraPanel = panel
+    }
+
     /// 일시정지 상태에 맞춰 테두리 색을 바꾼다 (빨강 = 녹화 중, 노랑 = 일시정지)
     func setPaused(_ paused: Bool) {
         border?.contentView = paused ? NSHostingView(rootView: PausedBorderView()) : NSHostingView(rootView: BorderView())
     }
 
     func close() {
-        for p in [border, controls, countdownPanel] { p?.orderOut(nil) }
-        border = nil; controls = nil; countdownPanel = nil
+        for p in [border, controls, countdownPanel, cameraPanel] { p?.orderOut(nil) }
+        border = nil; controls = nil; countdownPanel = nil; cameraPanel = nil
     }
 
     private func showBorder() {

@@ -33,7 +33,9 @@ final class CursorTracker {
             MainActor.assumeIsolated { self?.sample(click: true) }
         }
         localMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] event in
-            MainActor.assumeIsolated { self?.sample(click: true) }
+            // 녹화 막대(멈추기·일시정지), 카메라 미리보기, 메뉴 막대 아이콘을 누른 것은 클릭으로 치지 않는다 (끝에 확대가 생기지 않게)
+            let control = event.window.map { $0.level >= .statusBar } ?? true
+            if !control { MainActor.assumeIsolated { self?.sample(click: true) } }
             return event
         }
     }
