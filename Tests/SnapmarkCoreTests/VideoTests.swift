@@ -508,3 +508,13 @@ private let size = CGSize(width: 400, height: 300)
     let old = try JSONDecoder().decode(VideoProject.self, from: Data(#"{"clips":[]}"#.utf8))
     #expect(old.cursor == CursorStyle())
 }
+
+@Test func blurNeedsOnlyTimeAndRectAndDefaultsToMosaic() throws {
+    let json = #"{"blurs":[{"at":2,"rect":[[0.1,0.2],[0.3,0.4]]}]}"#
+    let p = try JSONDecoder().decode(VideoProject.self, from: Data(json.utf8))
+    let b = try #require(p.blurs.first)
+    #expect(b.style == .pixelate && b.at == 2 && b.duration == BlurRegion(at: 0).duration)
+    #expect(b.rect == CGRect(x: 0.1, y: 0.2, width: 0.3, height: 0.4) && b.strength == BlurRegion(at: 0).strength)
+    let full = BlurRegion(at: 1, duration: 4, rect: CGRect(x: 0, y: 0, width: 1, height: 1), style: .blur, strength: 0.9)
+    #expect(try JSONDecoder().decode(BlurRegion.self, from: JSONEncoder().encode(full)) == full)
+}

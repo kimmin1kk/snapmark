@@ -195,8 +195,9 @@ public struct TextOverlay: Codable, Equatable, Identifiable {
     public var isAutoCaption: Bool
     /// 글자 둘레에 검은 테두리 (상자 없이도 밝은 화면에서 읽히게)
     public var outline: Bool
-    /// 상자의 불투명도 (없으면 0.55). 밝은 화면 위의 큰 강조 문구는 더 진하게
+    /// 상자의 불투명도 (없으면 defaultBoxOpacity). 밝은 화면 위의 큰 강조 문구는 더 진하게
     public var boxOpacity: Double?
+    public static let defaultBoxOpacity = 0.55
 
     public init(id: UUID = UUID(), text: String, at: Double, duration: Double = 3, fontName: String? = nil,
                 size: Double = 0.06, color: RGBA = .white, position: CGPoint = CGPoint(x: 0.5, y: 0.85), boxed: Bool = true,
@@ -243,6 +244,19 @@ public struct BlurRegion: Codable, Equatable, Identifiable {
     public init(id: UUID = UUID(), at: Double, duration: Double = 3,
                 rect: CGRect = CGRect(x: 0.35, y: 0.35, width: 0.3, height: 0.3), style: Style = .pixelate, strength: Double = 0.5) {
         self.id = id; self.at = at; self.duration = duration; self.rect = rect; self.style = style; self.strength = strength
+    }
+
+    /// project.json을 손이나 스크립트로 쓸 때 at과 rect만 있어도 된다 (나머지는 위 기본값, 방식은 모자이크)
+    private enum CodingKeys: String, CodingKey { case id, at, duration, rect, style, strength }
+    public init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        let base = BlurRegion(at: 0)
+        id = try c.decodeIfPresent(UUID.self, forKey: .id) ?? UUID()
+        at = try c.decode(Double.self, forKey: .at)
+        duration = try c.decodeIfPresent(Double.self, forKey: .duration) ?? base.duration
+        rect = try c.decodeIfPresent(CGRect.self, forKey: .rect) ?? base.rect
+        style = try c.decodeIfPresent(Style.self, forKey: .style) ?? base.style
+        strength = try c.decodeIfPresent(Double.self, forKey: .strength) ?? base.strength
     }
 
     public var end: Double { at + duration }

@@ -272,7 +272,7 @@ What changed in each release: [CHANGELOG.md](CHANGELOG.md).
 - [ ] Webcam overlay
 - [x] Keep the screen awake while recording, pause when it locks
 - [x] Export the edit to Final Cut, Premiere and DaVinci (FCPXML)
-- [ ] Text box opacity and pixel mosaic as the default in the editor
+- [x] Text box opacity and pixel mosaic as the default in the editor
 - [ ] Music layers you switch on and off by scene
 - [ ] Fit clip speed to a narration track
 

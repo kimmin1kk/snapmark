@@ -3,6 +3,18 @@
 Each release on GitHub uses its section below as release notes. A tag without a section here fails to release.
 GitHub 릴리스 노트는 아래 각 버전 항목에서 가져옵니다. 여기에 항목이 없는 태그는 배포되지 않습니다.
 
+## v0.21.0
+
+**Set how dark a text box is in the editor.**
+
+- A text with **Box** on now has a **Box opacity** slider, so large callouts over bright pages stay readable without editing project.json.
+- In project.json, a `blurs[]` entry needs only `at` and `rect`; it is a pixel mosaic unless `style` says `"blur"`.
+
+**한국어**
+
+- 텍스트에 **상자**를 켜면 **상자 진하기** 슬라이더가 생깁니다. 밝은 화면 위 큰 강조 문구를 project.json을 고치지 않고 진하게 할 수 있습니다.
+- project.json의 `blurs[]` 항목은 `at`과 `rect`만 있으면 되고, `style`에 `"blur"`를 적지 않으면 픽셀 모자이크입니다.
+
 ## v0.20.0
 
 **Hand an edit to Final Cut Pro, Premiere Pro or DaVinci Resolve.**

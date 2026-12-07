@@ -297,6 +297,11 @@ struct InspectorView: View {
                 Toggle(L("상자", "Box"), isOn: textBinding(id, \.boxed)).toggleStyle(.checkbox)
                 Toggle(L("테두리", "Outline"), isOn: textBinding(id, \.outline)).toggleStyle(.checkbox)
             }
+            if text.boxed {
+                slider(L("상자 진하기", "Box opacity"), value: Binding(get: { text.boxOpacity ?? TextOverlay.defaultBoxOpacity }, set: { v in
+                    model.editContinuously { p in if let i = p.texts.firstIndex(where: { $0.id == id }) { p.texts[i].boxOpacity = v } }
+                }), range: 0.1...1, format: { "\(Int(($0 * 100).rounded()))%" })
+            }
             HStack {
                 Menu(L("스타일 입히기", "Apply style")) {
                     ForEach(CaptionStyles.all, id: \.id) { style in
