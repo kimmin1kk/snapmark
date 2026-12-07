@@ -1,0 +1,9 @@
+{
+  "name": "snapmark",
+  "description": "Make screen demos and edited videos with the Snapmark macOS app from a storyboard described in plain words: plan the scenes, record them by driving the mouse and keyboard, edit with captions, zooms, mosaic, music and narration, and export.",
+  "author": { "name": "kimmin1kk", "url": "https://github.com/kimmin1kk" },
+  "homepage": "https://github.com/kimmin1kk/snapmark",
+  "repository": "https://github.com/kimmin1kk/snapmark",
+  "license": "MIT",
+  "keywords": ["video", "screen recording", "demo", "macos", "storyboard"]
+}

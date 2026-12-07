@@ -1,6 +1,6 @@
 # Notes for AI agents
 
-- **Making videos with Snapmark** (screen demos from a storyboard, or editing clips by writing `project.json`): read [docs/ai-video.md](docs/ai-video.md). Claude Code also picks this up from the `snapmark-video` skill in `.claude/skills/`.
+- **Making videos with Snapmark** (screen demos from a storyboard, or editing clips by writing `project.json`): read [docs/ai-video.md](docs/ai-video.md). Claude Code users get the same guide as the `snapmark` plugin (`plugin/skills/video/`, installed with `/plugin install snapmark --marketplace kimmin1kk/snapmark`). `plugin/skills/video/reference.md` and `examples/demo-storyboard.json` are copies of `docs/ai-video.md` and `scripts/demo-storyboard.json`; a test fails if they drift, so copy them again after editing the originals.
 - **Working on the code:** `swift test` runs the core tests (geometry, rendering, timeline, zoom, frame compositing). `.build/debug/Snapmark --render-check <folder>` exports a project without the UI, `--open <folder>` opens it in the editor. Build the app with `scripts/bundle.sh`.
 - UI strings are bilingual: write them as `L("한국어", "English")` (see `Sources/Snapmark/Language.swift`).
 - Recording and the video editor need macOS 26; screenshots work on macOS 14. Do not use APIs deprecated in the current SDK.

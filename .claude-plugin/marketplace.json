@@ -1,0 +1,15 @@
+{
+  "name": "snapmark",
+  "owner": {
+    "name": "kimmin1kk",
+    "url": "https://github.com/kimmin1kk"
+  },
+  "description": "Claude Code plugins for Snapmark, the macOS capture, recording and video editing app.",
+  "plugins": [
+    {
+      "name": "snapmark",
+      "source": "./plugin",
+      "description": "Make screen demos and edited videos with the Snapmark macOS app from a storyboard described in plain words."
+    }
+  ]
+}

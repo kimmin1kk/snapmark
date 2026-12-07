@@ -153,7 +153,8 @@ Xcode 26 이상이 필요합니다. `UNIVERSAL=1`을 주면 Apple Silicon과 Int
 
 - **AI 에이전트에게 영상 맡기기.**<br>
   Claude Code 같은 에이전트에게 콘티를 말하면, 에이전트가 콘티 파일을 쓰고 Snapmark가 마우스·키보드를 움직이며 녹화한 뒤 자막·확대를 입혀 내보냅니다. 위 데모가 이렇게 만들어졌습니다.<br>
-  또는 에이전트가 편집 내용(`project.json`)을 직접 써서 영상·이미지·음악을 `Snapmark --export`로 렌더링할 수도 있습니다. [AI 에이전트로 영상 만들기](docs/ai-video.ko.md)를 보세요.
+  또는 에이전트가 편집 내용(`project.json`)을 직접 써서 영상·이미지·음악을 `Snapmark --export`로 렌더링할 수도 있습니다. [AI 에이전트로 영상 만들기](docs/ai-video.ko.md)를 보세요.<br>
+  Claude Code에서는 스킬을 설치하고 원하는 영상을 말로 설명하면 됩니다: `/plugin install snapmark --marketplace kimmin1kk/snapmark` (Claude Code 2.1.275 이상. 그 전 버전은 `/plugin marketplace add kimmin1kk/snapmark` 뒤 `/plugin install snapmark@snapmark`). 장면을 함께 정하고, 녹화하고, 편집한 뒤 프레임을 검수하고 넘겨 줍니다.
 
 - **맥 밖으로 나가는 게 없음.** <a id="개인정보"></a><br>
   분석 도구, 계정이 없고 아무것도 올리지 않습니다. 자동 자막도 이 맥 안에서 받아쓰고, 언어를 처음 쓸 때만 macOS가 음성 인식 모델을 내려받습니다.<br>

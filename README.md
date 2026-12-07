@@ -153,7 +153,8 @@ Needs Xcode 26 or later. `UNIVERSAL=1` builds for Apple Silicon and Intel.
 
 - **Let an AI agent make the video.** <a id="ai"></a><br>
   Describe a storyboard to Claude Code or another agent: it writes a storyboard file, Snapmark records it while driving the mouse and keyboard, then captions, zooms and exports it. The demo above was made this way.<br>
-  Or have the agent write the edit itself (`project.json`) and render clips, images and music with `Snapmark --export`. See [Make videos with an AI agent](docs/ai-video.md).
+  Or have the agent write the edit itself (`project.json`) and render clips, images and music with `Snapmark --export`. See [Make videos with an AI agent](docs/ai-video.md).<br>
+  With Claude Code, install the skill and describe the video in plain words: `/plugin install snapmark --marketplace kimmin1kk/snapmark` (Claude Code 2.1.275 or later; older: `/plugin marketplace add kimmin1kk/snapmark`, then `/plugin install snapmark@snapmark`). It plans the scenes with you, records them, edits and reviews the frames before handing the video over.
 
 - **Nothing leaves your Mac.** <a id="privacy"></a><br>
   No analytics, no account, and nothing is uploaded. Auto captions run on-device; the first time you use a language, macOS downloads its speech model.<br>
