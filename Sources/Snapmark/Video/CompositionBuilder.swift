@@ -239,7 +239,7 @@ enum CompositionBuilder {
             else { continue }
             if clip.at > 0 { track.insertEmptyTimeRange(CMTimeRange(start: .zero, duration: time(clip.at))) }
             setEnd(track, time(clip.at + clip.duration))
-            try? track.insertTimeRange(CMTimeRange(start: time(clip.start), duration: time(clip.duration)), of: source, at: time(clip.at))
+            insertAudio(clip, from: source, into: track, at: clip.at)
             musicTracks.append((track, clip))
         }
 
@@ -280,8 +280,7 @@ enum CompositionBuilder {
         }
         for (track, clip) in musicTracks {
             let p = AVMutableAudioMixInputParameters(track: track)
-            applyVolume(p, range: CMTimeRange(start: time(clip.at), duration: time(clip.duration)),
-                        volume: Float(clip.volume) * master, fadeIn: clip.fadeIn, fadeOut: clip.fadeOut)
+            applyGain(p, clip: clip, at: clip.at, volume: clip.volume * Double(master))
             params.append(p)
         }
         let mix = AVMutableAudioMix()
@@ -289,6 +288,31 @@ enum CompositionBuilder {
 
         return BuiltComposition(composition: composition, videoComposition: videoComposition,
                                 audioMix: params.isEmpty ? nil : mix, renderSize: canvas)
+    }
+
+    private static func time(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale: 600) }
+
+    /// 오디오 클립의 원본 구간을 출력 시각 at부터 넣는다 (되풀이하면 여러 번)
+    static func insertAudio(_ clip: AudioClip, from source: AVAssetTrack, into track: AVMutableCompositionTrack, at: Double) {
+        for piece in clip.pieces {
+            try? track.insertTimeRange(CMTimeRange(start: time(piece.sourceStart), duration: time(piece.length)),
+                                       of: source, at: time(at + piece.offset))
+        }
+    }
+
+    /// 오디오 클립의 페이드와 볼륨 변화를 출력 시각 at부터 볼륨 램프로 건다
+    static func applyGain(_ p: AVMutableAudioMixInputParameters, clip: AudioClip, at: Double, volume: Double) {
+        let points = clip.gainPoints
+        // 램프끼리 겹치면 내보내기가 실패하므로 램프만 이어 붙인다. 바로 바뀌는 곳(같은 시각 두 점)은 다음 램프가 새 값에서 시작한다
+        let ramps = zip(points, points.dropFirst()).filter { $0.1.t - $0.0.t > 0.0001 }
+        guard !ramps.isEmpty else {
+            if let first = points.first { p.setVolume(Float(first.gain * volume), at: time(at + first.t)) }
+            return
+        }
+        for (a, b) in ramps {
+            p.setVolumeRamp(fromStartVolume: Float(a.gain * volume), toEndVolume: Float(b.gain * volume),
+                            timeRange: CMTimeRange(start: time(at + a.t), end: time(at + b.t)))
+        }
     }
 
     /// range 동안 volume으로, 앞뒤는 페이드

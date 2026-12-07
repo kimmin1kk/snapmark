@@ -387,6 +387,25 @@ struct TimelineView: View {
         .frame(width: width, height: videoHeight)
     }
 
+    /// 오디오 볼륨 변화 선(위가 100%)과 되풀이 이음매(점선)
+    private func levelMarks(_ envelope: [(t: Double, gain: Double)], seams: [Double], width: CGFloat, height: CGFloat) -> some View {
+        Canvas { ctx, size in
+            for s in seams {
+                var p = Path(); p.move(to: CGPoint(x: CGFloat(s) * pps, y: 0)); p.addLine(to: CGPoint(x: CGFloat(s) * pps, y: size.height))
+                ctx.stroke(p, with: .color(.white.opacity(0.45)), style: StrokeStyle(lineWidth: 1, dash: [2, 3]))
+            }
+            guard envelope.count > 1 else { return }
+            var p = Path()
+            for (i, e) in envelope.enumerated() {
+                let pt = CGPoint(x: min(CGFloat(e.t) * pps, size.width), y: 3 + (size.height - 6) * CGFloat(1 - min(max(e.gain, 0), 1)))
+                if i == 0 { p.move(to: pt) } else { p.addLine(to: pt) }
+            }
+            ctx.stroke(p, with: .color(.yellow.opacity(0.9)), lineWidth: 1.5)
+        }
+        .frame(width: width, height: height)
+        .allowsHitTesting(false)
+    }
+
     private func fadeMarks(fadeIn: Double, fadeOut: Double, width: CGFloat, height: CGFloat) -> some View {
         Canvas { ctx, size in
             if fadeIn > 0.01 {
@@ -534,7 +553,9 @@ struct TimelineView: View {
                           move: { newAt in model.editContinuously { $0.moveAudio(clip.id, to: newAt) } },
                           trimStart: { newAt in model.editContinuously { $0.trimAudioStart(clip.id, to: clip.start + (newAt - clip.at)) } },
                           trimEnd: { newEnd in model.editContinuously { $0.trimAudioEnd(clip.id, to: clip.start + (newEnd - clip.at)) } },
-                          fadeIn: clip.fadeIn, fadeOut: clip.fadeOut)
+                          fadeIn: clip.fadeIn, fadeOut: clip.fadeOut,
+                          envelope: clip.levels.isEmpty ? [] : clip.gainPoints,
+                          seams: clip.pieces.dropFirst().map(\.offset))
             }
         }
         .frame(width: width, height: audioHeight, alignment: .topLeading)
@@ -547,7 +568,8 @@ struct TimelineView: View {
     private func timedItem(id: UUID, at: Double, duration: Double, height: CGFloat, color: Color, selected: Bool,
                            icon: String, title: String, select: @escaping () -> Void,
                            move: @escaping (Double) -> Void, trimStart: @escaping (Double) -> Void, trimEnd: @escaping (Double) -> Void,
-                           fadeIn: Double = 0, fadeOut: Double = 0) -> some View {
+                           fadeIn: Double = 0, fadeOut: Double = 0,
+                           envelope: [(t: Double, gain: Double)] = [], seams: [Double] = []) -> some View {
         let w = max(CGFloat(duration) * pps - 2, 8)
         return ZStack(alignment: .leading) {
             RoundedRectangle(cornerRadius: 6).fill(color.opacity(selected ? 1 : 0.8))
@@ -560,6 +582,7 @@ struct TimelineView: View {
             .padding(.horizontal, 10)
             .opacity(w > 40 ? 1 : 0)
             fadeMarks(fadeIn: fadeIn, fadeOut: fadeOut, width: w, height: height)
+            if !envelope.isEmpty || !seams.isEmpty { levelMarks(envelope, seams: seams, width: w, height: height) }
         }
         .frame(width: w, height: height)
         .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(

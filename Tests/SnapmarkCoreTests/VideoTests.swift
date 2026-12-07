@@ -518,3 +518,72 @@ private let size = CGSize(width: 400, height: 300)
     let full = BlurRegion(at: 1, duration: 4, rect: CGRect(x: 0, y: 0, width: 1, height: 1), style: .blur, strength: 0.9)
     #expect(try JSONDecoder().decode(BlurRegion.self, from: JSONEncoder().encode(full)) == full)
 }
+
+@Test func loopedAudioRepeatsItsRangeToTheLength() {
+    var c = AudioClip(assetID: UUID(), start: 2, end: 6, at: 1, fadeIn: 0, fadeOut: 0)
+    #expect(c.duration == 4 && c.pieces.count == 1)
+    c.loopLength = 10
+    #expect(c.duration == 10 && c.outputEnd == 11)
+    #expect(c.pieces.map(\.offset) == [0, 4, 8] && c.pieces.map(\.length) == [4, 4, 2] && c.pieces.allSatisfy { $0.sourceStart == 2 })
+}
+
+@Test func audioLevelsHoldUntilTheNextChange() {
+    var c = AudioClip(assetID: UUID(), start: 0, end: 30, at: 0, fadeIn: 0, fadeOut: 0)
+    #expect(c.level(at: 5) == 1)
+    c.levels = [AudioLevel(t: 0, volume: 0, ramp: 0), AudioLevel(t: 10, volume: 1, ramp: 2), AudioLevel(t: 20, volume: 0.5, ramp: 0)]
+    #expect(c.level(at: 5) == 0 && abs(c.level(at: 11) - 0.5) < 1e-9 && c.level(at: 15) == 1 && c.level(at: 25) == 0.5)
+    // 다음 변화가 램프를 끊으면 거기서 닿은 값부터 이어간다
+    c.levels = [AudioLevel(t: 0, volume: 0, ramp: 0), AudioLevel(t: 10, volume: 1, ramp: 4), AudioLevel(t: 11, volume: 1, ramp: 0)]
+    #expect(abs(c.level(at: 10.999) - 0.25) < 0.001 && c.level(at: 11) == 1)
+    // 꺾이는 점을 이으면 같은 값
+    c.levels = [AudioLevel(t: 3, volume: 0.2, ramp: 1)]
+    c.fadeIn = 1; c.fadeOut = 2
+    for p in c.gainPoints { #expect(abs(p.gain - c.gain(at: p.t)) < 1e-9) }
+    #expect(c.gainPoints.map(\.t) == [0, 1, 3, 4, 28, 30])
+    // 바로 끄면 같은 시각에 앞 값과 뒤 값
+    c.fadeIn = 0; c.fadeOut = 0
+    c.levels = [AudioLevel(t: 4, volume: 0, ramp: 0)]
+    #expect(c.gainPoints.map(\.t) == [0, 4, 4, 30] && c.gainPoints.map(\.gain) == [1, 1, 0, 0])
+}
+
+@Test func switchingLevelsInAnyOrderGivesTheSameResult() throws {
+    let music = MediaAsset(kind: .audio, path: "/tmp/m.m4a", name: "m", duration: 60, hasAudio: true)
+    var a = VideoProject(); a.assets = [music]
+    let inserted = a.insertAudio(asset: music.id, at: 5)
+    let id = try #require(inserted)
+    var b = a
+    a.setAudioLevel(id, atOutput: 10, to: 0); a.setAudioLevel(id, atOutput: 30, to: 1)
+    b.setAudioLevel(id, atOutput: 30, to: 1); b.setAudioLevel(id, atOutput: 10, to: 0)
+    #expect(a.audioClips[0].levels == b.audioClips[0].levels)
+    #expect(a.audioClips[0].levels.map(\.t) == [5, 25])
+    a.setAudioLevel(id, atOutput: 10, to: 0.5)   // 같은 자리는 바꿔 쓴다
+    #expect(a.audioClips[0].levels.count == 2 && a.audioClips[0].levels[0].volume == 0.5)
+}
+
+@Test func loopToggleFillsTheVideoAndTrimmingKeepsLevelsInPlace() throws {
+    let music = MediaAsset(kind: .audio, path: "/tmp/m.m4a", name: "m", duration: 8, hasAudio: true)
+    var p = VideoProject(); p.assets = [music]
+    p.texts = [TextOverlay(text: "x", at: 0, duration: 40)]
+    let inserted = p.insertAudio(asset: music.id, at: 0)
+    let id = try #require(inserted)
+    p.setAudioLoop(id, true)
+    #expect(p.audioClips[0].duration == 40)
+    p.trimAudioEnd(id, to: 50)                       // 되풀이 중엔 원본 끝을 넘어 늘어난다
+    #expect(p.audioClips[0].duration == 50 && p.audioClips[0].end == 8)
+    p.setAudioLevel(id, atOutput: 20, to: 0)
+    p.trimAudioStart(id, to: 2)
+    #expect(p.audioClips[0].at == 2 && p.audioClips[0].outputEnd == 50)
+    #expect(p.audioClips[0].levels[0].t == 18)       // 출력 시각 20 그대로
+    p.setAudioLoop(id, false)
+    #expect(p.audioClips[0].duration == 6)
+}
+
+@Test func audioClipDecodesOldAndNewFields() throws {
+    let asset = UUID()
+    let old = try JSONDecoder().decode(AudioClip.self, from: Data(#"{"assetID":"\#(asset)","start":0,"end":5,"at":1}"#.utf8))
+    #expect(old.loopLength == nil && old.levels.isEmpty && old.volume == 0.6)
+    let json = #"{"assetID":"\#(asset)","start":0,"end":5,"at":1,"loopLength":30,"levels":[{"t":12,"volume":1},{"t":2,"volume":0,"ramp":0}]}"#
+    let c = try JSONDecoder().decode(AudioClip.self, from: Data(json.utf8))
+    #expect(c.duration == 30 && c.levels.map(\.t) == [2, 12] && c.levels[1].ramp == 1)
+    #expect(try JSONDecoder().decode(AudioClip.self, from: JSONEncoder().encode(c)) == c)
+}

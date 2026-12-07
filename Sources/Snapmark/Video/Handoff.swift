@@ -75,7 +75,7 @@ enum Handoff {
             let name = String(format: "%02d %@", i + 1, safe(asset.name))
             let url = out.appendingPathComponent("audio/\(name).m4a")
             try await exportAudio(asset.url(relativeTo: folder), clip: a, masterVolume: project.muted ? 0 : project.volume, to: url)
-            audio.append(.init(name: name, url: url, offset: a.at, duration: a.end - a.start, hasVideo: false, hasAudio: true))
+            audio.append(.init(name: name, url: url, offset: a.at, duration: a.duration, hasVideo: false, hasAudio: true))
         }
 
         let size = project.canvasSize
@@ -105,28 +105,24 @@ enum Handoff {
         return video[i].offset + (t - starts[i])
     }
 
+    /// 클립 하나를 잘라 되풀이·볼륨·페이드를 입힌 m4a로 (편집기에서 들리는 그대로)
     private static func exportAudio(_ src: URL, clip: AudioClip, masterVolume: Double, to url: URL) async throws {
-        let asset = AVURLAsset(url: src)
-        guard let track = try await asset.loadTracks(withMediaType: .audio).first,
-              let session = AVAssetExportSession(asset: asset, presetName: AVAssetExportPresetAppleM4A) else {
+        let composition = AVMutableComposition()
+        let asset = AVURLAsset(url: src)   // 내보내는 동안 살아 있어야 컴포지션이 원본을 읽는다
+        guard let source = try await asset.loadTracks(withMediaType: .audio).first,
+              let track = composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid),
+              let session = AVAssetExportSession(asset: composition, presetName: AVAssetExportPresetAppleM4A) else {
             throw CocoaError(.fileReadCorruptFile)
         }
-        let start = CMTime(seconds: clip.start, preferredTimescale: 600), end = CMTime(seconds: clip.end, preferredTimescale: 600)
-        session.timeRange = CMTimeRange(start: start, end: end)
-        let v = Float(clip.volume * masterVolume)
+        CompositionBuilder.insertAudio(clip, from: source, into: track, at: 0)
         let params = AVMutableAudioMixInputParameters(track: track)
-        params.setVolume(v, at: start)
-        if clip.fadeIn > 0 {
-            params.setVolumeRamp(fromStartVolume: 0, toEndVolume: v, timeRange: CMTimeRange(start: start, duration: CMTime(seconds: clip.fadeIn, preferredTimescale: 600)))
-        }
-        if clip.fadeOut > 0 {
-            params.setVolumeRamp(fromStartVolume: v, toEndVolume: 0, timeRange: CMTimeRange(start: end - CMTime(seconds: clip.fadeOut, preferredTimescale: 600), end: end))
-        }
+        CompositionBuilder.applyGain(params, clip: clip, at: 0, volume: clip.volume * masterVolume)
         let mix = AVMutableAudioMix()
         mix.inputParameters = [params]
         session.audioMix = mix
         try? FileManager.default.removeItem(at: url)
         try await session.export(to: url, as: .m4a)
+        withExtendedLifetime(asset) {}
     }
 
     private static func safe(_ s: String) -> String {

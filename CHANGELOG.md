@@ -5,15 +5,21 @@ GitHub 릴리스 노트는 아래 각 버전 항목에서 가져옵니다. 여�
 
 ## v0.21.0
 
-**Set how dark a text box is in the editor.**
+**Music layers you switch on and off by scene, and text box opacity in the editor.**
 
+- An audio clip can **Loop**: it repeats to the end of the video, and its right edge on the timeline stretches it as long as you like.
+- **Switch on and off by scene**: put the playhead where a scene starts and press **On**, **Half** or **Off**. The level changes over the ramp time (default 1 s) and holds until the next change. A yellow line on the clip shows the level. Lay several loops of one song on the audio track and bring each in and out scene by scene.
+- Loops and levels are kept in **Export for Other Editors…** too: each audio file is rendered as you hear it.
 - A text with **Box** on now has a **Box opacity** slider, so large callouts over bright pages stay readable without editing project.json.
-- In project.json, a `blurs[]` entry needs only `at` and `rect`; it is a pixel mosaic unless `style` says `"blur"`.
+- In project.json: `audioClips[].loopLength`, `audioClips[].levels`, and a `blurs[]` entry needs only `at` and `rect` (it is a pixel mosaic unless `style` says `"blur"`).
 
 **한국어**
 
+- 오디오 클립을 **되풀이**할 수 있습니다. 영상 끝까지 되풀이하고, 타임라인에서 오른쪽 끝을 끌어 원하는 만큼 늘립니다.
+- **장면마다 켜고 끄기**: 장면이 시작하는 곳에 재생 위치를 두고 **켜기**, **반**, **끄기**를 누릅니다. 넘어가는 시간(기본 1초) 동안 바뀌고 다음 변화까지 그대로입니다. 클립 위 노란 선이 볼륨을 보여 줍니다. 한 곡의 루프 여러 개를 오디오 트랙에 깔고 장면마다 들이고 뺄 수 있습니다.
+- **다른 편집 툴로 내보내기…**에서도 되풀이와 볼륨 변화가 그대로 들어갑니다. 오디오 파일마다 들리는 그대로 만듭니다.
 - 텍스트에 **상자**를 켜면 **상자 진하기** 슬라이더가 생깁니다. 밝은 화면 위 큰 강조 문구를 project.json을 고치지 않고 진하게 할 수 있습니다.
-- project.json의 `blurs[]` 항목은 `at`과 `rect`만 있으면 되고, `style`에 `"blur"`를 적지 않으면 픽셀 모자이크입니다.
+- project.json: `audioClips[].loopLength`, `audioClips[].levels`가 생겼고, `blurs[]` 항목은 `at`과 `rect`만 있으면 됩니다(`style`에 `"blur"`를 적지 않으면 픽셀 모자이크).
 
 ## v0.20.0
 

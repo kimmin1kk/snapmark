@@ -257,12 +257,42 @@ extension VideoProject {
         let newStart = min(max(s, 0), c.end - Self.minimumClip)
         audioClips[i].at = max(0, c.at + (newStart - c.start))
         audioClips[i].start = newStart
+        // 되풀이 중이면 끝은 그대로 두고, 볼륨 점도 같은 출력 시각에 남긴다
+        let moved = audioClips[i].at - c.at
+        if let loop = c.loopLength { audioClips[i].loopLength = max(loop - moved, Self.minimumClip) }
+        audioClips[i].levels = c.levels.map { var l = $0; l.t -= moved; return l }
     }
 
+    /// 끝을 원본 시각 s로 다듬는다. 되풀이 중이면 원본은 그대로 두고 되풀이 길이를 바꾼다
     public mutating func trimAudioEnd(_ id: UUID, to s: Double) {
         guard let i = audioClips.firstIndex(where: { $0.id == id }) else { return }
+        if audioClips[i].loopLength != nil {
+            audioClips[i].loopLength = max(s - audioClips[i].start, Self.minimumClip)
+            return
+        }
         let limit = asset(audioClips[i].assetID)?.duration ?? .infinity
         audioClips[i].end = max(min(s, limit), audioClips[i].start + Self.minimumClip)
+    }
+
+    /// 되풀이를 켜면 다른 영상 내용 끝까지 채우고(이미 그보다 길면 지금 길이), 끄면 한 번만 돈다
+    public mutating func setAudioLoop(_ id: UUID, _ on: Bool) {
+        guard let i = audioClips.firstIndex(where: { $0.id == id }) else { return }
+        let c = audioClips[i]
+        if on {
+            var others = self; others.audioClips.remove(at: i)
+            audioClips[i].loopLength = max(others.outputDuration - c.at, c.sourceLength)
+        } else {
+            audioClips[i].loopLength = nil
+        }
+    }
+
+    /// 출력 시각 t부터 ramp초 동안 이 클립 볼륨 배율을 volume으로 바꾼다 (다음 변화까지 유지). 같은 자리의 변화는 바꿔 쓴다
+    public mutating func setAudioLevel(_ id: UUID, atOutput t: Double, to volume: Double, ramp: Double = 1) {
+        guard let i = audioClips.firstIndex(where: { $0.id == id }) else { return }
+        let local = min(max(t - audioClips[i].at, 0), audioClips[i].duration)
+        var levels = audioClips[i].levels.filter { abs($0.t - local) > 0.05 }
+        levels.append(AudioLevel(t: local, volume: min(max(volume, 0), 1), ramp: max(ramp, 0)))
+        audioClips[i].levels = levels.sorted { $0.t < $1.t }
     }
 
     // MARK: - 확대 구간

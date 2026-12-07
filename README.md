@@ -136,7 +136,7 @@ Needs Xcode 26 or later. `UNIVERSAL=1` builds for Apple Silicon and Intel.
   Edits are saved as you go, so closing or quitting never loses work.
 
 - **Pace, fade and mix.**<br>
-  Per-clip speed from 0.25× to 8× (the voice keeps its pitch), fade in and out, crossfades between clips (picture and sound), per-clip volume, and background music with its own volume and fades.
+  Per-clip speed from 0.25× to 8× (the voice keeps its pitch), fade in and out, crossfades between clips (picture and sound), per-clip volume, and background music with its own volume and fades. Music can loop to the end of the video, and each layer can be switched on, down or off from the playhead, so stems of one song come in and drop out scene by scene.
 
 - **Hide what should not be seen.** Press <kbd>M</kbd> to add a mosaic (or blur) region on its own track, then drag and resize it right on the preview. It sticks to the content, so it stays on target through zooms and cursor follow.
 
@@ -273,7 +273,7 @@ What changed in each release: [CHANGELOG.md](CHANGELOG.md).
 - [x] Keep the screen awake while recording, pause when it locks
 - [x] Export the edit to Final Cut, Premiere and DaVinci (FCPXML)
 - [x] Text box opacity and pixel mosaic as the default in the editor
-- [ ] Music layers you switch on and off by scene
+- [x] Music layers you switch on and off by scene
 - [ ] Fit clip speed to a narration track
 
 The video features take ideas from [Cap](https://github.com/CapSoftware/Cap). Cap is mostly AGPLv3, so Snapmark uses none of its code.

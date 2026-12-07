@@ -158,7 +158,8 @@ public struct Clip: Codable, Equatable, Identifiable {
     }
 }
 
-/// 오디오 트랙의 클립: 오디오(또는 영상의 소리)의 [start, end)를 출력 시간 at부터 재생
+/// 오디오 트랙의 클립: 오디오(또는 영상의 소리)의 [start, end)를 출력 시간 at부터 재생.
+/// loopLength가 있으면 그 구간을 그 길이만큼 되풀이한다 (배경음악 루프)
 public struct AudioClip: Codable, Equatable, Identifiable {
     public var id: UUID
     public var assetID: UUID
@@ -168,15 +169,117 @@ public struct AudioClip: Codable, Equatable, Identifiable {
     public var volume: Double
     public var fadeIn: Double
     public var fadeOut: Double
+    /// 되풀이해서 채울 출력 길이 (없으면 한 번만)
+    public var loopLength: Double?
+    /// 볼륨 변화(시각순): t초부터 ramp초 동안 배율을 volume(0...1, volume에 곱한다)으로 옮기고 다음 변화까지 둔다.
+    /// 장면마다 음악 층을 켜고 끈다
+    public var levels: [AudioLevel]
 
     public init(id: UUID = UUID(), assetID: UUID, start: Double, end: Double, at: Double,
-                volume: Double = 0.6, fadeIn: Double = 0.5, fadeOut: Double = 1) {
+                volume: Double = 0.6, fadeIn: Double = 0.5, fadeOut: Double = 1,
+                loopLength: Double? = nil, levels: [AudioLevel] = []) {
         self.id = id; self.assetID = assetID; self.start = start; self.end = end; self.at = at
         self.volume = volume; self.fadeIn = fadeIn; self.fadeOut = fadeOut
+        self.loopLength = loopLength; self.levels = levels
     }
 
-    public var duration: Double { end - start }
+    private enum CodingKeys: String, CodingKey { case id, assetID, start, end, at, volume, fadeIn, fadeOut, loopLength, levels }
+    public init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        id = try c.decodeIfPresent(UUID.self, forKey: .id) ?? UUID()
+        assetID = try c.decode(UUID.self, forKey: .assetID)
+        start = try c.decode(Double.self, forKey: .start)
+        end = try c.decode(Double.self, forKey: .end)
+        at = try c.decode(Double.self, forKey: .at)
+        volume = try c.decodeIfPresent(Double.self, forKey: .volume) ?? 0.6
+        fadeIn = try c.decodeIfPresent(Double.self, forKey: .fadeIn) ?? 0.5
+        fadeOut = try c.decodeIfPresent(Double.self, forKey: .fadeOut) ?? 1
+        loopLength = try c.decodeIfPresent(Double.self, forKey: .loopLength)
+        levels = (try c.decodeIfPresent([AudioLevel].self, forKey: .levels) ?? []).sorted { $0.t < $1.t }
+    }
+
+    /// 원본에서 한 번 도는 길이
+    public var sourceLength: Double { end - start }
+    /// 출력에서 차지하는 길이 (되풀이하면 그 길이)
+    public var duration: Double { loopLength.map { max($0, 0) } ?? sourceLength }
     public var outputEnd: Double { at + duration }
+
+    /// 출력에 놓을 원본 조각들: (원본 시작, 길이, 클립 안 시각)
+    public var pieces: [(sourceStart: Double, length: Double, offset: Double)] {
+        let once = sourceLength
+        guard once > 0.001 else { return [] }
+        var out: [(Double, Double, Double)] = []
+        var offset = 0.0
+        while offset < duration - 0.0005 {
+            let length = min(once, duration - offset)
+            out.append((start, length, offset))
+            offset += length
+        }
+        return out
+    }
+
+    /// 볼륨 변화만 본 배율 (클립 안 시각 t). 변화 전에는 1
+    public func level(at t: Double) -> Double {
+        var v = 1.0
+        for (i, c) in levels.enumerated() {
+            if t < c.t { break }
+            let next = i + 1 < levels.count ? levels[i + 1].t : .infinity
+            let rampEnd = min(c.t + max(c.ramp, 0), next)
+            let reached = c.ramp > 0.0001 ? min(1, (min(t, rampEnd) - c.t) / c.ramp) : 1
+            v += (c.volume - v) * reached
+            if t < rampEnd { return v }
+        }
+        return v
+    }
+
+    /// 페이드까지 넣은 배율 (클립 안 시각 t, volume은 곱하지 않음)
+    public func gain(at t: Double) -> Double {
+        let length = duration
+        let inLen = min(fadeIn, length / 2), outLen = min(fadeOut, length / 2)
+        var g = level(at: t)
+        if inLen > 0.01, t < inLen { g *= max(0, t / inLen) }
+        if outLen > 0.01, t > length - outLen { g *= max(0, (length - t) / outLen) }
+        return g
+    }
+
+    /// 볼륨이 꺾이는 점들 (클립 안 시각, 배율). 점 사이를 곧게 이으면 gain과 같다 (페이드와 볼륨 변화가 겹치는 곳은 근사).
+    /// 바로 바뀌는 곳은 같은 시각에 앞 값과 뒤 값 두 점
+    public var gainPoints: [(t: Double, gain: Double)] {
+        let length = duration
+        guard length > 0 else { return [] }
+        let inLen = min(fadeIn, length / 2), outLen = min(fadeOut, length / 2)
+        var times: Set<Double> = [0, length]
+        if inLen > 0.01 { times.insert(inLen) }
+        if outLen > 0.01 { times.insert(length - outLen) }
+        for (i, l) in levels.enumerated() {
+            let next = i + 1 < levels.count ? levels[i + 1].t : .infinity
+            for x in [l.t, min(l.t + max(l.ramp, 0), next)] where x > 0 && x < length { times.insert(x) }
+        }
+        // 바로 바뀌는 곳은 같은 시각에 점 두 개 (앞 값, 뒤 값)
+        var points: [(t: Double, gain: Double)] = []
+        for x in times.sorted() {
+            let after = gain(at: x)
+            if x > 0, abs(gain(at: x - 0.0001) - after) > 0.001 { points.append((x, gain(at: x - 0.0001))) }
+            points.append((x, after))
+        }
+        return points
+    }
+}
+
+/// 오디오 클립의 볼륨 변화: 클립 시작부터 t초에 ramp초 동안 배율을 volume(0...1)으로
+public struct AudioLevel: Codable, Equatable {
+    public var t: Double
+    public var volume: Double
+    public var ramp: Double
+    public init(t: Double, volume: Double, ramp: Double = 1) { self.t = t; self.volume = volume; self.ramp = ramp }
+
+    private enum CodingKeys: String, CodingKey { case t, volume, ramp }
+    public init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        t = try c.decode(Double.self, forKey: .t)
+        volume = try c.decode(Double.self, forKey: .volume)
+        ramp = try c.decodeIfPresent(Double.self, forKey: .ramp) ?? 1
+    }
 }
 
 /// 텍스트(제목·자막). 크기는 화면 높이 대비 비율, 위치는 화면 안 비율(가운데 기준, y는 위에서부터)

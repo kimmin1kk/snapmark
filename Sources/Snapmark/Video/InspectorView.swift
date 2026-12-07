@@ -135,6 +135,8 @@ struct InspectorView: View {
     @State private var captionLanguage = SpeechCaptioner.language
     /// 저장한 스타일 목록이 바뀌면 다시 그리게 한다 (UserDefaults는 SwiftUI가 지켜보지 않는다)
     @State private var styleListVersion = 0
+    /// 장면마다 켜고 끌 때 넘어가는 시간 (초)
+    @State private var levelRamp = 1.0
 
     private var captionSection: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -349,11 +351,56 @@ struct InspectorView: View {
             slider(L("페이드 인", "Fade in"), value: audioBinding(clip.id, \.fadeIn), range: 0...5, format: { String(format: L("%.1f초", "%.1fs"), $0) })
             slider(L("페이드 아웃", "Fade out"), value: audioBinding(clip.id, \.fadeOut), range: 0...5, format: { String(format: L("%.1f초", "%.1fs"), $0) })
             Text(L("시작 \(timecode(clip.at)) · 길이 \(timecode(clip.duration))", "Starts \(timecode(clip.at)) · length \(timecode(clip.duration))")).font(.caption2).foregroundStyle(.secondary)
+            Toggle(L("되풀이", "Loop"), isOn: Binding(get: { clip.loopLength != nil }, set: { on in model.edit { $0.setAudioLoop(clip.id, on) } }))
+                .toggleStyle(.checkbox)
+            if clip.loopLength != nil {
+                Text(L("영상 끝까지 되풀이합니다. 타임라인에서 오른쪽 끝을 끌어 길이를 바꿔요.", "Repeats to the end of the video. Drag its right edge on the timeline to change the length."))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            audioLevelSection(clip)
             HStack {
                 Spacer()
                 Button(role: .destructive) { model.deleteSelection() } label: { Label(L("삭제", "Delete"), systemImage: "trash") }
             }
             .controlSize(.small)
+        }
+    }
+
+    /// 장면마다 켜고 끄기: 재생 위치에서 볼륨 배율을 바꾸고 다음 변화까지 둔다
+    private func audioLevelSection(_ clip: AudioClip) -> some View {
+        let id = clip.id
+        let local = model.playhead - clip.at
+        let inside = local >= 0 && local <= clip.duration
+        return VStack(alignment: .leading, spacing: 6) {
+            Text(L("장면마다 켜고 끄기", "Switch on and off by scene")).font(.caption.weight(.semibold))
+            Text(inside
+                 ? L("재생 위치부터 서서히 바뀌고, 다음 변화까지 그대로입니다.", "Changes gradually from the playhead and holds until the next change.")
+                 : L("재생 위치를 이 클립 위로 옮기세요.", "Move the playhead over this clip."))
+                .font(.caption).foregroundStyle(.secondary)
+            HStack {
+                ForEach([(L("켜기", "On"), 1.0), (L("반", "Half"), 0.5), (L("끄기", "Off"), 0.0)], id: \.1) { title, v in
+                    Button(title) { model.edit { $0.setAudioLevel(id, atOutput: model.playhead, to: v, ramp: levelRamp) } }
+                }
+            }
+            .controlSize(.small)
+            .disabled(!inside)
+            slider(L("넘어가는 시간", "Ramp"), value: $levelRamp, range: 0...5, format: { String(format: L("%.1f초", "%.1fs"), $0) })
+            ForEach(Array(clip.levels.enumerated()), id: \.offset) { i, level in
+                HStack(spacing: 6) {
+                    Button(timecode(clip.at + level.t)) { model.seek(to: clip.at + level.t) }
+                        .buttonStyle(.borderless).font(.caption.monospacedDigit())
+                    Slider(value: Binding(get: { level.volume }, set: { v in
+                        model.editContinuously { p in
+                            if let k = p.audioClips.firstIndex(where: { $0.id == id }), i < p.audioClips[k].levels.count { p.audioClips[k].levels[i].volume = v }
+                        }
+                    }), in: 0...1)
+                    Text("\(Int((level.volume * 100).rounded()))%").font(.caption2.monospacedDigit()).frame(width: 34, alignment: .trailing)
+                    Button { model.edit { p in
+                        if let k = p.audioClips.firstIndex(where: { $0.id == id }), i < p.audioClips[k].levels.count { p.audioClips[k].levels.remove(at: i) }
+                    } } label: { Image(systemName: "minus.circle") }
+                        .buttonStyle(.borderless)
+                }
+            }
         }
     }
 
