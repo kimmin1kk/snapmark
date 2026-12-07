@@ -194,8 +194,38 @@ public enum FrameCompositor {
         return fade(bubble, alpha).composited(over: base)
     }
 
-    /// macOS 기본 화살표처럼 생긴 커서 (흰 몸통, 검은 테두리, 옅은 그림자). point는 화살표 끝, y 아래 비율
+    /// 다시 그리는 커서 그림. 앱이 macOS 시스템 화살표(NSCursor.arrow)로 채운다. 없으면 직접 그린 화살표
+    public struct CursorSprite: @unchecked Sendable {
+        public var image: CGImage
+        /// 화살표 끝 (그림 안 비율, y 아래)
+        public var hotSpot: CGPoint
+        /// 그림 높이 ÷ 화살표 높이 (그림자·여백만큼 그림이 더 크다)
+        public var heightPerArrow: Double
+        public init(image: CGImage, hotSpot: CGPoint, heightPerArrow: Double) {
+            self.image = image; self.hotSpot = hotSpot; self.heightPerArrow = heightPerArrow
+        }
+    }
+    private static let spriteLock = NSLock()
+    nonisolated(unsafe) private static var _cursorSprite: CursorSprite?
+    public static var cursorSprite: CursorSprite? {
+        get { spriteLock.lock(); defer { spriteLock.unlock() }; return _cursorSprite }
+        set { spriteLock.lock(); _cursorSprite = newValue; spriteLock.unlock() }
+    }
+
+    /// 커서를 point(화살표 끝, y 아래 비율)에 height(화살표 높이, 픽셀)로 그린다.
+    /// 시스템 화살표 그림이 있으면 그것을, 없으면 비슷하게 직접 그린 화살표를
     static func drawCursor(at point: CGPoint, height: Double, over img: CIImage, size: CGSize) -> CIImage {
+        if let sprite = cursorSprite {
+            let w = Double(sprite.image.width), hImg = Double(sprite.image.height)
+            let scale = max(8, height) * sprite.heightPerArrow / hImg
+            let tip = CGPoint(x: sprite.hotSpot.x * w * scale, y: (1 - sprite.hotSpot.y) * hImg * scale)
+            let x = point.x * size.width - tip.x
+            let y = (1 - point.y) * size.height - tip.y
+            return CIImage(cgImage: sprite.image)
+                .transformed(by: CGAffineTransform(scaleX: scale, y: scale))
+                .transformed(by: CGAffineTransform(translationX: x, y: y))
+                .composited(over: img).cropped(to: img.extent)
+        }
         let h = max(8, height)
         let pad = h * 0.25
         let w = Int(h * 0.75 + pad * 2), hh = Int(h + pad * 2)

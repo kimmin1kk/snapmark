@@ -2,6 +2,8 @@ import AppKit
 
 // 개발용: Snapmark --render-check <녹화 폴더>  (README의 개발 항목 참고)
 let args = CommandLine.arguments
+// 다시 그리는 커서는 맥 시스템 화살표로 (화면 있는 실행과 --export 모두)
+SystemCursor.install()
 if let i = args.firstIndex(of: "--render-check"), i + 1 < args.count {
     guard #available(macOS 26.0, *) else {
         print("--render-check needs macOS 26")

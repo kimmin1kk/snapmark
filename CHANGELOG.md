@@ -8,6 +8,7 @@ GitHub 릴리스 노트는 아래 각 버전 항목에서 가져옵니다. 여�
 **Your camera on the video, fit a scene to its narration, music layers you switch on and off by scene, and text box opacity in the editor.**
 
 - **Record Camera Too** in the menu films you with the Mac's camera while recording the screen. The camera is kept in its own file, and the editor puts it in a circle or a rounded box: change its size, move it to any corner, mirror it or hide it under **Camera** in the project settings. It follows cuts and speed changes, and it is burned into exports and Export for Other Editors. Storyboard runs never record the camera. While recording, a small round preview of the camera shows next to the recorded area (drag it anywhere; it is not in the video).
+- The redrawn cursor is now the macOS arrow itself instead of a hand-drawn look-alike, still enlarged and smoothed as you set.
 - Pressing Stop or Pause on the recording bar no longer counts as a click, so a recording no longer ends with an auto zoom on the bar.
 
 - An audio clip can **Loop**: it repeats to the end of the video, and its right edge on the timeline stretches it as long as you like.
@@ -22,6 +23,7 @@ GitHub 릴리스 노트는 아래 각 버전 항목에서 가져옵니다. 여�
 - 오디오 클립을 **되풀이**할 수 있습니다. 영상 끝까지 되풀이하고, 타임라인에서 오른쪽 끝을 끌어 원하는 만큼 늘립니다.
 - **장면마다 켜고 끄기**: 장면이 시작하는 곳에 재생 위치를 두고 **켜기**, **반**, **끄기**를 누릅니다. 넘어가는 시간(기본 1초) 동안 바뀌고 다음 변화까지 그대로입니다. 클립 위 노란 선이 볼륨을 보여 줍니다. 한 곡의 루프 여러 개를 오디오 트랙에 깔고 장면마다 들이고 뺄 수 있습니다.
 - 메뉴의 **녹화할 때 카메라도 찍기**를 켜면 화면과 함께 맥 카메라로 얼굴을 찍습니다. 카메라는 따로 저장되고, 편집기가 원이나 둥근 사각형 창으로 얹습니다. 프로젝트 설정의 **카메라**에서 크기, 귀퉁이 자리, 좌우 뒤집기, 보이기를 바꿉니다. 자르고 빠르게 해도 따라가고, 내보내기와 다른 편집 툴로 내보내기에 구워 넣습니다. 콘티 녹화는 카메라를 찍지 않습니다. 녹화하는 동안 녹화 영역 옆에 내 얼굴이 작은 원으로 보입니다(끌어 옮길 수 있고, 영상에는 안 찍힙니다).
+- 다시 그리는 커서가 비슷하게 그린 화살표 대신 맥 기본 화살표 그대로 나옵니다. 크기와 부드럽게는 그대로 됩니다.
 - 녹화 막대의 멈추기·일시정지를 누른 것은 더 이상 클릭으로 치지 않아서, 녹화 끝에 막대 쪽으로 자동 확대가 생기지 않습니다.
 - **영상을 이 내레이션에 맞추기**: 내레이션 클립을 고르고 **맞추기**를 누르면, 내레이션이 시작할 때 보이는 클립부터 다음 내레이션 앞(없으면 끝)까지의 클립 속도를 한 비율로 바꿔 목소리 끝 + 정한 여유에 장면이 끝납니다. 클립끼리의 빠르기 비율은 그대로이고, 이미지는 길이가 바뀌며, 뒤의 텍스트·가리기·오디오는 따라 밀리고 장면 안의 텍스트와 음악 볼륨 변화는 같이 늘어납니다.
 - **다른 편집 툴로 내보내기…**에서도 되풀이와 볼륨 변화가 그대로 들어갑니다. 오디오 파일마다 들리는 그대로 만듭니다.
