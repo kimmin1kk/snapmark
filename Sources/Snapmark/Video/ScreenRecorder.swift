@@ -62,6 +62,16 @@ final class ScreenRecorder: NSObject, SCRecordingOutputDelegate {
 
     var isPaused: Bool { clock.isPaused }
 
+    /// 화면이 잠겨 저절로 일시정지했을 때 (true) 와 잠금이 풀려 저절로 이어 갈 때 (false) 불린다
+    var onLockPause: ((Bool) -> Void)?
+    /// 잠금이 풀리면 저절로 이어서 녹화한다 (지켜보는 사람이 없는 콘티 녹화)
+    var resumesAfterUnlock = false
+    /// 잠금 때문에 쉬는 중인지 (사용자가 직접 멈춘 것과 구분한다)
+    private(set) var pausedForLock = false
+    /// 녹화하는 동안 화면이 꺼지거나 화면 보호기가 켜지지 않게 잡아 둔다
+    private var awake: NSObjectProtocol?
+    private var lockObservers: [NSObjectProtocol] = []
+
     /// 녹화가 끝나고 파일과 기록이 저장되면 폴더를 넘긴다 (버렸으면 CancellationError)
     var onFinished: ((Result<URL, Error>) -> Void)?
 
@@ -116,6 +126,54 @@ final class ScreenRecorder: NSObject, SCRecordingOutputDelegate {
         try await stream.startCapture()
         self.stream = stream
         self.output = output
+        keepAwake()
+    }
+
+    // MARK: - 화면 잠금
+
+    /// 녹화 중에는 화면이 꺼지지 않게 하고, 그래도 잠기면(직접 잠그거나 화면 보호기) 잠금 화면이 찍히지 않게 쉰다
+    private func keepAwake() {
+        awake = ProcessInfo.processInfo.beginActivity(options: [.idleDisplaySleepDisabled, .userInitiated],
+                                                      reason: "Recording the screen")
+        let center = DistributedNotificationCenter.default()
+        for name in ["com.apple.screenIsLocked", "com.apple.screensaver.didstart"] {
+            lockObservers.append(center.addObserver(forName: Notification.Name(name), object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.screenLocked() }
+            })
+        }
+        for name in ["com.apple.screenIsUnlocked", "com.apple.screensaver.didstop"] {
+            lockObservers.append(center.addObserver(forName: Notification.Name(name), object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.screenUnlocked() }
+            })
+        }
+        lockObservers.append(NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.screensDidSleepNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.screenLocked() }
+        })
+    }
+
+    private func releaseAwake() {
+        if let awake { ProcessInfo.processInfo.endActivity(awake) }
+        awake = nil
+        for o in lockObservers {
+            DistributedNotificationCenter.default().removeObserver(o)
+            NSWorkspace.shared.notificationCenter.removeObserver(o)
+        }
+        lockObservers.removeAll()
+    }
+
+    private func screenLocked() {
+        guard !stopping, !isPaused else { return }
+        pause()
+        pausedForLock = true
+        onLockPause?(true)
+    }
+
+    private func screenUnlocked() {
+        guard pausedForLock, !stopping else { return }
+        pausedForLock = false
+        guard resumesAfterUnlock else { return }   // 직접 녹화는 사용자가 다시 누를 때까지 쉰다
+        resume()
+        onLockPause?(false)
     }
 
     /// 다음 조각 파일로 녹화하는 출력
@@ -157,11 +215,15 @@ final class ScreenRecorder: NSObject, SCRecordingOutputDelegate {
         }
     }
 
-    func togglePause() { isPaused ? resume() : pause() }
+    func togglePause() {
+        pausedForLock = false
+        isPaused ? resume() : pause()
+    }
 
     func stop() {
         guard !stopping else { return }
         stopping = true
+        releaseAwake()
         tracker.stop()
         mic?.stop()
         if let stream { Task { try? await stream.stopCapture() } }

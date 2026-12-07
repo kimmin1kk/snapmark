@@ -3,6 +3,20 @@
 Each release on GitHub uses its section below as release notes. A tag without a section here fails to release.
 GitHub 릴리스 노트는 아래 각 버전 항목에서 가져옵니다. 여기에 항목이 없는 태그는 배포되지 않습니다.
 
+## v0.18.0
+
+**Recording survives a screen lock.**
+
+- While recording, the screen no longer sleeps and the screensaver doesn't start.
+- If the screen locks anyway (you lock it, or it sleeps), the recording pauses, so the lock screen never ends up in the video. The red frame turns to its paused look; resume when you are back.
+- Storyboard recordings resume on their own after the screen unlocks, since nobody is there to press Resume.
+
+**한국어**
+
+- 녹화하는 동안 화면이 꺼지거나 화면 보호기가 켜지지 않습니다.
+- 그래도 화면이 잠기면(직접 잠그거나 잠자기) 녹화가 일시정지돼 잠금 화면이 영상에 들어가지 않습니다. 빨간 테두리가 일시정지 모양으로 바뀌고, 돌아와서 이어 가면 됩니다.
+- 콘티 녹화는 지켜보는 사람이 없으니 잠금이 풀리면 저절로 이어 갑니다.
+
 ## v0.17.0
 
 **Storyboards for multi-take videos, and darker text boxes.** Learned from filming a three-minute product demo with an agent.

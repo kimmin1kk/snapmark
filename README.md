@@ -106,6 +106,7 @@ Needs Xcode 26 or later. `UNIVERSAL=1` builds for Apple Silicon and Intel.
 - **Record, then polish.** <sub>macOS 26+</sub><br>
   <kbd>⌥</kbd> <kbd>⇧</kbd> <kbd>R</kbd> picks a window, an area or the whole screen the same way, and records it with system audio and your microphone, kept separate so you can set their levels independently in the editor.<br>
   A 3-second countdown, a dashed red frame around what is being recorded, and a floating bar with the timer, **Pause**, **Stop** and **Discard** (none of it ends up in the video).<br>
+  While recording, the screen stays awake. If it locks anyway, the recording pauses so the lock screen never ends up in the video; resume when you are back.<br>
   Pause and resume as often as you like with the bar, the menu or <kbd>⌥</kbd> <kbd>⇧</kbd> <kbd>P</kbd>; the pieces are joined into one recording without re-encoding, and cursor clicks stay in sync.<br>
   Stop with the bar, the menu bar timer or <kbd>⌥</kbd> <kbd>⇧</kbd> <kbd>R</kbd>; the editor opens right away.
 
@@ -268,7 +269,7 @@ What changed in each release: [CHANGELOG.md](CHANGELOG.md).
 - [x] Caption style presets, text outline
 - [x] Export presets (YouTube, Shorts, messengers, GIF)
 - [ ] Webcam overlay
-- [ ] Keep the screen awake while recording, pause when it locks
+- [x] Keep the screen awake while recording, pause when it locks
 - [ ] Export the edit to Final Cut, Premiere and DaVinci (FCPXML)
 - [ ] Text box opacity and pixel mosaic as the default in the editor
 - [ ] Music layers you switch on and off by scene

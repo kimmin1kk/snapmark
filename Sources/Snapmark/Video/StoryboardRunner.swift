@@ -172,6 +172,8 @@ final class StoryboardRunner {
         let folder: URL
         do { folder = try RecordingStore.newFolder() } catch { print("폴더를 못 만듦: \(error)"); return 1 }
         let recorder = ScreenRecorder(target: target, folder: folder)
+        // 지켜보는 사람이 없으니 화면이 잠겼다 풀리면 저절로 이어 간다
+        recorder.resumesAfterUnlock = true
         var finished: Result<URL, Error>?
         recorder.onFinished = { finished = $0 }
         do {

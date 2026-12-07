@@ -605,6 +605,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 indicator.onStop = { [weak r] in r?.stop() }
                 indicator.onCancel = { [weak r] in r?.discard() }
                 indicator.onTogglePause = { [weak self] in self?.togglePauseRecording() }
+                // 화면이 잠기면 저절로 쉰다. 콘티 녹화는 잠금이 풀리면 저절로 이어 간다
+                r.resumesAfterUnlock = StoryboardRunner.isRunning
+                r.onLockPause = { [weak indicator] paused in indicator?.setPaused(paused) }
                 recorder = r
                 showRecordingIcon(clock: r.clock)
                 indicator.showRecording(clock: r.clock)
