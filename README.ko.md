@@ -268,6 +268,11 @@ Xcode 26 이상이 필요합니다. `UNIVERSAL=1`을 주면 Apple Silicon과 Int
 - [x] 자막 스타일 프리셋, 글자 테두리
 - [x] 내보내기 프리셋 (유튜브, 쇼츠, 메신저, GIF)
 - [ ] 웹캠 화면
+- [ ] 녹화 중 화면 꺼짐 막기, 잠기면 일시정지
+- [ ] 편집을 Final Cut, Premiere, DaVinci로 내보내기 (FCPXML)
+- [ ] 편집기에서 텍스트 상자 진하기, 모자이크 기본값을 픽셀로
+- [ ] 장면마다 켜고 끄는 음악 층
+- [ ] 내레이션 길이에 맞춰 클립 속도 맞추기
 
 영상 기능은 [Cap](https://github.com/CapSoftware/Cap)에서 아이디어를 얻었습니다. Cap은 대부분 AGPLv3라서 코드는 가져오지 않습니다.
 

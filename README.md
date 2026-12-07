@@ -268,6 +268,11 @@ What changed in each release: [CHANGELOG.md](CHANGELOG.md).
 - [x] Caption style presets, text outline
 - [x] Export presets (YouTube, Shorts, messengers, GIF)
 - [ ] Webcam overlay
+- [ ] Keep the screen awake while recording, pause when it locks
+- [ ] Export the edit to Final Cut, Premiere and DaVinci (FCPXML)
+- [ ] Text box opacity and pixel mosaic as the default in the editor
+- [ ] Music layers you switch on and off by scene
+- [ ] Fit clip speed to a narration track
 
 The video features take ideas from [Cap](https://github.com/CapSoftware/Cap). Cap is mostly AGPLv3, so Snapmark uses none of its code.
 

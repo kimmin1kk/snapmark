@@ -3,6 +3,22 @@
 Each release on GitHub uses its section below as release notes. A tag without a section here fails to release.
 GitHub 릴리스 노트는 아래 각 버전 항목에서 가져옵니다. 여기에 항목이 없는 태그는 배포되지 않습니다.
 
+## v0.17.0
+
+**Storyboards for multi-take videos, and darker text boxes.** Learned from filming a three-minute product demo with an agent.
+
+- Storyboards can run without recording (`"record": false`) for steps that must not be on video, such as signing in, and can keep only the recording folder (`"export": false`) for takes you stitch together later.
+- A new `scroll` action scrolls the window under the cursor with the mouse wheel. It works whichever app is in front, so web pages scroll even while Snapmark's recording bar has focus.
+- Text pasted by a storyboard is marked so clipboard managers don't keep it, and the clipboard is restored afterwards.
+- Texts can set `boxOpacity` for a darker box behind large callouts on bright pages (frames blend in linear light, so about 0.95 is needed for a dark box over white).
+
+**한국어**
+
+- 콘티를 녹화 없이 동작만 하게 하거나(`"record": false`, 로그인처럼 영상에 남기면 안 되는 단계), 나중에 엮을 테이크로 녹화 폴더만 남기게(`"export": false`) 할 수 있습니다.
+- 새 `scroll` 동작은 커서 아래 창을 마우스 휠로 스크롤합니다. 앞에 있는 앱과 상관없이 먹어서, Snapmark 녹화 막대가 포커스를 가져가도 웹 페이지가 스크롤됩니다.
+- 콘티가 붙여 넣은 글은 클립보드 기록 앱이 남기지 않게 표시하고, 끝나면 클립보드를 되돌립니다.
+- 텍스트에 `boxOpacity`를 주면 밝은 화면 위의 큰 강조 문구 상자를 더 진하게 할 수 있습니다(화면을 선형 빛으로 섞어서, 흰 화면 위 어두운 상자는 0.95 정도가 필요합니다).
+
 ## v0.16.0
 
 **Scrolling capture.**
