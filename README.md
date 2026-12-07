@@ -148,7 +148,8 @@ Needs Xcode 26 or later. `UNIVERSAL=1` builds for Apple Silicon and Intel.
 
 - **Export the way you need it.**<br>
   MP4 in H.264 or HEVC at original, 1080p or 720p (short side), or a looping GIF. Volume and mute apply to the export.<br>
-  Or pick what it's for: **YouTube** (16:9, 1080p), **Shorts, Reels, TikTok** (9:16, 1080p), **Messenger, email** (720p at a lower bitrate, about a third of the size) or **GIF**.
+  Or pick what it's for: **YouTube** (16:9, 1080p), **Shorts, Reels, TikTok** (9:16, 1080p), **Messenger, email** (720p at a lower bitrate, about a third of the size) or **GIF**.<br>
+  **Export for Other Editors…** hands the edit to Final Cut Pro, Premiere Pro or DaVinci Resolve: one file per clip (trimmed, at its speed, with zoom, cursor and mosaic burned in), each audio clip, an FCPXML and a Final Cut 7 XML timeline, and the texts as SRT.
 
 - **Let an AI agent make the video.** <a id="ai"></a><br>
   Describe a storyboard to Claude Code or another agent: it writes a storyboard file, Snapmark records it while driving the mouse and keyboard, then captions, zooms and exports it. The demo above was made this way.<br>
@@ -270,7 +271,7 @@ What changed in each release: [CHANGELOG.md](CHANGELOG.md).
 - [x] Export presets (YouTube, Shorts, messengers, GIF)
 - [ ] Webcam overlay
 - [x] Keep the screen awake while recording, pause when it locks
-- [ ] Export the edit to Final Cut, Premiere and DaVinci (FCPXML)
+- [x] Export the edit to Final Cut, Premiere and DaVinci (FCPXML)
 - [ ] Text box opacity and pixel mosaic as the default in the editor
 - [ ] Music layers you switch on and off by scene
 - [ ] Fit clip speed to a narration track
@@ -298,6 +299,7 @@ swift build                    # debug build
 .build/debug/Snapmark --open <recording folder>           # launch straight into the editor for that folder
 Snapmark --storyboard scripts/demo-storyboard.json         # record, drive, caption and export the README demo from a storyboard
 Snapmark --export <project folder> --preset youtube         # render a project.json without the UI (see docs/ai-video.md)
+Snapmark --handoff <project folder> [--out <folder>]         # files and timelines for Final Cut, Premiere, DaVinci
 Snapmark --captions <project folder> --lang en-US           # transcribe speech into auto captions in project.json
 swift scripts/make-icon.swift  # regenerate the app icon
 swift scripts/make-brand.swift # regenerate the README wordmark

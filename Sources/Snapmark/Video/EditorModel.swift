@@ -53,6 +53,8 @@ final class EditorModel {
     var exportResolution: ExportResolution = .original
     var exportProgress: Double?
     var exportedURL: URL?
+    /// 다른 편집 툴로 넘기는 중이면 지금 하는 일
+    var handoffStatus: String?
     var errorMessage: String?
     /// 자동 자막을 만드는 중이면 진행 문구
     var captionStatus: String?
@@ -551,6 +553,26 @@ final class EditorModel {
                 errorMessage = L("내보내지 못했습니다: \(error.localizedDescription)", "Export failed: \(error.localizedDescription)")
             }
             exportProgress = nil
+        }
+    }
+
+    /// 다른 편집 툴로 넘길 폴더를 만든다: 클립별 파일, 오디오, FCPXML, Premiere XML, 텍스트 SRT
+    func exportHandoff() {
+        guard handoffStatus == nil, exportProgress == nil, !project.clips.isEmpty else { return }
+        saveNow()
+        player.pause()
+        errorMessage = nil
+        handoffStatus = L("준비 중…", "Preparing…")
+        let out = RecordingStore.root.appendingPathComponent(L("\(title) 편집 툴용", "\(title) for editors"), isDirectory: true)
+        let snapshot = project, folder = folder
+        Task {
+            do {
+                let r = try await Handoff.export(project: snapshot, folder: folder, to: out) { s in self.handoffStatus = s }
+                NSWorkspace.shared.activateFileViewerSelecting([r.folder])
+            } catch {
+                errorMessage = L("넘길 파일을 만들지 못했습니다: \(error.localizedDescription)", "Couldn't export for other editors: \(error.localizedDescription)")
+            }
+            handoffStatus = nil
         }
     }
 

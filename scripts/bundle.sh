@@ -7,7 +7,7 @@
 set -euo pipefail
 cd "${0:A:h}/.."
 
-VERSION="${SNAPMARK_VERSION:-0.19.0}"
+VERSION="${SNAPMARK_VERSION:-0.20.0}"
 APP="build/Snapmark.app"
 
 ARCH_FLAGS=()

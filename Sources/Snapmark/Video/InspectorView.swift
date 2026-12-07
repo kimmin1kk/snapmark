@@ -480,6 +480,15 @@ struct InspectorView: View {
                 Button(L("Finder에서 보기: \(url.lastPathComponent)", "Show in Finder: \(url.lastPathComponent)")) { model.revealExport() }
                     .buttonStyle(.link).font(.caption)
             }
+            if let status = model.handoffStatus {
+                HStack(spacing: 6) { ProgressView().controlSize(.small); Text(status).font(.caption) }
+            } else {
+                Button(L("다른 편집 툴로 내보내기…", "Export for Other Editors…")) { model.exportHandoff() }
+                    .buttonStyle(.link).font(.caption)
+                    .disabled(model.project.clips.isEmpty || model.exportProgress != nil)
+                    .help(L("Final Cut, Premiere, DaVinci에서 이어서 편집할 수 있게 클립별 파일과 타임라인(FCPXML, XML), 텍스트(SRT)를 만듭니다. 모자이크는 구워 넣습니다.",
+                            "Writes one file per clip plus a timeline (FCPXML, XML) and texts (SRT) to keep editing in Final Cut, Premiere or DaVinci. Mosaics are burned in."))
+            }
         }
     }
 

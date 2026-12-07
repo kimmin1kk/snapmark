@@ -148,7 +148,8 @@ Xcode 26 이상이 필요합니다. `UNIVERSAL=1`을 주면 Apple Silicon과 Int
 
 - **필요한 형식으로 내보내기.**<br>
   MP4(H.264 / HEVC) 원본·1080p·720p(짧은 변 기준), 또는 반복 재생 GIF. 볼륨과 음소거도 반영됩니다.<br>
-  용도로 고를 수도 있습니다: **유튜브**(16:9, 1080p), **쇼츠·릴스·틱톡**(9:16, 1080p), **메신저·메일**(720p를 낮은 비트레이트로, 용량 약 3분의 1), **GIF**.
+  용도로 고를 수도 있습니다: **유튜브**(16:9, 1080p), **쇼츠·릴스·틱톡**(9:16, 1080p), **메신저·메일**(720p를 낮은 비트레이트로, 용량 약 3분의 1), **GIF**.<br>
+  **다른 편집 툴로 내보내기…**는 편집을 Final Cut Pro, Premiere Pro, DaVinci Resolve로 넘깁니다. 클립마다 파일 하나(자르기, 배속, 확대, 커서, 모자이크를 입힌 것), 오디오 클립, FCPXML과 Final Cut 7 XML 타임라인, 텍스트 SRT를 만듭니다.
 
 - **AI 에이전트에게 영상 맡기기.**<br>
   Claude Code 같은 에이전트에게 콘티를 말하면, 에이전트가 콘티 파일을 쓰고 Snapmark가 마우스·키보드를 움직이며 녹화한 뒤 자막·확대를 입혀 내보냅니다. 위 데모가 이렇게 만들어졌습니다.<br>
@@ -270,7 +271,7 @@ Xcode 26 이상이 필요합니다. `UNIVERSAL=1`을 주면 Apple Silicon과 Int
 - [x] 내보내기 프리셋 (유튜브, 쇼츠, 메신저, GIF)
 - [ ] 웹캠 화면
 - [x] 녹화 중 화면 꺼짐 막기, 잠기면 일시정지
-- [ ] 편집을 Final Cut, Premiere, DaVinci로 내보내기 (FCPXML)
+- [x] 편집을 Final Cut, Premiere, DaVinci로 내보내기 (FCPXML)
 - [ ] 편집기에서 텍스트 상자 진하기, 모자이크 기본값을 픽셀로
 - [ ] 장면마다 켜고 끄는 음악 층
 - [ ] 내레이션 길이에 맞춰 클립 속도 맞추기
@@ -298,6 +299,7 @@ swift build                    # 디버그 빌드
 .build/debug/Snapmark --open <녹화 폴더>           # 실행하자마자 그 녹화를 편집기로 열기
 Snapmark --storyboard scripts/demo-storyboard.json   # 콘티대로 녹화·조작·자막·내보내기 (README 데모 영상용)
 Snapmark --export <편집 폴더> --preset youtube        # project.json을 화면 없이 렌더링 (docs/ai-video.ko.md 참고)
+Snapmark --handoff <편집 폴더> [--out <폴더>]          # Final Cut, Premiere, DaVinci용 파일과 타임라인
 Snapmark --captions <편집 폴더> --lang ko-KR          # 말을 받아써 project.json에 자동 자막 넣기
 swift scripts/make-icon.swift  # 앱 아이콘 다시 만들기
 swift scripts/make-brand.swift # README 워드마크 다시 만들기

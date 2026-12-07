@@ -34,6 +34,16 @@ if args.contains("--captions") {
     dispatchMain()
 }
 
+// Snapmark --handoff <편집 폴더> [--out <폴더>]: 다른 편집 툴로 넘길 파일과 타임라인
+if args.contains("--handoff") {
+    guard #available(macOS 26.0, *) else {
+        print("--handoff needs macOS 26")
+        exit(1)
+    }
+    Task { @MainActor in exit(await Handoff.run(args: args)) }
+    dispatchMain()
+}
+
 MainActor.assumeIsolated {
     let app = NSApplication.shared
     let delegate = AppDelegate()

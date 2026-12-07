@@ -3,6 +3,28 @@
 Each release on GitHub uses its section below as release notes. A tag without a section here fails to release.
 GitHub 릴리스 노트는 아래 각 버전 항목에서 가져옵니다. 여기에 항목이 없는 태그는 배포되지 않습니다.
 
+## v0.20.0
+
+**Hand an edit to Final Cut Pro, Premiere Pro or DaVinci Resolve.**
+
+- **Export for Other Editors…** under the export button writes a folder another editor can open:
+  - one file per clip, already trimmed and at its speed, with zoom, cursor, click highlight and mosaic burned in, so nothing you hid comes back;
+  - each music or sound clip, trimmed, with its volume and fades;
+  - a timeline as FCPXML (Final Cut Pro, DaVinci Resolve) and as Final Cut 7 XML (Premiere Pro, DaVinci Resolve);
+  - every text as SRT captions, at the new timeline's times.
+- Crossfades become cuts, and still images are handed over as the image files. Texts are not burned in, so you can restyle them in the other editor.
+- For agents: `Snapmark --handoff <folder> [--out <folder>]`.
+
+**한국어**
+
+- 내보내기 버튼 아래 **다른 편집 툴로 내보내기…**가 다른 편집 툴에서 열 수 있는 폴더를 만듭니다.
+  - 클립마다 파일 하나: 이미 자르고 배속을 입혔고, 확대, 커서, 클릭 표시, 모자이크도 구워 넣어서 가린 내용이 다시 드러나지 않습니다.
+  - 음악과 소리 클립: 잘라서 볼륨과 페이드를 입힌 것.
+  - 타임라인: FCPXML(Final Cut Pro, DaVinci Resolve)과 Final Cut 7 XML(Premiere Pro, DaVinci Resolve).
+  - 모든 텍스트를 SRT 자막으로, 새 타임라인 시각에 맞춰.
+- 크로스페이드는 컷으로 바뀌고, 정지 이미지는 이미지 파일로 넘깁니다. 텍스트는 구워 넣지 않아 다른 툴에서 다시 꾸밀 수 있습니다.
+- 에이전트용: `Snapmark --handoff <폴더> [--out <폴더>]`.
+
 ## v0.19.0
 
 **Storyboard keys reach the app you opened, even while recording.**
