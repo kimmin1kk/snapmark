@@ -45,7 +45,7 @@ Or download `Snapmark-x.y.z.zip` from [Releases](https://github.com/kimmin1kk/sn
 **Updating.** With Homebrew, `brew outdated --cask` shows whether a new version is out and `brew upgrade --cask snapmark` installs it. If you downloaded the zip, download the new one; to hear about new versions, choose **Watch → Custom → Releases** on this repository. The menu bar menu shows your version, and **Check for Updates…** opens the latest release page.
 
 > [!IMPORTANT]
-> Snapmark is not notarized by Apple yet. The first time you open it, macOS blocks it: go to System Settings → Privacy & Security and click **Open Anyway**.<br>
+> Snapmark is not notarized by Apple yet. The first time you open it, macOS blocks it: click **Done** in the warning, then go to System Settings → Privacy & Security, click **Open Anyway**, and enter your login password. The button only shows for about an hour after the block, so if it's missing, open Snapmark again ([Apple's guide](https://support.apple.com/guide/mac-help/open-a-mac-app-from-an-unknown-developer-mh40616/mac)).<br>
 > Then allow **Screen & System Audio Recording** in the same place and reopen Snapmark. Until builds are signed, macOS may ask for that permission again after an upgrade.<br>
 > If Homebrew refuses the tap as untrusted (Homebrew 7), run `brew trust kimmin1kk/tap` first.
 
@@ -276,6 +276,7 @@ What changed in each release: [CHANGELOG.md](CHANGELOG.md).
 - [x] Text box opacity and pixel mosaic as the default in the editor
 - [x] Music layers you switch on and off by scene
 - [x] Fit clip speed to a narration track
+- [ ] Apple notarization (once sponsorships cover the $99/year Apple Developer Program): no more first-launch warning or permission prompts after updates
 
 The video features take ideas from [Cap](https://github.com/CapSoftware/Cap). Cap is mostly AGPLv3, so Snapmark uses none of its code.
 
