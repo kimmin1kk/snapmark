@@ -251,7 +251,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(shortcuts)
 
         menu.addItem(.separator())
-        // 지금 버전과 업데이트 확인 (앱은 인터넷에 접속하지 않고, 브라우저로 Releases 페이지를 연다)
+        // 지금 버전, 업데이트 확인, 후원 (앱은 인터넷에 접속하지 않고, 브라우저로 Releases·Sponsors 페이지를 연다)
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev"
         let about = NSMenuItem(title: "Snapmark \(version)", action: nil, keyEquivalent: "")
         about.isEnabled = false
@@ -261,6 +261,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         update.toolTip = L("브라우저로 최신 버전 페이지를 엽니다. Homebrew로 설치했다면 brew upgrade --cask snapmark",
                            "Opens the latest release page in your browser. With Homebrew: brew upgrade --cask snapmark")
         menu.addItem(update)
+        let sponsor = NSMenuItem(title: L("후원하기…", "Sponsor Snapmark…"), action: #selector(openSponsors), keyEquivalent: "")
+        sponsor.target = self
+        sponsor.toolTip = L("브라우저로 GitHub Sponsors 페이지를 엽니다. 후원은 먼저 Apple 공증 비용에 씁니다",
+                            "Opens the GitHub Sponsors page in your browser. Sponsorships go to Apple notarization first")
+        menu.addItem(sponsor)
         menu.addItem(.separator())
         menu.addItem(NSMenuItem(title: L("Snapmark 종료", "Quit Snapmark"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
     }
@@ -340,6 +345,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func checkForUpdates() {
         NSWorkspace.shared.open(URL(string: "https://github.com/kimmin1kk/snapmark/releases/latest")!)
+    }
+
+    @objc private func openSponsors() {
+        NSWorkspace.shared.open(URL(string: "https://github.com/sponsors/kimmin1kk")!)
     }
 
     @objc private func captureFromMenu() {

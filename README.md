@@ -19,6 +19,7 @@
 [![Offline](https://img.shields.io/badge/network-none-6b45f5?labelColor=black&style=flat-square)](#privacy)
 [![License: MIT](https://img.shields.io/badge/license-MIT-white?labelColor=black&style=flat-square)](LICENSE)
 [![Vibe coded](https://img.shields.io/badge/vibe%20coded-Claude%20Code-d97757?labelColor=black&style=flat-square)](#vibe-coded)
+[![Sponsor](https://img.shields.io/badge/sponsor-%E2%9D%A4-ea4aaa?labelColor=black&logo=githubsponsors&logoColor=white&style=flat-square)](https://github.com/sponsors/kimmin1kk)
 
 [English](README.md) | [한국어](README.ko.md)
 
@@ -42,10 +43,10 @@ brew install --cask kimmin1kk/tap/snapmark
 
 Or download `Snapmark-x.y.z.zip` from [Releases](https://github.com/kimmin1kk/snapmark/releases) and move `Snapmark.app` to Applications. No Xcode or Swift needed; it runs on Apple Silicon and Intel.
 
-**Updating.** With Homebrew, `brew outdated --cask` shows whether a new version is out and `brew upgrade --cask snapmark` installs it. If you downloaded the zip, download the new one; to hear about new versions, choose **Watch → Custom → Releases** on this repository. The menu bar menu shows your version, and **Check for Updates…** opens the latest release page.
+**Updating.** With Homebrew, `brew outdated --cask` shows whether a new version is out and `brew upgrade --cask snapmark` installs it. If you downloaded the zip, download the new one; to hear about new versions, choose **Watch → Custom → Releases** on this repository. The menu bar menu shows your version, and **Check for Updates…** opens the latest release page. **Sponsor Snapmark…** opens the GitHub Sponsors page.
 
 > [!IMPORTANT]
-> Snapmark is not notarized by Apple yet. The first time you open it, macOS blocks it: click **Done** in the warning, then go to System Settings → Privacy & Security, click **Open Anyway**, and enter your login password. The button only shows for about an hour after the block, so if it's missing, open Snapmark again ([Apple's guide](https://support.apple.com/guide/mac-help/open-a-mac-app-from-an-unknown-developer-mh40616/mac)).<br>
+> Snapmark is not notarized by Apple yet. The first time you open it, macOS blocks it: click **Done** in the warning, then go to System Settings → Privacy & Security, click **Open Anyway**, and enter your login password. The button only shows for about an hour after the block, so if it's missing, open Snapmark again ([Apple's guide](https://support.apple.com/guide/mac-help/open-a-mac-app-from-an-unknown-developer-mh40616/mac)). [Sponsoring](https://github.com/sponsors/kimmin1kk) goes to the $99/year Apple fee that makes this warning go away.<br>
 > Then allow **Screen & System Audio Recording** in the same place and reopen Snapmark. Until builds are signed, macOS may ask for that permission again after an upgrade.<br>
 > If Homebrew refuses the tap as untrusted (Homebrew 7), run `brew trust kimmin1kk/tap` first.
 
@@ -276,7 +277,7 @@ What changed in each release: [CHANGELOG.md](CHANGELOG.md).
 - [x] Text box opacity and pixel mosaic as the default in the editor
 - [x] Music layers you switch on and off by scene
 - [x] Fit clip speed to a narration track
-- [ ] Apple notarization (once sponsorships cover the $99/year Apple Developer Program): no more first-launch warning or permission prompts after updates
+- [ ] Apple notarization (once [sponsorships](https://github.com/sponsors/kimmin1kk) cover the $99/year Apple Developer Program): no more first-launch warning or permission prompts after updates
 
 The video features take ideas from [Cap](https://github.com/CapSoftware/Cap). Cap is mostly AGPLv3, so Snapmark uses none of its code.
 

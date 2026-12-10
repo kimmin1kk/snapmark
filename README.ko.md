@@ -19,6 +19,7 @@
 [![Offline](https://img.shields.io/badge/network-none-6b45f5?labelColor=black&style=flat-square)](#개인정보)
 [![License: MIT](https://img.shields.io/badge/license-MIT-white?labelColor=black&style=flat-square)](LICENSE)
 [![Vibe coded](https://img.shields.io/badge/vibe%20coded-Claude%20Code-d97757?labelColor=black&style=flat-square)](#바이브-코딩)
+[![Sponsor](https://img.shields.io/badge/sponsor-%E2%9D%A4-ea4aaa?labelColor=black&logo=githubsponsors&logoColor=white&style=flat-square)](https://github.com/sponsors/kimmin1kk)
 
 [English](README.md) | [한국어](README.ko.md)
 
@@ -42,10 +43,10 @@ brew install --cask kimmin1kk/tap/snapmark
 
 또는 [Releases](https://github.com/kimmin1kk/snapmark/releases)에서 `Snapmark-x.y.z.zip`을 받아 `Snapmark.app`을 응용 프로그램 폴더로 옮기면 됩니다. Xcode나 Swift는 필요 없고, Apple Silicon과 Intel 맥 모두에서 돌아갑니다.
 
-**업데이트하기.** Homebrew로 설치했다면 `brew outdated --cask`로 새 버전이 있는지 보고 `brew upgrade --cask snapmark`로 올립니다. zip으로 받았다면 새 zip을 다시 받으세요. 새 버전 소식을 받으려면 이 레포에서 **Watch → Custom → Releases**를 켜면 됩니다. 메뉴 막대 메뉴에 지금 버전이 보이고, **업데이트 확인…**을 누르면 최신 버전 페이지가 열립니다.
+**업데이트하기.** Homebrew로 설치했다면 `brew outdated --cask`로 새 버전이 있는지 보고 `brew upgrade --cask snapmark`로 올립니다. zip으로 받았다면 새 zip을 다시 받으세요. 새 버전 소식을 받으려면 이 레포에서 **Watch → Custom → Releases**를 켜면 됩니다. 메뉴 막대 메뉴에 지금 버전이 보이고, **업데이트 확인…**을 누르면 최신 버전 페이지가, **후원하기…**를 누르면 GitHub Sponsors 페이지가 열립니다.
 
 > [!IMPORTANT]
-> 아직 Apple 공증 전이라 처음 열 때 macOS가 막습니다. 경고 창에서 **완료**를 누른 뒤, 시스템 설정 → 개인정보 보호 및 보안에서 **그래도 열기**를 누르고 로그인 암호를 입력하세요. 이 버튼은 막힌 뒤 약 1시간만 보이니, 안 보이면 Snapmark를 다시 열어 보세요([Apple 안내](https://support.apple.com/ko-kr/guide/mac-help/mh40616/mac)).<br>
+> 아직 Apple 공증 전이라 처음 열 때 macOS가 막습니다. 경고 창에서 **완료**를 누른 뒤, 시스템 설정 → 개인정보 보호 및 보안에서 **그래도 열기**를 누르고 로그인 암호를 입력하세요. 이 버튼은 막힌 뒤 약 1시간만 보이니, 안 보이면 Snapmark를 다시 열어 보세요([Apple 안내](https://support.apple.com/ko-kr/guide/mac-help/mh40616/mac)). [후원](https://github.com/sponsors/kimmin1kk)은 이 경고를 없애는 Apple 비용(연 $99)에 먼저 씁니다.<br>
 > 이어서 같은 곳의 **화면 및 시스템 오디오 기록**에서 Snapmark를 켜고 다시 실행합니다. 서명된 빌드가 나오기 전까지는 업데이트 후 이 권한을 다시 물을 수 있습니다.<br>
 > Homebrew 7에서 tap을 신뢰하지 않는다며 거부하면 `brew trust kimmin1kk/tap`을 먼저 실행하세요.
 
@@ -276,7 +277,7 @@ Xcode 26 이상이 필요합니다. `UNIVERSAL=1`을 주면 Apple Silicon과 Int
 - [x] 편집기에서 텍스트 상자 진하기, 모자이크 기본값을 픽셀로
 - [x] 장면마다 켜고 끄는 음악 층
 - [x] 내레이션 길이에 맞춰 클립 속도 맞추기
-- [ ] Apple 공증 (후원으로 Apple Developer Program 연 $99가 모이면): 첫 실행 경고와 업데이트 후 권한 재요청이 사라집니다
+- [ ] Apple 공증 ([후원](https://github.com/sponsors/kimmin1kk)으로 Apple Developer Program 연 $99가 모이면): 첫 실행 경고와 업데이트 후 권한 재요청이 사라집니다
 
 영상 기능은 [Cap](https://github.com/CapSoftware/Cap)에서 아이디어를 얻었습니다. Cap은 대부분 AGPLv3라서 코드는 가져오지 않습니다.
 
