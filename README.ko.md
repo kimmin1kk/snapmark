@@ -277,6 +277,7 @@ Xcode 26 이상이 필요합니다. `UNIVERSAL=1`을 주면 Apple Silicon과 Int
 - [x] 편집기에서 텍스트 상자 진하기, 모자이크 기본값을 픽셀로
 - [x] 장면마다 켜고 끄는 음악 층
 - [x] 내레이션 길이에 맞춰 클립 속도 맞추기
+- [ ] 단계 가이드 내보내기: 녹화 중 클릭마다 클릭한 곳을 표시한 스크린샷과 설명을 남겨 Markdown·PDF로 (Windows 단계 레코더가 없어지는 자리)
 - [ ] Apple 공증 ([후원](https://github.com/sponsors/kimmin1kk)으로 Apple Developer Program 연 $99가 모이면): 첫 실행 경고와 업데이트 후 권한 재요청이 사라집니다
 
 영상 기능은 [Cap](https://github.com/CapSoftware/Cap)에서 아이디어를 얻었습니다. Cap은 대부분 AGPLv3라서 코드는 가져오지 않습니다.

@@ -277,6 +277,7 @@ What changed in each release: [CHANGELOG.md](CHANGELOG.md).
 - [x] Text box opacity and pixel mosaic as the default in the editor
 - [x] Music layers you switch on and off by scene
 - [x] Fit clip speed to a narration track
+- [ ] Step guide export: a screenshot for each click while recording, with the spot marked and a caption, saved as Markdown or PDF (what Windows Steps Recorder did, now that it's going away)
 - [ ] Apple notarization (once [sponsorships](https://github.com/sponsors/kimmin1kk) cover the $99/year Apple Developer Program): no more first-launch warning or permission prompts after updates
 
 The video features take ideas from [Cap](https://github.com/CapSoftware/Cap). Cap is mostly AGPLv3, so Snapmark uses none of its code.
