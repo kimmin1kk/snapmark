@@ -11,7 +11,7 @@ There are two workflows. Pick by what the video is made of.
 | A screen demo: clicking through an app, a tutorial, a feature tour | **A. Storyboard recording** | a storyboard JSON (mouse, keys, captions) | `Snapmark --storyboard board.json` |
 | An edit of files you already have: clips, images, music | **B. Timeline as data** | a `project.json` (the edit itself) | `Snapmark --export folder` |
 
-Snapmark records and edits; it does not generate footage. For scenes that do not exist yet (live action, animation), make the clips with a generation tool first, then assemble them with workflow B.
+Snapmark records and edits; it does not generate footage. For scenes that do not exist yet (live action, animation), make the clips with a generation tool first, then assemble them with workflow B. Intros, title cards and motion graphics can be written as HTML and rendered with [HyperFrames](https://github.com/heygen-com/hyperframes) (`npx hyperframes render --output intro.mp4`), then added as video clips; render them at the edit's size (1920×1080 for 16:9) and full-frame, because Snapmark does not layer transparent overlays.
 
 ## Before you start
 

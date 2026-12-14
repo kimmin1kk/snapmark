@@ -20,7 +20,7 @@ sw_vers -productVersion
 
 - Needs macOS 26 or later for recording and editing. If Snapmark is missing, offer `brew install --cask kimmin1kk/tap/snapmark`; installing is the user's decision.
 - Binary: `<app>/Contents/MacOS/Snapmark`. Below it is written `Snapmark`.
-- Snapmark records and edits; it does not generate footage. For scenes that don't exist on screen (live action, animation), say so and offer to assemble clips once the user has them.
+- Snapmark records and edits; it does not generate footage. Intros, title cards and motion graphics can be made with HyperFrames (section 3.1). For live action or footage that only exists elsewhere, say so and offer to assemble clips once the user has them.
 
 ## 1. Turn the request into a scene table, and get it approved
 
@@ -60,6 +60,18 @@ Recording folders are in `~/Movies/Snapmark/<name>/` with a `project.json`. To c
 - Music: `audioClips[]` with `loopLength` to fill the video, and `levels` to bring layers in and out by scene (several loops of one song at `at: 0`, switched at scene times). Keep music around 0.2 volume under a voice.
 - Presenter camera: recordings made with **Record Camera Too** have `cameraPath`; place it with the top-level `camera` (corner, size, circle or rounded). Storyboard runs never film the camera, so ask the user to record talking-head takes themselves.
 - Captions from the voice: `Snapmark --captions <folder> --lang ko-KR` after the cuts are final.
+
+### 3.1 Intros, title cards and motion graphics (HyperFrames)
+
+Snapmark cannot draw new scenes. [HyperFrames](https://github.com/heygen-com/hyperframes) (HeyGen, Apache 2.0) renders HTML, CSS and animations to MP4 and suits an intro, a title card between scenes, an outro or an animated chart. Make those pieces there and place them in the Snapmark edit as ordinary video clips.
+
+1. Ask first: HyperFrames needs Node.js 22.19+ and FFmpeg, and its skills are installed with `npx skills add heygen-com/hyperframes` (or `claude plugin marketplace add heygen-com/hyperframes` then `claude plugin install hyperframes@hyperframes`). Installing is the user's decision. If its skill is available, follow it for writing the HTML.
+2. Match the Snapmark edit: set the composition's `data-width`/`data-height` to the edit's aspect (1920×1080 for 16:9, 1080×1920 for 9:16), so the clip fills the canvas without bars.
+3. Render locally to MP4: `npx hyperframes render --output intro.mp4` (`--quality draft` while iterating). Use the local render; `cloud render` needs a HeyGen account and may cost money, so only with the user's go-ahead.
+4. Add it to `project.json` as a `video` asset with an absolute path and a clip in `clips[]` (first for an intro, between scenes for a title card). A `transition` of about 0.4 s on the next clip crossfades out of it.
+5. Keep text the viewer must read on screen for at least 2 s, and put narration or music over it as audio clips in Snapmark, not inside the HyperFrames render, so levels and fades stay editable.
+
+Snapmark places clips as full frames, so transparent overlays (WebM or MOV with alpha) are not layered over a recording; render full-frame pieces instead.
 
 Render: `Snapmark --export <folder> --preset youtube` (or `shorts`, `messenger`, `gif`; or `--format mp4 --resolution 1080p`). For another editor: `Snapmark --handoff <folder>`.
 

@@ -11,7 +11,7 @@ Snapmark는 파일만으로 움직일 수 있어서, AI 코딩 에이전트(Clau
 | 화면 시연 (앱 조작, 튜토리얼, 기능 소개) | **A. 콘티 녹화** | 콘티 JSON (마우스·키·자막) | `Snapmark --storyboard 콘티.json` |
 | 이미 있는 파일(영상·이미지·음악)을 엮은 것 | **B. 편집 내용을 데이터로** | `project.json` (편집 내용 그 자체) | `Snapmark --export 폴더` |
 
-Snapmark는 녹화하고 편집할 뿐 영상을 생성하지는 않습니다. 아직 없는 장면(실사, 애니메이션)은 생성 도구로 클립을 먼저 만들고, B 방식으로 엮으세요.
+Snapmark는 녹화하고 편집할 뿐 영상을 생성하지는 않습니다. 아직 없는 장면(실사, 애니메이션)은 생성 도구로 클립을 먼저 만들고, B 방식으로 엮으세요. 인트로, 제목 카드, 모션그래픽은 HTML로 써서 [HyperFrames](https://github.com/heygen-com/hyperframes)로 렌더링(`npx hyperframes render --output intro.mp4`)한 뒤 영상 클립으로 넣으면 됩니다. Snapmark는 투명한 겹침 영상을 녹화 위에 얹지 않으므로, 편집 크기(16:9면 1920×1080)에 맞춘 꽉 찬 화면으로 렌더링하세요.
 
 ## 시작하기 전에
 
