@@ -598,6 +598,13 @@ struct InspectorView: View {
                 .disabled(model.project.clips.isEmpty && model.project.texts.isEmpty)
             }
             if let url = model.exportedURL {
+                HStack(spacing: 6) {
+                    // 카카오톡, 메시지, AirDrop, 메일 등 macOS 공유 메뉴
+                    ShareLink(item: url) { Label(L("공유…", "Share…"), systemImage: "square.and.arrow.up") }
+                    Button { model.copyExport() } label: { Label(L("파일 복사", "Copy File"), systemImage: "doc.on.doc") }
+                        .help(L("채팅 창에 붙여 넣으면 영상 파일로 보내집니다", "Paste into a chat to send the video file"))
+                }
+                .controlSize(.small)
                 Button(L("Finder에서 보기: \(url.lastPathComponent)", "Show in Finder: \(url.lastPathComponent)")) { model.revealExport() }
                     .buttonStyle(.link).font(.caption)
             }

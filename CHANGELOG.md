@@ -3,6 +3,10 @@
 Each release on GitHub uses its section below as release notes. A tag without a section here fails to release.
 GitHub 릴리스 노트는 아래 각 버전 항목에서 가져옵니다. 여기에 항목이 없는 태그는 배포되지 않습니다.
 
+## Unreleased
+
+- After exporting, **Share…** sends the video to KakaoTalk, Messages, AirDrop, Mail or any app in the macOS share menu, and **Copy File** puts it on the clipboard to paste into a chat.
+
 ## v0.21.0
 
 **Your camera on the video, fit a scene to its narration, music layers you switch on and off by scene, and text box opacity in the editor.**

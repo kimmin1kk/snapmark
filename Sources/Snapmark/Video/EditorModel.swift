@@ -582,6 +582,13 @@ final class EditorModel {
         }
     }
 
+    /// 내보낸 파일을 클립보드에 넣는다. 카카오톡이나 슬랙 채팅 창에 붙여 넣으면 파일로 보내진다
+    func copyExport() {
+        guard let exportedURL else { return }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.writeObjects([exportedURL as NSURL])
+    }
+
     func revealExport() {
         if let exportedURL { NSWorkspace.shared.activateFileViewerSelecting([exportedURL]) }
     }

@@ -150,6 +150,7 @@ Needs Xcode 26 or later. `UNIVERSAL=1` builds for Apple Silicon and Intel.
 - **Export the way you need it.**<br>
   MP4 in H.264 or HEVC at original, 1080p or 720p (short side), or a looping GIF. Volume and mute apply to the export.<br>
   Or pick what it's for: **YouTube** (16:9, 1080p), **Shorts, Reels, TikTok** (9:16, 1080p), **Messenger, email** (720p at a lower bitrate, about a third of the size) or **GIF**.<br>
+  When it's done, **Share…** sends it to KakaoTalk, Messages, AirDrop or Mail, and **Copy File** lets you paste it into a chat.<br>
   **Export for Other Editors…** hands the edit to Final Cut Pro, Premiere Pro or DaVinci Resolve: one file per clip (trimmed, at its speed, with zoom, cursor and mosaic burned in), each audio clip, an FCPXML and a Final Cut 7 XML timeline, and the texts as SRT.
 
 - **Let an AI agent make the video.** <a id="ai"></a><br>
