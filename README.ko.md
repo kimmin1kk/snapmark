@@ -151,7 +151,8 @@ Xcode 26 이상이 필요합니다. `UNIVERSAL=1`을 주면 Apple Silicon과 Int
   MP4(H.264 / HEVC) 원본·1080p·720p(짧은 변 기준), 또는 반복 재생 GIF. 볼륨과 음소거도 반영됩니다.<br>
   용도로 고를 수도 있습니다: **유튜브**(16:9, 1080p), **쇼츠·릴스·틱톡**(9:16, 1080p), **메신저·메일**(720p를 낮은 비트레이트로, 용량 약 3분의 1), **GIF**.<br>
   다 만들어지면 **공유…**로 카카오톡, 메시지, AirDrop, 메일에 바로 보내거나, **파일 복사**를 눌러 채팅 창에 붙여 넣을 수 있습니다.<br>
-  **다른 편집 툴로 내보내기…**는 편집을 Final Cut Pro, Premiere Pro, DaVinci Resolve로 넘깁니다. 클립마다 파일 하나(자르기, 배속, 확대, 커서, 모자이크를 입힌 것), 오디오 클립, FCPXML과 Final Cut 7 XML 타임라인, 텍스트 SRT를 만듭니다.
+  **다른 편집 툴로 내보내기…**는 편집을 Final Cut Pro, Premiere Pro, DaVinci Resolve로 넘깁니다. 클립마다 파일 하나(자르기, 배속, 확대, 커서, 모자이크를 입힌 것), 오디오 클립, FCPXML과 Final Cut 7 XML 타임라인, 텍스트 SRT를 만듭니다.<br>
+  **단계 가이드 내보내기…**는 녹화 중 클릭마다 그 순간 화면에 누른 곳을 빨간 고리와 번호로 표시하고, 설명 초안을 붙여 PDF와 Markdown(guide.md + 이미지)으로 만듭니다. 사용 설명서나 업무 매뉴얼에 씁니다. 편집을 따르므로 잘라 낸 구간의 클릭은 빠집니다. 설명은 누른 앱 이름으로 쓰고, 손쉬운 사용 권한이 있으면 "TextEdit에서 “저장” 버튼 클릭"처럼 누른 버튼 이름까지 넣습니다. 암호 칸과 입력한 글자는 읽지 않습니다.
 
 - **AI 에이전트에게 영상 맡기기.**<br>
   Claude Code 같은 에이전트에게 콘티를 말하면, 에이전트가 콘티 파일을 쓰고 Snapmark가 마우스·키보드를 움직이며 녹화한 뒤 자막·확대를 입혀 내보냅니다. 위 데모가 이렇게 만들어졌습니다.<br>
@@ -160,7 +161,7 @@ Xcode 26 이상이 필요합니다. `UNIVERSAL=1`을 주면 Apple Silicon과 Int
 
 - **맥 밖으로 나가는 게 없음.** <a id="개인정보"></a><br>
   분석 도구, 계정이 없고 아무것도 올리지 않습니다. 자동 자막도 이 맥 안에서 받아쓰고, 언어를 처음 쓸 때만 macOS가 음성 인식 모델을 내려받습니다.<br>
-  권한: 화면 기록, 목소리를 녹음하면 마이크, 얼굴을 찍으면 카메라, 자동 자막을 쓰면 음성 인식, 스크롤 캡처의 자동 스크롤을 쓰면 손쉬운 사용.
+  권한: 화면 기록, 목소리를 녹음하면 마이크, 얼굴을 찍으면 카메라, 자동 자막을 쓰면 음성 인식, 스크롤 캡처의 자동 스크롤이나 단계 가이드에 버튼 이름을 넣으려면 손쉬운 사용.
 
 <br>
 
@@ -278,7 +279,7 @@ Xcode 26 이상이 필요합니다. `UNIVERSAL=1`을 주면 Apple Silicon과 Int
 - [x] 편집기에서 텍스트 상자 진하기, 모자이크 기본값을 픽셀로
 - [x] 장면마다 켜고 끄는 음악 층
 - [x] 내레이션 길이에 맞춰 클립 속도 맞추기
-- [ ] 단계 가이드 내보내기: 녹화 중 클릭마다 클릭한 곳을 표시한 스크린샷과 설명을 남겨 Markdown·PDF로 (Windows 단계 레코더가 없어지는 자리)
+- [x] 단계 가이드 내보내기: 녹화 중 클릭마다 클릭한 곳을 표시한 스크린샷과 설명을 남겨 Markdown·PDF로 (Windows 단계 레코더가 없어지는 자리)
 - [ ] Apple 공증 ([후원](https://github.com/sponsors/kimmin1kk)으로 Apple Developer Program 연 $99가 모이면): 첫 실행 경고와 업데이트 후 권한 재요청이 사라집니다
 
 영상 기능은 [Cap](https://github.com/CapSoftware/Cap)에서 아이디어를 얻었습니다. Cap은 대부분 AGPLv3라서 코드는 가져오지 않습니다.
@@ -305,6 +306,7 @@ swift build                    # 디버그 빌드
 Snapmark --storyboard scripts/demo-storyboard.json   # 콘티대로 녹화·조작·자막·내보내기 (README 데모 영상용)
 Snapmark --export <편집 폴더> --preset youtube        # project.json을 화면 없이 렌더링 (docs/ai-video.ko.md 참고)
 Snapmark --handoff <편집 폴더> [--out <폴더>]          # Final Cut, Premiere, DaVinci용 파일과 타임라인
+Snapmark --step-guide <편집 폴더> [--out <폴더>]       # 클릭마다 표시한 화면과 설명의 PDF·Markdown
 Snapmark --captions <편집 폴더> --lang ko-KR          # 말을 받아써 project.json에 자동 자막 넣기
 swift scripts/make-icon.swift  # 앱 아이콘 다시 만들기
 swift scripts/make-brand.swift # README 워드마크 다시 만들기
@@ -346,6 +348,7 @@ Sources/Snapmark/       메뉴 막대 앱
   Video/TextOverlayEditor.swift 미리보기 위에서 텍스트 끌어 옮기기, 가운데 붙이기
   Video/StoryboardRunner.swift  JSON 콘티(마우스·키·자막)대로 녹화하고 내보내기
   Video/ProjectExport.swift     --export: project.json 폴더를 화면 없이 렌더링
+  Video/StepGuideExport.swift   단계 가이드: 클릭마다 표시한 화면, guide.md, guide.pdf
   Video/RecordingIndicator.swift  녹화 영역 테두리, 카운트다운, 일시정지·멈추기·버리기 막대
 ```
 

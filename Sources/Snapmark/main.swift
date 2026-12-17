@@ -46,6 +46,16 @@ if args.contains("--handoff") {
     dispatchMain()
 }
 
+// Snapmark --step-guide <편집 폴더> [--out <폴더>]: 클릭마다 화면과 설명을 남긴 Markdown·PDF
+if args.contains("--step-guide") {
+    guard #available(macOS 26.0, *) else {
+        print("--step-guide needs macOS 26")
+        exit(1)
+    }
+    Task { @MainActor in exit(await StepGuideExport.run(args: args)) }
+    dispatchMain()
+}
+
 MainActor.assumeIsolated {
     let app = NSApplication.shared
     let delegate = AppDelegate()

@@ -616,6 +616,11 @@ struct InspectorView: View {
                     .disabled(model.project.clips.isEmpty || model.exportProgress != nil)
                     .help(L("Final Cut, Premiere, DaVinci에서 이어서 편집할 수 있게 클립별 파일과 타임라인(FCPXML, XML), 텍스트(SRT)를 만듭니다. 모자이크는 구워 넣습니다.",
                             "Writes one file per clip plus a timeline (FCPXML, XML) and texts (SRT) to keep editing in Final Cut, Premiere or DaVinci. Mosaics are burned in."))
+                Button(L("단계 가이드 내보내기…", "Export Step Guide…")) { model.exportStepGuide() }
+                    .buttonStyle(.link).font(.caption)
+                    .disabled(model.recordedClickCount == 0 || model.exportProgress != nil)
+                    .help(L("녹화 중 클릭마다 그 순간 화면에 누른 곳을 표시하고 설명 초안을 붙여 PDF와 Markdown으로 만듭니다. 사용 설명서나 업무 매뉴얼에 씁니다.",
+                            "Makes a PDF and Markdown guide with one marked screenshot and a draft caption per recorded click, for manuals and how-tos."))
             }
         }
     }

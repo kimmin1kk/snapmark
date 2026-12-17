@@ -151,7 +151,8 @@ Needs Xcode 26 or later. `UNIVERSAL=1` builds for Apple Silicon and Intel.
   MP4 in H.264 or HEVC at original, 1080p or 720p (short side), or a looping GIF. Volume and mute apply to the export.<br>
   Or pick what it's for: **YouTube** (16:9, 1080p), **Shorts, Reels, TikTok** (9:16, 1080p), **Messenger, email** (720p at a lower bitrate, about a third of the size) or **GIF**.<br>
   When it's done, **Share…** sends it to KakaoTalk, Messages, AirDrop or Mail, and **Copy File** lets you paste it into a chat.<br>
-  **Export for Other Editors…** hands the edit to Final Cut Pro, Premiere Pro or DaVinci Resolve: one file per clip (trimmed, at its speed, with zoom, cursor and mosaic burned in), each audio clip, an FCPXML and a Final Cut 7 XML timeline, and the texts as SRT.
+  **Export for Other Editors…** hands the edit to Final Cut Pro, Premiere Pro or DaVinci Resolve: one file per clip (trimmed, at its speed, with zoom, cursor and mosaic burned in), each audio clip, an FCPXML and a Final Cut 7 XML timeline, and the texts as SRT.<br>
+  **Export Step Guide…** makes a PDF and a Markdown guide (guide.md plus images) with one screenshot per recorded click, the spot marked with a red ring and a number, and a draft caption, for manuals and how-tos. It follows the edit, so clicks in cut parts are left out. Captions name the app you clicked in, and with Accessibility on, the button too, like "In TextEdit, click the “Save” button". Password fields and typed text are never read.
 
 - **Let an AI agent make the video.** <a id="ai"></a><br>
   Describe a storyboard to Claude Code or another agent: it writes a storyboard file, Snapmark records it while driving the mouse and keyboard, then captions, zooms and exports it. The demo above was made this way.<br>
@@ -160,7 +161,7 @@ Needs Xcode 26 or later. `UNIVERSAL=1` builds for Apple Silicon and Intel.
 
 - **Nothing leaves your Mac.** <a id="privacy"></a><br>
   No analytics, no account, and nothing is uploaded. Auto captions run on-device; the first time you use a language, macOS downloads its speech model.<br>
-  Permissions: screen recording, the microphone if you record your voice, the camera if you record yourself, and speech recognition for auto captions, and Accessibility only if you use auto scroll in scrolling capture.
+  Permissions: screen recording, the microphone if you record your voice, the camera if you record yourself, and speech recognition for auto captions, and Accessibility only for auto scroll in scrolling capture or button names in step guides.
 
 <br>
 
@@ -278,7 +279,7 @@ What changed in each release: [CHANGELOG.md](CHANGELOG.md).
 - [x] Text box opacity and pixel mosaic as the default in the editor
 - [x] Music layers you switch on and off by scene
 - [x] Fit clip speed to a narration track
-- [ ] Step guide export: a screenshot for each click while recording, with the spot marked and a caption, saved as Markdown or PDF (what Windows Steps Recorder did, now that it's going away)
+- [x] Step guide export: a screenshot for each click while recording, with the spot marked and a caption, saved as Markdown or PDF (what Windows Steps Recorder did, now that it's going away)
 - [ ] Apple notarization (once [sponsorships](https://github.com/sponsors/kimmin1kk) cover the $99/year Apple Developer Program): no more first-launch warning or permission prompts after updates
 
 The video features take ideas from [Cap](https://github.com/CapSoftware/Cap). Cap is mostly AGPLv3, so Snapmark uses none of its code.
@@ -305,6 +306,7 @@ swift build                    # debug build
 Snapmark --storyboard scripts/demo-storyboard.json         # record, drive, caption and export the README demo from a storyboard
 Snapmark --export <project folder> --preset youtube         # render a project.json without the UI (see docs/ai-video.md)
 Snapmark --handoff <project folder> [--out <folder>]         # files and timelines for Final Cut, Premiere, DaVinci
+Snapmark --step-guide <project folder> [--out <folder>]      # PDF and Markdown with a marked screenshot per click
 Snapmark --captions <project folder> --lang en-US           # transcribe speech into auto captions in project.json
 swift scripts/make-icon.swift  # regenerate the app icon
 swift scripts/make-brand.swift # regenerate the README wordmark
@@ -346,6 +348,7 @@ Sources/Snapmark/       the menu bar app
   Video/TextOverlayEditor.swift drag text on the preview, center snapping
   Video/StoryboardRunner.swift  plays a JSON storyboard (mouse, keys, captions) while recording, then exports
   Video/ProjectExport.swift     --export: renders a project.json folder without the UI
+  Video/StepGuideExport.swift   step guide: a marked screenshot per click, guide.md, guide.pdf
   Video/RecordingIndicator.swift  recording frame, countdown, pause, stop and discard bar
 ```
 

@@ -694,3 +694,37 @@ private func pixel(_ img: CIImage, _ x: CGFloat, _ y: CGFloat) -> [UInt8] {
     p.camera.visible = false
     #expect(pixel(FrameCompositor.render(outputTime: 1, canvas: size, project: p, inputs: inputs), 200, 100)[2] > 200)
 }
+
+// MARK: - 단계 가이드
+
+@Test func stepGuideFollowsTheEditAndMergesDoubleClicks() {
+    var p = recording()
+    _ = p.split(atOutput: 3); _ = p.split(atOutput: 5)
+    p.deleteClip(p.clips[1].id)                       // 원본 3~5초를 잘라 냄
+    let track = CursorTrack(clicks: [
+        CursorSample(t: 1, x: 0.2, y: 0.3, target: ClickTarget(app: "TextEdit", role: "button", title: "Save")),
+        CursorSample(t: 1.2, x: 0.205, y: 0.3),        // 두 번 클릭
+        CursorSample(t: 4, x: 0.5, y: 0.5),            // 잘라 낸 구간
+        CursorSample(t: 6, x: 1.4, y: 0.5),            // 녹화 영역 밖
+        CursorSample(t: 7, x: 0.8, y: 0.9),
+    ])
+    let steps = StepGuide.steps(project: p, cursors: [VideoProject.recordingAssetID: track])
+    #expect(steps.map(\.number) == [1, 2])
+    #expect(steps[0].target?.title == "Save")
+    #expect(abs(steps[1].outputTime - 5) < 1e-9)       // 원본 7초 → 출력 5초
+}
+
+@Test func stepGuideDescribesClicks() {
+    let save = ClickTarget(app: "TextEdit", role: "버튼", title: "저장")
+    #expect(StepGuide.describe(save, korean: true) == "TextEdit에서 “저장” 버튼 클릭")
+    #expect(StepGuide.describe(ClickTarget(app: "TextEdit", role: "Button", title: "Save"), korean: false) == "In TextEdit, click the “Save” button")
+    #expect(StepGuide.describe(ClickTarget(app: "Finder", secondary: true), korean: true) == "Finder에서 표시한 곳 오른쪽 클릭")
+    #expect(StepGuide.describe(nil, korean: false) == "Click the marked spot")
+}
+
+@Test func stepGuidePointFollowsZoom() {
+    // 캔버스 100,50에 200x100으로 놓였고, 오른쪽 아래 1/4을 2배로 확대한 화면
+    let p = StepGuide.canvasPoint(CGPoint(x: 0.75, y: 0.75), rect: CGRect(x: 100, y: 50, width: 200, height: 100),
+                                  window: CGRect(x: 0.5, y: 0.5, width: 0.5, height: 0.5))
+    #expect(p == CGPoint(x: 200, y: 100))
+}

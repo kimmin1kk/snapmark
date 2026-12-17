@@ -582,6 +582,26 @@ final class EditorModel {
         }
     }
 
+    /// 단계 가이드 폴더를 만든다: 클릭마다 표시한 화면, guide.md, guide.pdf
+    func exportStepGuide() {
+        guard handoffStatus == nil, exportProgress == nil, !project.clips.isEmpty else { return }
+        saveNow()
+        player.pause()
+        errorMessage = nil
+        handoffStatus = L("준비 중…", "Preparing…")
+        let out = RecordingStore.root.appendingPathComponent(L("\(title) 단계 가이드", "\(title) step guide"), isDirectory: true)
+        let snapshot = project, folder = folder, title = title
+        Task {
+            do {
+                let r = try await StepGuideExport.export(project: snapshot, folder: folder, title: title, to: out) { s in self.handoffStatus = s }
+                NSWorkspace.shared.activateFileViewerSelecting([r.pdf])
+            } catch {
+                errorMessage = L("단계 가이드를 만들지 못했습니다: \(error.localizedDescription)", "Couldn't make the step guide: \(error.localizedDescription)")
+            }
+            handoffStatus = nil
+        }
+    }
+
     /// 내보낸 파일을 클립보드에 넣는다. 카카오톡이나 슬랙 채팅 창에 붙여 넣으면 파일로 보내진다
     func copyExport() {
         guard let exportedURL else { return }

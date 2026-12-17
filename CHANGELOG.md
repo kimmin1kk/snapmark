@@ -3,6 +3,16 @@
 Each release on GitHub uses its section below as release notes. A tag without a section here fails to release.
 GitHub 릴리스 노트는 아래 각 버전 항목에서 가져옵니다. 여기에 항목이 없는 태그는 배포되지 않습니다.
 
+## Unreleased
+
+- **Export Step Guide…** in the editor makes a PDF and a Markdown guide with one screenshot per recorded click, the spot marked with a red ring and a number, and a draft caption. Captions name the app, and with Accessibility on, the button you clicked. Also `Snapmark --step-guide <folder>`.
+- Recordings now note which app and on-screen element each click was on (in cursor.json as `clicks[].target`). Password fields and typed text are not read.
+
+**한국어**
+
+- 편집기의 **단계 가이드 내보내기…**가 녹화 중 클릭마다 누른 곳을 빨간 고리와 번호로 표시한 화면과 설명 초안을 PDF와 Markdown으로 만듭니다. 설명에는 앱 이름이, 손쉬운 사용 권한이 있으면 누른 버튼 이름까지 들어갑니다. 명령줄은 `Snapmark --step-guide <폴더>`입니다.
+- 녹화할 때 클릭마다 누른 앱과 화면 요소를 함께 기록합니다(cursor.json의 `clicks[].target`). 암호 칸과 입력한 글자는 읽지 않습니다.
+
 ## v0.22.0
 
 **Send an exported video straight to a chat.**

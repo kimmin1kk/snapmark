@@ -73,7 +73,7 @@ Snapmark cannot draw new scenes. [HyperFrames](https://github.com/heygen-com/hyp
 
 Snapmark places clips as full frames, so transparent overlays (WebM or MOV with alpha) are not layered over a recording; render full-frame pieces instead.
 
-Render: `Snapmark --export <folder> --preset youtube` (or `shorts`, `messenger`, `gif`; or `--format mp4 --resolution 1080p`). For another editor: `Snapmark --handoff <folder>`.
+Render: `Snapmark --export <folder> --preset youtube` (or `shorts`, `messenger`, `gif`; or `--format mp4 --resolution 1080p`). For another editor: `Snapmark --handoff <folder>`. For a how-to or manual instead of a video: `Snapmark --step-guide <folder>` writes guide.pdf and guide.md with one marked screenshot per click; edit the draft captions in guide.md.
 
 ## 4. Review before showing anything
 

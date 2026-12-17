@@ -10,7 +10,26 @@ public struct CursorSample: Codable, Equatable {
     public var t: Double
     public var x: Double
     public var y: Double
-    public init(t: Double, x: Double, y: Double) { self.t = t; self.x = x; self.y = y }
+    /// 클릭일 때만: 누른 앱과 화면 요소 (단계 가이드 설명에 쓴다)
+    public var target: ClickTarget?
+    public init(t: Double, x: Double, y: Double, target: ClickTarget? = nil) {
+        self.t = t; self.x = x; self.y = y; self.target = target
+    }
+}
+
+/// 클릭한 곳이 무엇이었는지. 손쉬운 사용 권한이 없으면 앱 이름만 남는다
+public struct ClickTarget: Codable, Equatable {
+    /// 앱 이름 (예: TextEdit)
+    public var app: String?
+    /// 요소 종류, 시스템 언어로 (예: 버튼, button)
+    public var role: String?
+    /// 요소 이름 (예: 저장)
+    public var title: String?
+    /// 오른쪽 클릭
+    public var secondary: Bool?
+    public init(app: String? = nil, role: String? = nil, title: String? = nil, secondary: Bool? = nil) {
+        self.app = app; self.role = role; self.title = title; self.secondary = secondary
+    }
 }
 
 /// 녹화 중 커서 위치와 클릭 기록
