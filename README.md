@@ -27,6 +27,8 @@
 Freeze the screen, take a window or an area, draw on it right where it is, and copy it in one keystroke.<br>
 Or record it and finish the video in a multitrack editor with auto zoom, backgrounds, text and music. No account, no network.
 
+Why and how it was built: [blog post (in Korean)](https://blog.kimmin1.com/posts/snapmark-mac-screenshot-recorder/).
+
 <br>
 
 <img src="assets/demo.gif" alt="Snapmark demo: Option+A captures an area, an arrow, a mosaic over an API key and a text are added, a box is drawn and resized, and Command+P pins it on screen; Option+Shift+R records part of the screen with auto zoom on clicks; the editor opens, a gradient background, a caption dragged on the preview and a mosaic region are added, and it plays" width="880">
