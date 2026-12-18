@@ -1,0 +1,36 @@
+name: Bug report / 버그 제보
+description: Something doesn't work as it should / 기대와 다르게 동작해요
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened? / 무슨 일이 있었나요?
+      description: What you did, what you expected, and what happened instead. A screenshot or a short recording helps. / 한 일, 기대한 것, 실제로 일어난 일을 적어 주세요. 스크린샷이나 짧은 녹화가 있으면 좋습니다.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Snapmark version / Snapmark 버전
+      description: In the menu bar menu / 메뉴 막대 메뉴에서 볼 수 있습니다
+      placeholder: "0.23.0"
+    validations:
+      required: true
+  - type: input
+    id: macos
+    attributes:
+      label: macOS version / macOS 버전
+      placeholder: "26.2"
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How did you install it? / 어떻게 설치했나요?
+      options:
+        - Homebrew
+        - Zip from Releases / 릴리스의 zip
+        - Built from source / 소스에서 빌드
+    validations:
+      required: true
