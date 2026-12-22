@@ -1,0 +1,16 @@
+{
+  "url": "https://github.com/kimmin1kk/snapmark",
+  "viewport": [1280, 720],
+  "setup": [{ "waitFor": "article h1, article img" }, { "wait": 1 }],
+  "steps": [
+    { "caption": "Recorded in a browser you never see", "zoom": 1.5, "zoomOn": "a[href='/kimmin1kk/snapmark/releases']", "actions": [
+      { "highlight": "a[href='/kimmin1kk/snapmark/releases']" }, { "move": "a[href='/kimmin1kk/snapmark/releases']" }, { "wait": 1.5 }, { "highlight": null }
+    ] },
+    { "caption": "Click, and the page follows", "actions": [
+      { "click": "a[href='/kimmin1kk/snapmark/releases']" }, { "waitFor": "h1:has-text('Releases'), h2:has-text('Releases')" }, { "wait": 1.2 }
+    ] },
+    { "caption": "Scroll like a person would", "actions": [
+      { "move": [640, 420] }, { "scroll": 600, "seconds": 1.5 }, { "wait": 1 }
+    ] }
+  ]
+}

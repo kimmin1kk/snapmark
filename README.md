@@ -159,7 +159,7 @@ Needs Xcode 26 or later. `UNIVERSAL=1` builds for Apple Silicon and Intel.
 - **Let an AI agent make the video.** <a id="ai"></a><br>
   Describe a storyboard to Claude Code or another agent: it writes a storyboard file, Snapmark records it while driving the mouse and keyboard, then captions, zooms and exports it. The demo above was made this way.<br>
   Or have the agent write the edit itself (`project.json`) and render clips, images and music with `Snapmark --export`. See [Make videos with an AI agent](docs/ai-video.md).<br>
-  With Claude Code, install the skill and describe the video in plain words: `/plugin install snapmark --marketplace kimmin1kk/snapmark` (Claude Code 2.1.275 or later; older: `/plugin marketplace add kimmin1kk/snapmark`, then `/plugin install snapmark@snapmark`). It plans the scenes with you, records them, edits and reviews the frames before handing the video over.
+  With Claude Code, install the skill and describe the video in plain words: `/plugin install snapmark --marketplace kimmin1kk/snapmark` (Claude Code 2.1.275 or later; older: `/plugin marketplace add kimmin1kk/snapmark`, then `/plugin install snapmark@snapmark`). It plans the scenes with you, records them, edits and reviews the frames before handing the video over. Web pages are recorded in a background browser, so you can keep using your Mac.
 
 - **Nothing leaves your Mac.** <a id="privacy"></a><br>
   No analytics, no account, and nothing is uploaded. Auto captions run on-device; the first time you use a language, macOS downloads its speech model.<br>
@@ -309,6 +309,8 @@ Snapmark --storyboard scripts/demo-storyboard.json         # record, drive, capt
 Snapmark --export <project folder> --preset youtube         # render a project.json without the UI (see docs/ai-video.md)
 Snapmark --handoff <project folder> [--out <folder>]         # files and timelines for Final Cut, Premiere, DaVinci
 Snapmark --step-guide <project folder> [--out <folder>]      # PDF and Markdown with a marked screenshot per click
+Snapmark --list-windows [--app <bundle id>] [--json]          # windows on screen: id, app, pid, frame, title
+Snapmark --capture --window <id> --out shot.png              # one still, no mouse or keys (also --app, --pid, --title, --region x,y,w,h)
 Snapmark --captions <project folder> --lang en-US           # transcribe speech into auto captions in project.json
 swift scripts/make-icon.swift  # regenerate the app icon
 swift scripts/make-brand.swift # regenerate the README wordmark
@@ -319,6 +321,7 @@ Sources/SnapmarkCore/   pure logic, tested without a screen
   Geometry.swift          coordinates, window hit-testing, Shift constraints
   Annotation.swift        tools, colors, size levels, annotation model
   Renderer.swift          drawing, mosaic, window compositing, export
+  CaptureRequest.swift    options of --capture and --list-windows
   Video/VideoProject.swift  edit model: media, clips, audio, text, zooms, look, aspect ratio (opens v0.3 projects)
   Video/Timeline.swift      split, delete, trim, reorder, speed, audio and text placement, time mapping
   Video/Zoom.swift          auto zoom from clicks, easing, cursor follow
@@ -328,6 +331,7 @@ Sources/Snapmark/       the menu bar app
   HotKey.swift            global shortcuts
   KeyMap.swift            shortcuts by key position (works in any input source)
   Capture.swift           ScreenCaptureKit display and window capture
+  CaptureCommand.swift    --capture and --list-windows for scripts and agents
   Overlay.swift           per-display overlay panels and the capture session
   OverlayView.swift       selection, drawing, toolbar, text input
   ColorMemory.swift       color panel conversion, remembered color, sizes and palette

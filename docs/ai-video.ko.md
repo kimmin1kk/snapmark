@@ -4,11 +4,12 @@
 
 Snapmark는 파일만으로 움직일 수 있어서, AI 코딩 에이전트(Claude Code, Codex 등)에게 말로 콘티를 설명하면 영상을 만들어 줍니다. README 맨 위 데모 영상도 이렇게 만들었습니다: [scripts/demo-storyboard.json](../scripts/demo-storyboard.json)
 
-영상이 무엇으로 이루어졌는지에 따라 두 가지 방식이 있습니다.
+영상이 무엇으로 이루어졌는지에 따라 세 가지 방식이 있습니다.
 
 | 영상이… | 방식 | 에이전트가 쓰는 것 | 명령 |
 |---|---|---|---|
 | 화면 시연 (앱 조작, 튜토리얼, 기능 소개) | **A. 콘티 녹화** | 콘티 JSON (마우스·키·자막) | `Snapmark --storyboard 콘티.json` |
+| 웹사이트·웹앱 시연 (Mac을 계속 쓰면서) | [**웹 페이지를 백그라운드로 찍기**](#웹-페이지를-백그라운드로-찍기) | 페이지 선택자로 쓴 콘티 JSON | `web-record.mjs`, 그다음 `Snapmark --export 폴더` |
 | 이미 있는 파일(영상·이미지·음악)을 엮은 것 | **B. 편집 내용을 데이터로** | `project.json` (편집 내용 그 자체) | `Snapmark --export 폴더` |
 
 Snapmark는 녹화하고 편집할 뿐 영상을 생성하지는 않습니다. 아직 없는 장면(실사, 애니메이션)은 생성 도구로 클립을 먼저 만들고, B 방식으로 엮으세요. 인트로, 제목 카드, 모션그래픽은 HTML로 써서 [HyperFrames](https://github.com/heygen-com/hyperframes)로 렌더링(`npx hyperframes render --output intro.mp4`)한 뒤 영상 클립으로 넣으면 됩니다. Snapmark는 투명한 겹침 영상을 녹화 위에 얹지 않으므로, 편집 크기(16:9면 1920×1080)에 맞춘 꽉 찬 화면으로 렌더링하세요.
@@ -19,6 +20,24 @@ Snapmark는 녹화하고 편집할 뿐 영상을 생성하지는 않습니다. �
 - A 방식은 **켜져 있는 Snapmark를 먼저 끄세요** (`pkill -x Snapmark`). 콘티 실행은 Snapmark를 따로 하나 띄우는데, 둘이 켜져 있으면 ⌥A·⌥⇧R 단축키가 겹칩니다. 끝나면 다시 켜세요.
 - A 방식 권한: **화면 및 시스템 오디오 기록**, 그리고 Snapmark가 마우스와 키보드를 대신 움직이므로 **손쉬운 사용**. 처음 실행하면 손쉬운 사용 권한 창이 뜨고 멈춥니다. Snapmark를 켜고 다시 실행하세요. B 방식은 권한이 필요 없습니다.
 - 실행하는 동안: **방해 금지**를 켜고(알림 배너가 녹화 영역에 찍힙니다), 녹화 영역 근처의 개인적인 창은 닫고, 마우스와 키보드에서 손을 떼세요.
+
+## 스틸 캡처
+
+창이나 영역을 PNG로 찍을 때는 콘티가 필요 없습니다. 아래 명령은 마우스, 키보드, 켜져 있는 Snapmark를 건드리지 않아서 사용자가 하던 일을 계속할 수 있습니다.
+
+```sh
+Snapmark --list-windows                          # 번호, PID, 앱, 번들 ID, x,y,w,h, 제목 (맨 앞 창부터)
+Snapmark --list-windows --app com.apple.TextEdit --json
+Snapmark --capture --window 1234 --out shot.png  # 그 창만. 다른 창에 가려져 있어도 됨
+Snapmark --capture --app com.apple.TextEdit --title "메모" --out shot.png   # 조건에 맞는 맨 앞 창
+Snapmark --capture --region 100,80,1280,720 --out shot.png   # 주 화면 왼쪽 위부터의 포인트
+```
+
+- `--app`(번들 ID), `--pid`, `--title`(제목 일부)은 함께 쓸 수 있습니다. 최소화한 창과 다른 Space의 창은 목록에 없습니다.
+- `--region`은 디스플레이 하나 안에 들어가야 하고, 다른 앱까지 그 자리에 보이는 대로 찍습니다. 개인적인 화면이 있을 수 있으면 창으로 찍으세요.
+- `--out` 파일이 이미 있으면 덮어씁니다. 이미지는 Retina 원본 픽셀입니다.
+- 화면 기록 권한만 있으면 되고 손쉬운 사용은 필요 없습니다. 셸에서 실행하면 macOS는 Snapmark가 아니라 명령을 실행한 앱(터미널, 편집기)의 권한을 봅니다.
+- 종료 코드: `0` 저장함, `2` 옵션 잘못, `3` 권한 없음, `4` 그런 창이나 영역 없음, `5` 캡처나 저장 실패. 오류는 표준 오류로 나옵니다.
 
 ## A. 콘티 녹화
 
@@ -98,6 +117,58 @@ Snapmark는 녹화하고 편집할 뿐 영상을 생성하지는 않습니다. �
 - `region`만 녹화하고, Snapmark의 무대·편집기 창은 다른 앱 창 위에 띄워서 그 뒤 화면이 찍히지 않습니다.
 - `allowKeysTo`에 없는 앱에는 일반 키를 보내지 않고 건너뛴 뒤 로그로 알립니다.
 - 마이크를 끄고, 끝나면 클립보드·앱 언어·텍스트 서체를 되돌립니다.
+
+## 웹 페이지를 백그라운드로 찍기
+
+웹사이트나 웹앱은 사용자의 마우스, 키보드, 화면을 쓰지 않고 녹화할 수 있습니다. 플러그인의 `scripts/web-record.mjs`([소스](https://github.com/kimmin1kk/snapmark/blob/main/plugin/skills/video/scripts/web-record.mjs))가 보이지 않는 Chrome에서 단계를 실행하고 `recording.mov`, `cursor.json`, `project.json`이 든 편집 폴더를 만듭니다. 그다음은 다른 녹화와 똑같이 Snapmark가 커서, 클릭 효과, 확대, 자막을 그려 내보냅니다. Mac 앱은 아직 A 방식으로 찍어야 합니다.
+
+Google Chrome, Node.js, FFmpeg가 필요하고, 실행하는 폴더에 `playwright-core`가 있어야 합니다. Snapmark를 끌 필요가 없고 macOS 권한도 필요 없습니다.
+
+```sh
+npm i playwright-core
+node web-record.mjs board.json --shot shot.png   # 페이지를 열고 setup까지 한 뒤 화면만 찍기
+node web-record.mjs board.json --out take1       # 새 폴더에 녹화
+Snapmark --export take1 --preset youtube
+```
+
+```json
+{
+  "url": "https://example.com/app",
+  "viewport": [1280, 720],
+  "setup": [{ "waitFor": "#dashboard" }],
+  "steps": [
+    { "caption": "보고서 열기", "zoom": 1.5, "actions": [{ "click": "text=보고서" }, { "waitFor": "h1" }, { "wait": 1 }] },
+    { "caption": "검색하기", "actions": [{ "click": "#search" }, { "type": "청구서" }, { "press": "Enter" }, { "wait": 1.5 }] }
+  ]
+}
+```
+
+| 항목 | 뜻 |
+|---|---|
+| `url` | 열 페이지. `setup` 동작은 녹화를 시작하기 전에 실행합니다 |
+| `viewport` | 페이지 크기(포인트). 기본 `[1280, 720]`이고 2배 픽셀로 녹화합니다. `portrait9x16`이면 `[450, 800]`처럼 세로로 길게 |
+| `aspect`, `look`, `outro` | 콘티와 같음 |
+| `css` | 첫 페이지에 더할 CSS (쿠키 배너 숨기기 등). 다른 페이지로 넘어가면 사라집니다 |
+| `locale`, `colorScheme` | 브라우저 언어(`"ko-KR"`)와 `"light"` 또는 `"dark"` |
+| `storageState` | 저장해 둔 로그인 파일 (콘티 파일 기준 경로). 아래 참고 |
+| `steps[].caption`, `zoom`, `speed` | 콘티와 같음. `zoomOn`(선택자나 `[x, y]`, 단계가 끝날 때의 위치)을 주면 커서를 따라가지 않고 그곳을 확대합니다 |
+
+대상은 [Playwright 선택자](https://playwright.dev/docs/other-locators)(`"#save"`, `"text=저장"`)나, 보이는 영역 왼쪽 위부터의 포인트 `[x, y]`입니다.
+
+| 동작 | 뜻 |
+|---|---|
+| `{"move": 대상}`, `{"click": 대상}` | 부드럽게 옮기기, 옮긴 뒤 클릭. `"seconds"`는 옮기는 시간, `"button": "right"`는 우클릭 |
+| `{"drag": [[x, y], [x, y]], "seconds": 0.8}` | 누르고, 점들을 지나, 놓기 |
+| `{"type": "글자"}`, `{"press": "Enter"}` | 포커스된 칸에 입력(한글도 됨), 키 누르기(`"ControlOrMeta+A"`) |
+| `{"scroll": 400, "seconds": 1}` | 커서 아래를 스크롤 (양수는 아래) |
+| `{"waitFor": "선택자"}`, `{"wait": 1}`, `{"goto": "주소"}` | 요소가 나올 때까지 기다리기, 쉬기, 다른 페이지 열기 |
+| `{"highlight": 대상}` | 요소나 `[x, y, 너비, 높이]` 둘레에 주황 테두리 (영상에만 그림). `null`이면 숨김 |
+| `{"run": async ({ page, click, wait }) => { … }}` | 그 밖의 모든 것. `.mjs` 콘티(`export default { … }`)에서만 됩니다. Playwright `page`와 위 동작들을 함수로 받습니다 |
+
+- 단계가 실패하면 멈추고, 어느 동작인지와 그 순간의 화면 파일을 알려 줍니다.
+- 소리는 녹음하지 않고, 첫 탭만 찍습니다. 음악과 내레이션은 편집에서 넣으세요.
+- 로그인: 브라우저는 빈 상태로 시작합니다. 사용자가 `npx playwright-core open --channel chrome --save-storage=auth.json <주소>`를 실행해 직접 로그인하고 창을 닫은 뒤, `"storageState": "auth.json"`을 넣습니다. 이 파일은 살아 있는 로그인이니 git에 넣지 말고 다 쓰면 지우세요.
+- 진짜 페이지입니다. 누르면 실제로 제출, 게시, 결제됩니다. 시험 계정이나 연습 모드를 쓰고, 화면에 다른 사람 이름이 나오는지 보세요.
 
 ## B. 편집 내용을 데이터로
 

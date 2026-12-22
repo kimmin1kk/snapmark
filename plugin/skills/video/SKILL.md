@@ -1,11 +1,11 @@
 ---
 name: video
-description: Make a video with the Snapmark macOS app from a storyboard the user describes in plain words. Use when the user asks to record a screen demo, tutorial, product walkthrough or feature tour, to turn a script or storyboard into a video, or to assemble existing clips, images, narration and music into an edited video with captions, zooms, mosaic, background, music layers or 9:16 export.
+description: Make a video with the Snapmark macOS app from a storyboard the user describes in plain words. Use when the user asks to record a screen demo, tutorial, product walkthrough or feature tour, to turn a script or storyboard into a video, to capture a still of a window or region, or to assemble existing clips, images, narration and music into an edited video with captions, zooms, mosaic, background, music layers or 9:16 export.
 ---
 
 # Make a video with Snapmark
 
-Snapmark records the screen while it drives the mouse and keyboard from a storyboard file, and renders an edit written as `project.json`. You plan, write those files, run Snapmark, review the frames, and iterate with the user.
+Snapmark records the screen while it drives the mouse and keyboard from a storyboard file (web pages can be recorded in the background instead), and renders an edit written as `project.json`. You plan, write those files, run Snapmark, review the frames, and iterate with the user.
 
 - Full reference (every field and action): [reference.md](reference.md). Read it before writing a storyboard or a `project.json`.
 - A working storyboard: [examples/demo-storyboard.json](examples/demo-storyboard.json).
@@ -22,6 +22,8 @@ sw_vers -productVersion
 - Binary: `<app>/Contents/MacOS/Snapmark`. Below it is written `Snapmark`.
 - Snapmark records and edits; it does not generate footage. Intros, title cards and motion graphics can be made with HyperFrames (section 3.1). For live action or footage that only exists elsewhere, say so and offer to assemble clips once the user has them.
 
+**Only need a still?** `Snapmark --list-windows`, then `Snapmark --capture --window <id> --out shot.png` (or `--app <bundle id>`, `--region x,y,w,h`). It leaves the mouse, keyboard and the running Snapmark alone, so skip the storyboard and the steps below. Needs a Snapmark newer than v0.23.0; on older versions use `screencapture -x -o -l<window id> shot.png`. **Never pass these options to v0.23.0 or older: it ignores them and starts a second copy of the app.** Look at the image for private content before handing it over. Details: "Still captures" in the reference.
+
 ## 1. Turn the request into a scene table, and get it approved
 
 Before touching the screen, write a short table and wait for the user's go-ahead:
@@ -35,7 +37,15 @@ Then ask only what you can't decide yourself:
 - Narration: none, the user records it (one file per scene), or a temporary voice from macOS `say` for timing (`say -v '?'` lists voices; `say -o s1.aiff "text"`).
 - Music: a file the user owns, or none. Never download music without a clear license.
 
-## 2. Record each scene (storyboard)
+## 2. Record each scene
+
+**A website or web app: record it in the background.** `scripts/web-record.mjs` next to this file plays the steps in a headless Chrome, so the user keeps their mouse, keyboard and screen. Prefer it for anything that runs in a browser; use section 2.1 for Mac apps.
+
+1. Read "Web pages in the background" in the reference; start from [examples/web-storyboard.json](examples/web-storyboard.json). It needs Google Chrome, Node.js, FFmpeg and `npm i playwright-core` in a working folder; installing is the user's decision.
+2. The scene table still needs the user's go-ahead: the page is real, so clicks submit, post and buy. Prefer a test account or practice mode. The user signs in themselves (`storageState`).
+3. `node <skill folder>/scripts/web-record.mjs board.json --shot shot.png`, look at the page, then `--out <new folder>` to record. The folder has a `project.json` with captions and zooms; refine it (section 3) and export.
+
+### 2.1 Mac apps (storyboard)
 
 1. Warn the user before every run: Snapmark will move the mouse and press keys; they should turn on Do Not Disturb, close private windows near the area, and not touch the Mac until it ends. Get an explicit go.
 2. `pkill -x Snapmark` first (two copies fight over global shortcuts). Reopen it at the end: `open -a Snapmark`.
@@ -93,7 +103,7 @@ Look at the frames yourself: captions match the screen, clicks and typing landed
 
 ## Never
 
-- Run a storyboard without the user's go-ahead for that run.
+- Run a storyboard, in the background or not, without the user's go-ahead for that run.
 - Send keys to apps not in `allowKeysTo`, or work around that check.
 - Publish or upload a video; that is the user's call after they have watched it.
 - Leave Snapmark closed or the clipboard changed (the runner restores the clipboard; check Snapmark is running again).

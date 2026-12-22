@@ -56,6 +56,18 @@ if args.contains("--step-guide") {
     dispatchMain()
 }
 
+// Snapmark --list-windows [--app <번들 ID>] [--pid <PID>] [--title <글자>] [--json]
+if args.contains("--list-windows") {
+    Task { exit(await CaptureCommand.list(args: args)) }
+    dispatchMain()
+}
+
+// Snapmark --capture (--window <번호> | --app/--pid/--title … | --region x,y,w,h) --out <파일.png>: 스틸 한 장
+if args.contains("--capture") {
+    Task { exit(await CaptureCommand.capture(args: args)) }
+    dispatchMain()
+}
+
 MainActor.assumeIsolated {
     let app = NSApplication.shared
     let delegate = AppDelegate()

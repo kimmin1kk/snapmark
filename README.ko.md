@@ -159,7 +159,7 @@ Xcode 26 이상이 필요합니다. `UNIVERSAL=1`을 주면 Apple Silicon과 Int
 - **AI 에이전트에게 영상 맡기기.**<br>
   Claude Code 같은 에이전트에게 콘티를 말하면, 에이전트가 콘티 파일을 쓰고 Snapmark가 마우스·키보드를 움직이며 녹화한 뒤 자막·확대를 입혀 내보냅니다. 위 데모가 이렇게 만들어졌습니다.<br>
   또는 에이전트가 편집 내용(`project.json`)을 직접 써서 영상·이미지·음악을 `Snapmark --export`로 렌더링할 수도 있습니다. [AI 에이전트로 영상 만들기](docs/ai-video.ko.md)를 보세요.<br>
-  Claude Code에서는 스킬을 설치하고 원하는 영상을 말로 설명하면 됩니다: `/plugin install snapmark --marketplace kimmin1kk/snapmark` (Claude Code 2.1.275 이상. 그 전 버전은 `/plugin marketplace add kimmin1kk/snapmark` 뒤 `/plugin install snapmark@snapmark`). 장면을 함께 정하고, 녹화하고, 편집한 뒤 프레임을 검수하고 넘겨 줍니다.
+  Claude Code에서는 스킬을 설치하고 원하는 영상을 말로 설명하면 됩니다: `/plugin install snapmark --marketplace kimmin1kk/snapmark` (Claude Code 2.1.275 이상. 그 전 버전은 `/plugin marketplace add kimmin1kk/snapmark` 뒤 `/plugin install snapmark@snapmark`). 장면을 함께 정하고, 녹화하고, 편집한 뒤 프레임을 검수하고 넘겨 줍니다. 웹 페이지는 백그라운드 브라우저에서 찍어서 그동안 Mac을 그대로 쓸 수 있습니다.
 
 - **맥 밖으로 나가는 게 없음.** <a id="개인정보"></a><br>
   분석 도구, 계정이 없고 아무것도 올리지 않습니다. 자동 자막도 이 맥 안에서 받아쓰고, 언어를 처음 쓸 때만 macOS가 음성 인식 모델을 내려받습니다.<br>
@@ -309,6 +309,8 @@ Snapmark --storyboard scripts/demo-storyboard.json   # 콘티대로 녹화·조�
 Snapmark --export <편집 폴더> --preset youtube        # project.json을 화면 없이 렌더링 (docs/ai-video.ko.md 참고)
 Snapmark --handoff <편집 폴더> [--out <폴더>]          # Final Cut, Premiere, DaVinci용 파일과 타임라인
 Snapmark --step-guide <편집 폴더> [--out <폴더>]       # 클릭마다 표시한 화면과 설명의 PDF·Markdown
+Snapmark --list-windows [--app <번들 ID>] [--json]      # 화면에 있는 창: 번호, 앱, PID, 위치와 크기, 제목
+Snapmark --capture --window <번호> --out shot.png     # 마우스·키보드 없이 스틸 한 장 (--app, --pid, --title, --region x,y,w,h도 됨)
 Snapmark --captions <편집 폴더> --lang ko-KR          # 말을 받아써 project.json에 자동 자막 넣기
 swift scripts/make-icon.swift  # 앱 아이콘 다시 만들기
 swift scripts/make-brand.swift # README 워드마크 다시 만들기
@@ -319,6 +321,7 @@ Sources/SnapmarkCore/   화면 없이 테스트하는 부분
   Geometry.swift          좌표, 창 찾기, Shift 보정
   Annotation.swift        도구, 색, 크기 단계, 주석 모델
   Renderer.swift          그리기, 모자이크, 창 합성, 내보내기
+  CaptureRequest.swift    --capture, --list-windows 옵션 읽기
   Video/VideoProject.swift  편집 모델: 미디어, 클립, 오디오, 텍스트, 확대, 꾸미기, 화면 비율 (v0.3 프로젝트도 열림)
   Video/Timeline.swift      나누기, 지우기, 다듬기, 순서, 속도, 오디오·텍스트 배치, 시간 변환
   Video/Zoom.swift          클릭 자동 확대, 부드러운 전환, 커서 따라가기
@@ -328,6 +331,7 @@ Sources/Snapmark/       메뉴 막대 앱
   HotKey.swift            전역 단축키
   KeyMap.swift            키 위치로 단축키 읽기 (한글 입력 상태에서도 동작)
   Capture.swift           ScreenCaptureKit 화면·창 캡처
+  CaptureCommand.swift    스크립트·에이전트용 --capture, --list-windows
   Overlay.swift           화면별 오버레이와 캡처 세션
   OverlayView.swift       영역 고르기, 그리기, 도구막대, 텍스트 입력
   ColorMemory.swift       색상 패널 색 변환, 마지막 색·크기·자주 쓰는 색 기억

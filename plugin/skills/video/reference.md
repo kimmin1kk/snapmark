@@ -4,11 +4,12 @@
 
 Snapmark can be driven entirely from files, so an AI coding agent (Claude Code, Codex and the like) can make a video from a storyboard you describe in plain words. The README demo was made this way: see [scripts/demo-storyboard.json](../scripts/demo-storyboard.json).
 
-There are two workflows. Pick by what the video is made of.
+There are three workflows. Pick by what the video is made of.
 
 | The video is… | Workflow | What the agent writes | Command |
 |---|---|---|---|
 | A screen demo: clicking through an app, a tutorial, a feature tour | **A. Storyboard recording** | a storyboard JSON (mouse, keys, captions) | `Snapmark --storyboard board.json` |
+| A website or web app, without taking over the Mac | [**Web pages in the background**](#web-pages-in-the-background) | a storyboard JSON with page selectors | `web-record.mjs`, then `Snapmark --export folder` |
 | An edit of files you already have: clips, images, music | **B. Timeline as data** | a `project.json` (the edit itself) | `Snapmark --export folder` |
 
 Snapmark records and edits; it does not generate footage. For scenes that do not exist yet (live action, animation), make the clips with a generation tool first, then assemble them with workflow B. Intros, title cards and motion graphics can be written as HTML and rendered with [HyperFrames](https://github.com/heygen-com/hyperframes) (`npx hyperframes render --output intro.mp4`), then added as video clips; render them at the edit's size (1920×1080 for 16:9) and full-frame, because Snapmark does not layer transparent overlays.
@@ -19,6 +20,24 @@ Snapmark records and edits; it does not generate footage. For scenes that do not
 - For workflow A, **quit the running Snapmark first** (`pkill -x Snapmark`). The storyboard run starts its own copy, and two copies would fight over ⌥A and ⌥⇧R. Reopen it afterwards.
 - Permissions for workflow A: **Screen & System Audio Recording**, and **Accessibility** because Snapmark moves the mouse and presses keys. The first run opens the Accessibility prompt and stops; turn Snapmark on and run again. Workflow B needs no permissions.
 - During a run: turn on **Do Not Disturb** (notification banners land inside the recording), close anything private near the recorded area, and keep your hands off the mouse and keyboard.
+
+## Still captures
+
+To capture a window or a region as a PNG, no storyboard is needed. These commands do not touch the mouse, the keyboard or a running Snapmark, so the user can keep working.
+
+```sh
+Snapmark --list-windows                          # id, pid, app, bundle id, x,y,w,h, title (front window first)
+Snapmark --list-windows --app com.apple.TextEdit --json
+Snapmark --capture --window 1234 --out shot.png  # that window only, even if other windows cover it
+Snapmark --capture --app com.apple.TextEdit --title "notes" --out shot.png   # front window that matches
+Snapmark --capture --region 100,80,1280,720 --out shot.png   # points from the main display's top left
+```
+
+- `--app` (bundle id), `--pid` and `--title` (part of the title) can be combined. Minimized windows and windows in other Spaces are not listed.
+- `--region` must fit inside one display and shows whatever is there, including other apps. Prefer a window when the screen may hold something private.
+- An existing `--out` file is overwritten. Images are full Retina pixels.
+- Only Screen Recording permission is needed, not Accessibility. Run from a shell, macOS checks the app that runs the command (the terminal or editor), not Snapmark.
+- Exit codes: `0` saved, `2` wrong options, `3` no permission, `4` no such window or region, `5` capture or save failed. Errors go to stderr.
 
 ## A. Storyboard recording
 
@@ -98,6 +117,58 @@ Snapmark's own shortcuts work inside a storyboard: `opt+a` captures, `opt+shift+
 - Records only `region`; Snapmark's stage and editor windows float above other apps so nothing behind them is recorded.
 - Never sends ordinary keys to an app outside `allowKeysTo`; such keys are skipped and logged.
 - Turns the microphone off, and restores the clipboard, app language and text font afterwards.
+
+## Web pages in the background
+
+For a website or web app, the recording does not need the user's mouse, keyboard or screen. The plugin's `scripts/web-record.mjs` ([source](https://github.com/kimmin1kk/snapmark/blob/main/plugin/skills/video/scripts/web-record.mjs)) plays the steps in a headless Chrome and writes a project folder with `recording.mov`, `cursor.json` and `project.json`. Snapmark then renders it like any other recording, drawing the cursor, click ripples, zooms and captions. Mac apps still need workflow A.
+
+It needs Google Chrome, Node.js, FFmpeg, and `playwright-core` in the folder you run it from. It does not need Snapmark to be closed, or any macOS permission.
+
+```sh
+npm i playwright-core
+node web-record.mjs board.json --shot shot.png   # open the page, run "setup", take a screenshot
+node web-record.mjs board.json --out take1       # record into a new folder
+Snapmark --export take1 --preset youtube
+```
+
+```json
+{
+  "url": "https://example.com/app",
+  "viewport": [1280, 720],
+  "setup": [{ "waitFor": "#dashboard" }],
+  "steps": [
+    { "caption": "Open a report", "zoom": 1.5, "actions": [{ "click": "text=Reports" }, { "waitFor": "h1" }, { "wait": 1 }] },
+    { "caption": "Search", "actions": [{ "click": "#search" }, { "type": "invoices" }, { "press": "Enter" }, { "wait": 1.5 }] }
+  ]
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `url` | Page to open. `setup` actions run before the recording starts |
+| `viewport` | Page size in points, default `[1280, 720]`; recorded at 2× pixels. For `portrait9x16` use a tall one such as `[450, 800]` |
+| `aspect`, `look`, `outro` | As in a storyboard |
+| `css` | Extra CSS for the first page, for example to hide a cookie banner. It is gone after moving to another page |
+| `locale`, `colorScheme` | Browser language (`"en-US"`) and `"light"` or `"dark"` |
+| `storageState` | File with a saved sign-in, relative to the storyboard. See below |
+| `steps[].caption`, `zoom`, `speed` | As in a storyboard. `zoomOn` (a selector or `[x, y]`, read at the end of the step) holds the zoom there instead of following the cursor |
+
+A target is a [Playwright selector](https://playwright.dev/docs/other-locators) (`"#save"`, `"text=Save"`) or `[x, y]` in points from the top left of the page's visible area.
+
+| Action | Meaning |
+|---|---|
+| `{"move": target}`, `{"click": target}` | Glide there, and click. `"seconds"` sets the pace, `"button": "right"` right-clicks |
+| `{"drag": [[x, y], [x, y]], "seconds": 0.8}` | Press, glide through the points, release |
+| `{"type": "text"}`, `{"press": "Enter"}` | Type into the focused field (any language), press a key (`"ControlOrMeta+A"`) |
+| `{"scroll": 400, "seconds": 1}` | Scroll what is under the cursor, positive = down |
+| `{"waitFor": "selector"}`, `{"wait": 1}`, `{"goto": "url"}` | Wait for an element, pause, open another page |
+| `{"highlight": target}` | Orange outline around an element or `[x, y, width, height]`, drawn only for the video; `null` hides it |
+| `{"run": async ({ page, click, wait }) => { … }}` | Anything else, in a `.mjs` storyboard (`export default { … }`). It gets the Playwright `page` and the actions above as functions |
+
+- A step that fails stops the run, and the message names the action and a screenshot of the page at that moment.
+- Sound is not recorded, and only the first tab is. Add music or narration in the edit.
+- Sign-in: the browser starts empty. The user runs `npx playwright-core open --channel chrome --save-storage=auth.json <url>`, signs in themselves and closes the window; then set `"storageState": "auth.json"`. That file is a live login: keep it out of git and delete it afterwards.
+- The page is real. Clicks submit, post and buy, so use a test account or a practice mode, and look for other people's names on screen.
 
 ## B. Timeline as data
 
