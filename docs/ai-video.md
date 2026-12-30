@@ -1,8 +1,8 @@
 # Make videos with an AI agent
 
-[English](ai-video.md) | [한국어](ai-video.ko.md)
+[English](https://github.com/kimmin1kk/snapmark/blob/main/docs/ai-video.md) | [한국어](https://github.com/kimmin1kk/snapmark/blob/main/docs/ai-video.ko.md)
 
-Snapmark can be driven entirely from files, so an AI coding agent (Claude Code, Codex and the like) can make a video from a storyboard you describe in plain words. The README demo was made this way: see [scripts/demo-storyboard.json](../scripts/demo-storyboard.json).
+Snapmark can be driven entirely from files, so an AI coding agent (Claude Code, Codex and the like) can make a video from a storyboard you describe in plain words. The README demo was made this way: see [scripts/demo-storyboard.json](https://github.com/kimmin1kk/snapmark/blob/main/scripts/demo-storyboard.json).
 
 There are three workflows. Pick by what the video is made of.
 
