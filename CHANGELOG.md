@@ -3,12 +3,16 @@
 Each release on GitHub uses its section below as release notes. A tag without a section here fails to release.
 GitHub 릴리스 노트는 아래 각 버전 항목에서 가져옵니다. 여기에 항목이 없는 태그는 배포되지 않습니다.
 
-## Unreleased
+## v0.24.0
+
+**Stills from the command line, and web recordings that leave your screen free.**
 
 - `Snapmark --capture` takes one still from the command line: a window (`--window <id>`, or `--app`, `--pid`, `--title`) or a `--region`, saved to `--out <file.png>`. `Snapmark --list-windows` prints the window ids. Neither uses the mouse or keyboard or needs Accessibility, and both work while Snapmark is running.
 - The Claude Code plugin can record web pages in the background: a headless Chrome plays the steps, so your mouse, keyboard and screen stay free, and Snapmark adds the cursor, zooms and captions. Mac apps are still recorded on screen.
 
 **한국어**
+
+**명령줄로 찍는 스틸, 화면을 차지하지 않는 웹 녹화.**
 
 - `Snapmark --capture`로 명령줄에서 스틸을 한 장 찍습니다. 창(`--window <번호>`, 또는 `--app`, `--pid`, `--title`)이나 영역(`--region`)을 골라 `--out <파일.png>`에 저장합니다. 창 번호는 `Snapmark --list-windows`로 봅니다. 마우스·키보드를 쓰지 않고, 손쉬운 사용 권한도 필요 없으며, Snapmark가 켜져 있어도 됩니다.
 - Claude Code 플러그인이 웹 페이지를 백그라운드로 찍습니다. 보이지 않는 Chrome이 단계를 실행해서 마우스, 키보드, 화면을 그대로 쓸 수 있고, 커서와 확대, 자막은 Snapmark가 넣습니다. Mac 앱은 지금처럼 화면에서 찍습니다.

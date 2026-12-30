@@ -14,7 +14,7 @@ body:
     attributes:
       label: Snapmark version / Snapmark 버전
       description: In the menu bar menu / 메뉴 막대 메뉴에서 볼 수 있습니다
-      placeholder: "0.23.0"
+      placeholder: "0.24.0"
     validations:
       required: true
   - type: input
